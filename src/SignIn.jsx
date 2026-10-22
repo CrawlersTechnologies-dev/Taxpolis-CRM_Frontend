@@ -16,8 +16,8 @@ export default function SignIn() {
     setError('')
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
-    // Supabase gives one message for "no account" and "wrong password" on purpose.
-    if (error) setError(error.status === 400 ? 'Email or password is incorrect.' : error.message)
+    // Supabase gives one code for "no account" and "wrong password" on purpose.
+    if (error) setError(error.code === 'invalid_credentials' ? 'Email or password is incorrect.' : error.message)
     // On success, App sees the new session and loads the CRM.
   }
 
