@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet } from './api'
 import { Avatar, Dropdown, Icon, toast } from './ui'
+import LeadPage from './leads/LeadPage.jsx'
 import LeadsScreen from './leads/LeadsScreen.jsx'
 
 // The prototype's app frame (.app): sidebar, top bar and the page area.
@@ -8,6 +9,14 @@ import LeadsScreen from './leads/LeadsScreen.jsx'
 // Opening a screen asks Django again, which refuses screens the role may not open.
 
 const chevSmall = { width: 14, height: 14 }
+
+// Detail pages belong to a list screen: "lead/MT-1000" lives under "leads".
+const DETAIL_OF = { lead: 'leads' }
+const DETAIL_LABEL = { leads: 'Lead detail' }
+export const baseOf = screen => {
+  const [kind, id] = screen.split('/')
+  return id && DETAIL_OF[kind] ? DETAIL_OF[kind] : screen
+}
 
 function readMini() {
   try { return localStorage.getItem('tp-side-mini') === '1' } catch { return false }
@@ -18,7 +27,7 @@ export default function Shell({ me, onSignOut }) {
   const allowed = useMemo(() => new Set(screens.map(s => s.key)), [screens])
   const fromHash = () => {
     const key = window.location.hash.replace(/^#\/?/, '')
-    if (allowed.has(key)) return key
+    if (allowed.has(baseOf(key))) return key
     // Not this role's screen: show home, and make the address say so too.
     if (key) history.replaceState(null, '', '#/' + me.home)
     return me.home
@@ -28,7 +37,10 @@ export default function Shell({ me, onSignOut }) {
   const [mini, setMini] = useState(readMini)
   const [sideOn, setSideOn] = useState(false)
   const [palOn, setPalOn] = useState(false)
-  const current = screens.find(s => s.key === screen)
+  const [detailTitle, setDetailTitle] = useState('') // e.g. the open lead's name, for the breadcrumb
+  const current = screens.find(s => s.key === baseOf(screen))
+  const isDetail = baseOf(screen) !== screen
+  useEffect(() => { setDetailTitle('') }, [screen])
 
   useEffect(() => {
     const onHash = () => setScreen(fromHash())
@@ -98,10 +110,16 @@ export default function Shell({ me, onSignOut }) {
                   </button>
                   <div className="grp-items"><div>
                     {section.items.map(item => (
-                      <button key={item.key} className={'nav-it' + (item.key === screen ? ' on' : '')}
-                        aria-current={item.key === screen ? 'page' : undefined} onClick={() => go(item.key)}>
-                        {item.label}
-                      </button>
+                      <Fragment key={item.key}>
+                        <button className={'nav-it' + (item.key === baseOf(screen) && !isDetail ? ' on' : '')}
+                          aria-current={item.key === baseOf(screen) && !isDetail ? 'page' : undefined} onClick={() => go(item.key)}>
+                          {item.label}
+                        </button>
+                        {/* Like the prototype, an open lead shows as its own item under Leads. */}
+                        {isDetail && item.key === baseOf(screen) && (
+                          <button className="nav-it on" aria-current="page">{DETAIL_LABEL[item.key]}</button>
+                        )}
+                      </Fragment>
                     ))}
                   </div></div>
                 </div>
@@ -117,10 +135,11 @@ export default function Shell({ me, onSignOut }) {
         </aside>
         <div className={'scrim' + (sideOn ? ' on' : '')} onClick={() => setSideOn(false)} />
         <div className="main">
-          <TopBar me={me} current={current} onMenu={() => setSideOn(true)} onSearch={() => setPalOn(true)} onSignOut={onSignOut} />
+          <TopBar me={me} current={current} title={isDetail ? detailTitle : ''} onMenu={() => setSideOn(true)}
+            onSearch={() => setPalOn(true)} onSignOut={onSignOut} />
           <div className="scroll" id="scroll">
             <main className="content">
-              <Screen key={screen} screen={screen} me={me} onGo={go} />
+              <Screen key={screen} screen={screen} me={me} onGo={go} onTitle={setDetailTitle} />
             </main>
           </div>
         </div>
@@ -130,7 +149,7 @@ export default function Shell({ me, onSignOut }) {
   )
 }
 
-function TopBar({ me, current, onMenu, onSearch, onSignOut }) {
+function TopBar({ me, current, title, onMenu, onSearch, onSignOut }) {
   const toggleTheme = () => {
     const rt = document.documentElement
     const cur = rt.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
@@ -143,7 +162,7 @@ function TopBar({ me, current, onMenu, onSearch, onSignOut }) {
         <svg className="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       <div className="crumb">
-        {current && <>{current.section.label} <Icon name="chev" style={{ width: 13, height: 13 }} /> <b>{current.label}</b></>}
+        {current && <>{current.section.label} <Icon name="chev" style={{ width: 13, height: 13 }} /> <b>{title || current.label}</b></>}
       </div>
       <button className="search" aria-label="Search" onClick={onSearch}>
         <Icon name="search" /><span>Search clients, leads, cases, SSN last 4…</span><span className="kbd">Ctrl K</span>
@@ -209,13 +228,15 @@ function Greeting({ me }) {
   )
 }
 
-function Screen({ screen, me, onGo }) {
+function Screen({ screen, me, onGo, onTitle }) {
   const [info, setInfo] = useState(null)
   const [error, setError] = useState(null)
+  const base = baseOf(screen)
+  const detailId = base !== screen ? screen.split('/')[1] : null
 
   useEffect(() => {
-    apiGet(`/api/screens/${screen}`).then(setInfo, setError)
-  }, [screen])
+    apiGet(`/api/screens/${base}`).then(setInfo, setError)
+  }, [base])
 
   if (error) return <div className="view"><div className="empty"><Icon name="lock" style={{ width: 28, height: 28, color: 'var(--faint)' }} /><b style={{ marginTop: 8, display: 'block' }}>Not available</b>{error.message}</div></div>
   if (!info) return (
@@ -226,12 +247,14 @@ function Screen({ screen, me, onGo }) {
     </div>
   )
   // Heading, read-only banner and tabs (the prototype's ph-head), with the
-  // screen's own buttons on the right.
-  const head = actions => <PageHeader info={info} screen={screen} me={me} onGo={onGo} actions={actions} />
-  const Built = BUILT[screen]
+  // screen's own buttons. Detail pages pass their own title (e.g. a lead's name).
+  const head = (actions, title) => (
+    <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} me={me} onGo={onGo} actions={actions} />
+  )
+  const Built = detailId ? DETAIL[base] : BUILT[screen]
   return (
     <div className="view">
-      {Built ? <Built head={head} me={me} onGo={onGo} /> : <>
+      {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
         {head()}
         <div className="panel">
           <div className="empty">
@@ -247,6 +270,8 @@ function Screen({ screen, me, onGo }) {
 
 // Screens that are built so far; the rest show their phase.
 const BUILT = { leads: LeadsScreen }
+// Detail pages, by the list screen they belong to.
+const DETAIL = { leads: LeadPage }
 
 function PageHeader({ info, screen, me, onGo, actions }) {
   const portal = info.section === 'portal'

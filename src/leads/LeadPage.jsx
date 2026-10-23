@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, apiPatch, apiPost } from '../api'
+import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import { LeadFields, checkLead } from './LeadForm.jsx'
+import StatusPicker from './StatusPicker.jsx'
+import { STATUS_TONE } from './leadUtils'
+
+const later = (what, phase) => () => toast(`${what} arrives in Phase ${phase}.`, 'info')
+
+// "Oct 23, 10:15 AM" (the prototype's fdt()).
+const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+// "in 3h" (the prototype's inT()).
+function inT(iso) {
+  const d = new Date(iso).getTime() - Date.now()
+  if (d <= 0) return 'now'
+  if (d < 3600e3) return 'in ' + Math.ceil(d / 60e3) + 'm'
+  if (d < 86400e3) return 'in ' + Math.round(d / 3600e3) + 'h'
+  return 'in ' + Math.round(d / 86400e3) + 'd'
+}
+
+const QUICK_REMARKS = ['Client shared documents on WhatsApp', 'Client emailed the documents',
+  'Remaining documents coming tomorrow', 'Client prefers WhatsApp']
+
+// One lead (the prototype's "lead" screen): progress steps, next step,
+// details with status and agent, remarks, calls & messages, and activity.
+export default function LeadPage({ id, head, onGo, onTitle }) {
+  const [lead, setLead] = useState(null)
+  const [meta, setMeta] = useState(null)
+  const [error, setError] = useState(null)
+  const [dialog, setDialog] = useState(null) // 'edit' | 'notify' | 'lead_id' | 'second' | null
+
+  const load = useCallback(() => apiGet(`/api/leads/${id}`).then(setLead, setError), [id])
+  useEffect(() => { load(); apiGet('/api/leads/meta').then(setMeta, () => {}) }, [load])
+  // The breadcrumb shows the lead's name, like the prototype.
+  useEffect(() => { if (lead) onTitle?.(lead.name) }, [lead?.name])
+
+  if (error) {
+    return <>{head()}<Empty title={error.status === 404 ? 'Lead not found' : 'Couldn’t open this lead'}
+      action={<button className="btn" onClick={() => onGo('leads')}>Back to leads</button>}>
+      {error.status === 404 ? 'It may have been removed, or it isn’t assigned to you.' : error.message}</Empty></>
+  }
+  if (!lead || !meta) return <>{head()}<div className="skel" style={{ height: 320 }} /></>
+
+  const can = lead.can
+  const first = lead.name.split(' ')[0]
+  const title = <>{lead.name} <span className="lead-id">{lead.lead_id}</span></>
+  const contacted = lead.status !== 'new'
+  const step = contacted ? 1 : 0
+
+  const callBtn = (label, kind = 'pri') => <button className={'btn ' + kind} onClick={later('Calling', 'H')}><Icon name="phone" />{label}</button>
+  const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={later('Document links', 'D')}><Icon name="link" />Generate document link</button>
+  const notifyBtn = (kind = '') => <button className={'btn ' + kind} onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>
+
+  const actions = <>
+    {can.edit_id && <button className="btn" onClick={() => setDialog('lead_id')}>Edit lead ID</button>}
+    {can.assign && <button className="btn" onClick={() => setDialog('second')}>
+      {lead.second_agent ? `Second agent: ${lead.second_agent.name}` : 'Add second agent'}</button>}
+    <button className="btn" onClick={later('Tickets', 'I')}><Icon name="alert" />Raise ticket</button>
+    <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
+    {can.call && <button className="btn" onClick={later('Calling', 'H')}><Icon name="phone" />Call</button>}
+    {can.link && <button className="btn" onClick={later('Document links', 'D')}><Icon name="link" />Generate document link</button>}
+    {can.to_process && <button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process</button>}
+    {can.notify && lead.owner && <button className="btn" onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>}
+    {can.message && <button className="btn" onClick={later('Messaging', 'G')}><Icon name="msg" />Message</button>}
+    {can.edit && <button className="btn ghost" onClick={() => setDialog('edit')}>Edit</button>}
+  </>
+
+  // The prototype's nextStep(): what should happen next, and the buttons for it.
+  // Like the prototype, "Send to Process" joins whenever this person may use it.
+  const toProcessBtn = <button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process</button>
+  const step0 = (() => {
+    if (!lead.owner) return ['Assign this lead', 'Pick an agent in the details panel.', null]
+    if (!lead.mine && can.notify) {
+      return [`Assigned to ${lead.owner.name}`, `Coordinate here: add a remark, ${can.call ? 'call or ' : ''}email ${first}, or notify the agent.`,
+        <>{notifyBtn('pri')}{can.call && callBtn('Call', '')}</>]
+    }
+    if (!lead.mine) return [`Assigned to ${lead.owner.name}`, 'Only the assigned agent can work this lead.', null]
+    if (lead.status === 'dnc') return ['Do not contact', 'This lead asked not to be contacted. Calls and messages are blocked.', null]
+    if (lead.status === 'client') return [`${first} is a client`, 'Their case moves them on from here.', null]
+    if (['not_interested', 'wrong'].includes(lead.status)) {
+      return [`Lead closed · ${lead.status_label}`, 'You can still call again or share a document link if they change their mind.', <>{callBtn('Call again', '')}{linkBtn()}</>]
+    }
+    if (lead.status === 'interested') {
+      return [`${first} is interested`, `Generate the document link, or if ${first} already sent documents on WhatsApp or email, send the case straight to Process.`,
+        <>{linkBtn('pri')}<button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process team</button></>]
+    }
+    if (lead.status === 'callback') return [`Call ${first} back ${lead.callback_at ? inT(lead.callback_at) : ''}`, 'They asked for a callback.', <>{callBtn('Call now')}{linkBtn()}</>]
+    return [`Call ${first}`, contacted ? 'No answer last time. Try again.' : 'Introduce Taxpolis and ask about their 2025 filing.', <>{callBtn('Call now')}{linkBtn()}</>]
+  })()
+  const sendsAlready = lead.status === 'interested'
+  const next = [step0[0], step0[1], <>{step0[2]}{can.to_process && !sendsAlready && lead.status !== 'client' && toProcessBtn}</>]
+
+  const remarks = lead.events.filter(e => e.kind === 'remark' || e.kind === 'notify')
+
+  return (
+    <>
+      {head(actions, title)}
+      <div className="steps">
+        {[['Assigned', lead.owner ? lead.owner.name : 'Owner'], ['Contacted', contacted ? lead.status_label : 'Agent calls'],
+          ['Document link', 'Agent generates'], ['Documents submitted', 'Client uploads']].map(([l, sm], i) => (
+          <div key={l} className={'step' + (i < step ? ' done' : i === step ? ' cur' : '')}><i /><span>{l}<small>{sm}</small></span></div>
+        ))}
+      </div>
+      <section className="panel" style={{ borderColor: 'var(--brand-line)', background: 'var(--brand-soft)', marginBottom: 16 }}>
+        <div className="panel-b row sb">
+          <div>
+            <div className="muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase' }}>Next step</div>
+            <div className="b" style={{ fontSize: 16 }}>{next[0]}</div>
+            <div className="fg2" style={{ fontSize: 13 }}>{next[1]}</div>
+          </div>
+          <div className="btns">{next[2]}</div>
+        </div>
+      </section>
+
+      <div className="grid g12">
+        <Panel title={<>{lead.name} <Pill tone="blue">{lead.visa}</Pill></>}>
+          <div className="kv">
+            <div><div className="k">Phone</div><div className="v"><span className="mono nocopy">{lead.phone}</span></div></div>
+            <div><div className="k">Email</div><div className="v"><span className="nocopy">{lead.email || '—'}</span></div></div>
+            <div><div className="k">State</div><div className="v">{lead.state}</div></div>
+            <div><div className="k">Source</div><div className="v">{lead.source.name}</div></div>
+            <div><div className="k">Agent</div><div className="v">
+              {can.edit ? <AgentPicker lead={lead} agents={meta.agents} onChanged={load} /> : lead.owner?.name || 'Unassigned'}
+            </div></div>
+            <div><div className="k">Status</div><div className="v">
+              {can.status
+                ? <StatusPicker lead={lead} statuses={meta.settable_statuses} onChanged={setLead} />
+                : <Pill tone={STATUS_TONE[lead.status]}>{lead.status_label}</Pill>}
+              {lead.status === 'callback' && lead.callback_at &&
+                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Call back {fdt(lead.callback_at)}</div>}
+            </div></div>
+            <div><div className="k">Consent</div><div className="v row gap4">
+              <Pill tone={lead.consent_call ? 'green' : 'red'}>Call</Pill>
+              <Pill tone={lead.consent_whatsapp ? 'green' : 'red'}>WhatsApp</Pill>
+              <Pill tone={lead.consent_sms ? 'green' : 'red'}>SMS</Pill>
+            </div></div>
+            <div><div className="k">Notes</div><div className="v" style={{ fontWeight: 500 }}>{lead.notes || '—'}</div></div>
+          </div>
+        </Panel>
+        <div className="stack">
+          <RemarksPanel lead={lead} remarks={remarks} onSaved={setLead} />
+          <Panel title="Calls & messages" flush>
+            <Empty title="No calls yet">Calls are made from the Dialer and logged here automatically.</Empty>
+          </Panel>
+          <Panel title="Activity">
+            <div className="timeline">
+              {lead.events.slice(0, 12).map((e, i) => (
+                <div key={i} className="tl"><b>{activityText(e)}</b><span>{fdt(e.at)} · {ago(e.at)}</span></div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+      </div>
+
+      {dialog === 'edit' && (
+        <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {
+          const problem = checkLead(v)
+          if (problem) return problem
+          setLead(await apiPatch(`/api/leads/${lead.lead_id}`, {
+            name: v.name, phone: v.phone, email: v.email, visa: v.visa, state: v.state, source: v.source, notes: v.notes,
+          }))
+          toast('Lead updated')
+        }}>
+          <LeadFields meta={meta} lead={lead} />
+        </Modal>
+      )}
+      {dialog === 'lead_id' && (
+        <Modal title="Edit lead ID" onClose={() => setDialog(null)} onSubmit={async v => {
+          const value = v.id.trim().toUpperCase()
+          if (!/^[A-Z]{1,6}-\d{1,7}$/.test(value)) return 'Use a prefix and number, e.g. MT-1024.'
+          if (value === lead.lead_id) return
+          const updated = await apiPost(`/api/leads/${lead.lead_id}/lead-id`, { lead_id: value })
+          toast(`Lead ID changed to ${updated.lead_id}`)
+          onGo('lead/' + updated.lead_id)
+        }}>
+          <Field label="Lead ID *"><input className="inp mono" name="id" defaultValue={lead.lead_id} /></Field>
+          <div className="muted" style={{ fontSize: 12 }}>Format: source prefix and a number, e.g. MT-1024. Must be unique.</div>
+        </Modal>
+      )}
+      {dialog === 'second' && (
+        <Modal title={`Second agent · ${lead.name}`} onClose={() => setDialog(null)} onSubmit={async v => {
+          setLead(await apiPost(`/api/leads/${lead.lead_id}/second-agent`, { agent: v.u ? +v.u : null }))
+          toast('Saved')
+        }}>
+          <Field label="Second agent (helps on this lead)">
+            <select className="inp" name="u" defaultValue={lead.second_agent ? String(lead.second_agent.id) : ''}>
+              <option value="">None</option>
+              {meta.agents.filter(a => a.id !== lead.owner?.id).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Field>
+        </Modal>
+      )}
+      {dialog === 'notify' && (
+        <Modal title={`Notify ${lead.owner.name}`} submit="Notify agent" onClose={() => setDialog(null)} onSubmit={async v => {
+          if (!v.m.trim()) return 'Write a message for the agent.'
+          setLead(await apiPost(`/api/leads/${lead.lead_id}/notify`, { text: v.m.trim() }))
+          toast(`${lead.owner.name} notified`)
+        }}>
+          <Field label="Message for the agent">
+            <textarea className="inp" name="m" style={{ minHeight: 90 }}
+              placeholder="e.g. Client called Support asking about the upload link. Please call back today." />
+          </Field>
+          <Note>{lead.owner.name} gets a notification and a follow-up task. The message is saved in Remarks.</Note>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+// Remarks show their text in the Remarks panel, so Activity just says who added one.
+function activityText(e) {
+  const who = e.by ? `${e.by.name} · ${e.by.role_label}` : 'someone'
+  if (e.kind === 'remark') return `Remark added by ${who}`
+  if (e.kind === 'notify') return `Agent notified by ${who}`
+  return e.text
+}
+
+function AgentPicker({ lead, agents, onChanged }) {
+  async function change(value) {
+    if (!value) return
+    try {
+      await apiPost('/api/leads/assign', { lead_ids: [lead.lead_id], agent: +value })
+      toast(`Assigned to ${agents.find(a => String(a.id) === value).name}`)
+      onChanged()
+    } catch (err) { toast(err.message, 'alert') }
+  }
+  return (
+    <select className="inp" style={{ height: 32 }} value={lead.owner ? String(lead.owner.id) : ''} onChange={e => change(e.target.value)} aria-label="Agent">
+      <option value="">Unassigned</option>
+      {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+    </select>
+  )
+}
+
+function RemarksPanel({ lead, remarks, onSaved }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const canAdd = lead.can.remark
+
+  async function save(e) {
+    e.preventDefault()
+    if (!text.trim()) return toast('Write a remark first', 'alert')
+    setBusy(true)
+    try {
+      onSaved(await apiPost(`/api/leads/${lead.lead_id}/remarks`, { text: text.trim() }))
+      setText('')
+      toast('Remark saved')
+    } catch (err) { toast(err.message, 'alert') } finally { setBusy(false) }
+  }
+
+  return (
+    <Panel title="Remarks" right={remarks.length ? <span className="muted num">{remarks.length}</span> : null}>
+      {canAdd && (
+        <form className="kv" style={{ marginBottom: remarks.length ? 12 : 0 }} onSubmit={save}>
+          <textarea className="inp" style={{ minHeight: 64 }} value={text} onChange={e => setText(e.target.value)}
+            placeholder="e.g. Client sent W-2 and passport on WhatsApp, rest coming by email tomorrow" />
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <span className="muted" style={{ fontSize: 12 }}>Quick add:</span>
+            {QUICK_REMARKS.map(q => (
+              <button key={q} type="button" className="chip" style={{ height: 26, fontSize: 12 }}
+                onClick={() => setText(t => (t.trim() ? t.trim() + '. ' : '') + q)}>{q}</button>
+            ))}
+          </div>
+          <div className="row sb">
+            <span className="muted" style={{ fontSize: 12 }}>Visible to the agent, Support, Process, Billing and the owner</span>
+            <button className="btn sm pri" type="submit" disabled={busy}>Add remark</button>
+          </div>
+        </form>
+      )}
+      {remarks.length ? (
+        <div className="list">
+          {remarks.map((r, i) => (
+            <div key={i} className="li" style={{ alignItems: 'flex-start' }}>
+              <span className="av sm">{(r.by?.name || '?').split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase()}</span>
+              <div className="grow">
+                <div style={{ fontSize: 13, whiteSpace: 'normal' }}>{r.text}</div>
+                <div className="s">{r.by ? `${r.by.name} · ${r.by.role_label}` : ''} · {fdt(r.at)}
+                  {r.kind === 'notify' && <> · <Pill tone="amber">Agent notified</Pill></>}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : !canAdd && <div className="muted" style={{ fontSize: '12.5px' }}>No remarks yet.</div>}
+    </Panel>
+  )
+}

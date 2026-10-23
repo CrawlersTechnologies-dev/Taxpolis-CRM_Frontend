@@ -140,7 +140,8 @@ export default function LeadsScreen({ head, me, onGo }) {
             </tr></thead>
             <tbody>
               {rows.map(l => (
-                <tr key={l.lead_id}>
+                <tr key={l.lead_id} data-go="lead" style={{ cursor: 'pointer' }}
+                  onClick={e => { if (!e.target.closest('button,select,input,a,label')) onGo('lead/' + l.lead_id) }}>
                   {can.assign && <td><input type="checkbox" className="chk" aria-label={`Select ${l.name}`}
                     checked={!!allIds || picked.has(l.lead_id)} onChange={() => { setAllIds(null); togglePick(l.lead_id) }} /></td>}
                   <td><span className="mono muted" style={{ fontSize: 12 }}>{l.lead_id}</span></td>
