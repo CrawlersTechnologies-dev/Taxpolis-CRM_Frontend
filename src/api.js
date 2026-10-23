@@ -55,12 +55,16 @@ export function qs(params) {
   return s ? '?' + s : ''
 }
 
-// The sample CSV is a file download, not JSON.
-export async function apiDownload(path, filename) {
+// A file from the API (not JSON), e.g. the sample CSV.
+export async function apiBlob(path) {
   const { data } = await supabase.auth.getSession()
   const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${data.session?.access_token}` } })
   if (!res.ok) throw new ApiError(res.status, 'Download failed')
-  const url = URL.createObjectURL(await res.blob())
+  return res.blob()
+}
+
+export async function apiDownload(path, filename) {
+  const url = URL.createObjectURL(await apiBlob(path))
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   a.click()
   URL.revokeObjectURL(url)

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet } from './api'
 import { Avatar, Dropdown, Icon, toast } from './ui'
+import ImportScreen from './leads/ImportScreen.jsx'
 import LeadPage from './leads/LeadPage.jsx'
 import LeadsScreen from './leads/LeadsScreen.jsx'
 
@@ -269,7 +270,7 @@ function Screen({ screen, me, onGo, onTitle }) {
 }
 
 // Screens that are built so far; the rest show their phase.
-const BUILT = { leads: LeadsScreen }
+const BUILT = { leads: LeadsScreen, import: ImportScreen }
 // Detail pages, by the list screen they belong to.
 const DETAIL = { leads: LeadPage }
 

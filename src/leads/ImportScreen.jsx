@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react'
+import { apiBlob, apiGet, apiPost } from '../api'
+import { Field, Icon, Note, Panel, Pill, toast } from '../ui'
+
+const STEPS = ['Upload', 'Check duplicates', 'Assign & import']
+
+function Steps({ current }) {
+  return (
+    <div className="steps">
+      {STEPS.map((s, i) => (
+        <div key={s} className={'step' + (i < current ? ' done' : i === current ? ' cur' : '')}><i /><span>{s}</span></div>
+      ))}
+    </div>
+  )
+}
+
+// The prototype's Upload leads screen: choose or drop a CSV (or use the
+// sample), see what happens to each row, then import the new ones and
+// optionally assign them. The server checks every row; nothing is saved
+// until "Import".
+export default function ImportScreen({ head, onGo }) {
+  const [file, setFile] = useState(null) // kept: the import sends the same file again
+  const [preview, setPreview] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [over, setOver] = useState(false)
+  const [agents, setAgents] = useState([])
+  const [assign, setAssign] = useState('')
+  const input = useRef(null)
+
+  useEffect(() => { apiGet('/api/leads/meta').then(m => setAgents(m.agents), () => {}) }, [])
+
+  async function check(f) {
+    if (!f) return
+    if (!/\.csv$/i.test(f.name) && f.type !== 'text/csv') {
+      setError(`“${f.name}” is not a CSV file. Save the sheet as CSV and try again.`)
+      return
+    }
+    setBusy(true)
+    setError('')
+    const body = new FormData()
+    body.append('file', f)
+    try {
+      setPreview(await apiPost('/api/leads/import/preview', body))
+      setFile(f)
+    } catch (err) {
+      setError(err.message)
+      setPreview(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function useSample() {
+    try {
+      const blob = await apiBlob('/api/leads/import/sample')
+      check(new File([blob], 'taxpolis_leads_sample.csv', { type: 'text/csv' }))
+    } catch {
+      toast('Couldn’t load the sample file', 'alert')
+    }
+  }
+
+  async function runImport() {
+    setBusy(true)
+    const body = new FormData()
+    body.append('file', file)
+    body.append('assign', assign)
+    try {
+      const r = await apiPost('/api/leads/import', body)
+      toast(`${r.imported} lead${r.imported === 1 ? '' : 's'} imported${assign ? ' and assigned' : ''}`)
+      onGo('leads')
+    } catch (err) {
+      toast(err.message, 'alert')
+      setBusy(false)
+    }
+  }
+
+  const reset = () => { setPreview(null); setFile(null); setError(''); setAssign('') }
+
+  if (!preview) {
+    return (
+      <>
+        {head()}
+        <Steps current={0} />
+        {error && <div style={{ marginBottom: 12 }}><Note tone="bad" icon="alert">{error}</Note></div>}
+        <label className={'dz' + (over ? ' over' : '')} style={{ padding: 40 }}
+          onDragOver={e => { e.preventDefault(); setOver(true) }} onDragEnter={e => { e.preventDefault(); setOver(true) }}
+          onDragLeave={e => { e.preventDefault(); setOver(false) }}
+          onDrop={e => { e.preventDefault(); setOver(false); check(e.dataTransfer.files[0]) }}>
+          <Icon name="upload" style={{ width: 26, height: 26 }} />
+          <div className="b" style={{ marginTop: 8, fontSize: 15 }}>{busy ? 'Checking the file…' : 'Drop a CSV here or click to choose'}</div>
+          <div style={{ fontSize: '12.5px', marginTop: 4 }}>Columns: name, mobile, email, visa, state</div>
+          <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={e => { check(e.target.files[0]); e.target.value = '' }} />
+        </label>
+        <div style={{ textAlign: 'center', marginTop: 14 }}>
+          <button className="btn soft" disabled={busy} onClick={useSample}>Use a sample file</button>
+        </div>
+      </>
+    )
+  }
+
+  const { counts, rows } = preview
+  const tone = { new: 'green', duplicate: 'red', invalid: 'amber' }
+  return (
+    <>
+      {head()}
+      <Steps current={1} />
+      <div className="kpis">
+        <div className="kpi"><div className="l">Rows</div><div className="v">{counts.rows}</div><div className="d n">{preview.file_name}</div></div>
+        <div className="kpi"><div className="l">New</div><div className="v">{counts.new}</div></div>
+        <div className="kpi"><div className="l">Duplicates</div><div className="v">{counts.duplicate}</div><div className="d n">will be skipped</div></div>
+        {counts.invalid > 0 && <div className="kpi"><div className="l">Problems</div><div className="v">{counts.invalid}</div><div className="d n">will be skipped</div></div>}
+      </div>
+      <div className="grid g21">
+        <Panel title="Preview" flush>
+          <div className="tw"><table className="t">
+            <thead><tr><th>Name</th><th>Phone</th><th>Visa</th><th>State</th><th>Result</th></tr></thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.row}>
+                  <td><span className="nm">{r.name || <span className="muted">(no name)</span>}</span></td>
+                  <td><span className="mono">{r.phone}</span></td>
+                  <td>{r.visa || r.visa_raw}</td>
+                  <td>{r.state}</td>
+                  <td><Pill tone={tone[r.result]}>{r.result === 'new' ? 'New' : r.detail}</Pill></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </Panel>
+        <Panel title="Assign & import">
+          <Field label="Assign new leads to">
+            <select className="inp" value={assign} onChange={e => setAssign(e.target.value)}>
+              <option value="">Leave unassigned</option>
+              {agents.length > 1 && <option value="split">Split evenly between agents</option>}
+              {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Field>
+          <div className="btns" style={{ marginTop: 14 }}>
+            <button className="btn pri" disabled={!counts.new || busy} onClick={runImport}>
+              {busy ? 'Importing…' : `Import ${counts.new} lead${counts.new === 1 ? '' : 's'}`}
+            </button>
+            <button className="btn ghost" disabled={busy} onClick={reset}>Start over</button>
+          </div>
+        </Panel>
+      </div>
+    </>
+  )
+}
