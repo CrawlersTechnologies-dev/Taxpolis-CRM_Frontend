@@ -35,6 +35,103 @@ export function Toasts() {
   )
 }
 
+/* Small pieces with the prototype's markup (pill(), panel(), fld(), note(), empty()). */
+export function Pill({ tone = '', dot, children }) {
+  return <span className={'pill ' + tone}>{dot && <span className="d" />}{children}</span>
+}
+
+export function Panel({ title, right, flush, children, className = '' }) {
+  return (
+    <section className={'panel ' + className}>
+      {title && <div className="panel-h"><h3>{title}</h3>{right && <div className="r">{right}</div>}</div>}
+      <div className={'panel-b' + (flush ? ' flush' : '')}>{children}</div>
+    </section>
+  )
+}
+
+export function Field({ label, children, className = '' }) {
+  return <div className={'field ' + className}><label>{label}</label>{children}</div>
+}
+
+export function Note({ icon = 'info', tone = '', children }) {
+  return <div className={'note ' + tone}><Icon name={icon} /><div>{children}</div></div>
+}
+
+export function Empty({ title, children, action }) {
+  return (
+    <div className="empty">
+      <Icon name="folder" style={{ width: 28, height: 28, color: 'var(--faint)' }} />
+      <b style={{ marginTop: 8, display: 'block' }}>{title}</b>
+      {children}
+      {action && <div style={{ marginTop: 12 }}>{action}</div>}
+    </div>
+  )
+}
+
+/* "3h ago", "yesterday" — the prototype's ago(). */
+export function ago(iso) {
+  const d = Date.now() - new Date(iso).getTime()
+  const MIN = 60e3, HR = 60 * MIN, DAY = 24 * HR
+  if (d < MIN) return 'just now'
+  if (d < HR) return Math.floor(d / MIN) + 'm ago'
+  if (d < DAY) return Math.floor(d / HR) + 'h ago'
+  const n = Math.floor(d / DAY)
+  return n === 1 ? 'yesterday' : n + 'd ago'
+}
+
+/* The prototype's modal(): a form in a centred window. onSubmit gets the form
+   values; return a string to show it as an error, or a promise. */
+export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose, children }) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [out, setOut] = useState(false)
+  const form = useRef(null)
+
+  const close = () => { setOut(true); setTimeout(onClose, 180) }
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') close() }
+    document.addEventListener('keydown', onKey)
+    const first = form.current?.querySelector('input:not([type=hidden]):not([readonly]):not([type=checkbox]):not([type=radio]),select,textarea')
+    setTimeout(() => first?.focus(), 50)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  async function submitForm(e) {
+    e.preventDefault()
+    const values = Object.fromEntries(new FormData(form.current).entries())
+    form.current.querySelectorAll('input[type=checkbox][name]').forEach(c => { values[c.name] = c.checked })
+    setError('')
+    setBusy(true)
+    try {
+      const result = await onSubmit(values)
+      if (typeof result === 'string') setError(result)
+      else close()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className={'mdl-wrap' + (out ? ' out' : '')}>
+      <div className="mdl-scrim" onClick={close} />
+      <form ref={form} className={'mdl' + (wide ? ' wide' : '')} noValidate onSubmit={submitForm}>
+        <div className="mdl-h"><h3>{title}</h3>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={close}><Icon name="x" /></button>
+        </div>
+        <div className="mdl-b">{children}</div>
+        <div className="mdl-f">
+          {error && <span className="err" role="alert">{error}</span>}
+          <button type="button" className="btn ghost" onClick={close}>Cancel</button>
+          {submit && <button type="submit" className={'btn ' + (danger ? 'dan' : 'pri')} disabled={busy}>{submit}</button>}
+        </div>
+      </form>
+    </div>
+  )
+}
+
 /* Dropdown like the prototype's .dd: opens on its button, closes on outside click or Escape. */
 export function Dropdown({ id, button, children, className = '' }) {
   const [open, setOpen] = useState(false)

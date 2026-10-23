@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet } from './api'
 import { Avatar, Dropdown, Icon, toast } from './ui'
+import LeadsScreen from './leads/LeadsScreen.jsx'
 
 // The prototype's app frame (.app): sidebar, top bar and the page area.
 // The sidebar comes from Django (/api/me), built from the person's role.
@@ -224,16 +225,43 @@ function Screen({ screen, me, onGo }) {
       <div className="kpis">{[0, 1, 2, 3].map(i => <div key={i} className="skel" style={{ height: 84 }} />)}</div>
     </div>
   )
-  const portal = info.section === 'portal'
+  // Heading, read-only banner and tabs (the prototype's ph-head), with the
+  // screen's own buttons on the right.
+  const head = actions => <PageHeader info={info} screen={screen} me={me} onGo={onGo} actions={actions} />
+  const Built = BUILT[screen]
   return (
     <div className="view">
+      {Built ? <Built head={head} me={me} onGo={onGo} /> : <>
+        {head()}
+        <div className="panel">
+          <div className="empty">
+            <Icon name="folder" style={{ width: 28, height: 28, color: 'var(--faint)' }} />
+            <b style={{ marginTop: 8, display: 'block' }}>{info.title} is coming in Phase {PHASE[info.section] || 'B'}</b>
+            The layout above is final. This screen fills with real data when its phase is built.
+          </div>
+        </div>
+      </>}
+    </div>
+  )
+}
+
+// Screens that are built so far; the rest show their phase.
+const BUILT = { leads: LeadsScreen }
+
+function PageHeader({ info, screen, me, onGo, actions }) {
+  const portal = info.section === 'portal'
+  return (
+    <>
       {screen === 'home' ? <Greeting me={me} /> : portal
         ? <h1 style={{ marginTop: 0 }}>{info.title}</h1>
-        : <div className="ph-head"><div className="tt">
-            <div className="eyebrow">{info.eyebrow}</div>
-            <h1>{info.title}</h1>
-            {info.lede && <p className="lede">{info.lede}</p>}
-          </div></div>}
+        : <div className="ph-head">
+            <div className="tt">
+              <div className="eyebrow">{info.eyebrow}</div>
+              <h1>{info.title}</h1>
+              {info.lede && <p className="lede">{info.lede}</p>}
+            </div>
+            {actions && <div className="head-act">{actions}</div>}
+          </div>}
       {info.read_only && <div className="ro-banner"><Icon name="eye" />Compliance view · read-only. Actions are disabled on this screen.</div>}
       {info.tabs.length > 0 && (
         <div className="tabs" role="tablist">
@@ -243,14 +271,7 @@ function Screen({ screen, me, onGo }) {
           ))}
         </div>
       )}
-      <div className="panel">
-        <div className="empty">
-          <Icon name="folder" style={{ width: 28, height: 28, color: 'var(--faint)' }} />
-          <b style={{ marginTop: 8, display: 'block' }}>{info.title} is coming in Phase {PHASE[info.section] || 'B'}</b>
-          The layout above is final. This screen fills with real data when its phase is built.
-        </div>
-      </div>
-    </div>
+    </>
   )
 }
 

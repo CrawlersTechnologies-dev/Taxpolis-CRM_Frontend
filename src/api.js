@@ -3,26 +3,65 @@ import { supabase } from './supabase'
 const API_URL = import.meta.env.VITE_API_URL
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = {}) {
     super(message)
     this.status = status
+    this.data = data
   }
 }
 
+// The first readable message in a Django REST Framework error body:
+// {"detail": "..."} or {"field": ["..."]}.
+function messageOf(body, status) {
+  if (body.detail) return body.detail
+  const first = Object.values(body).flat().find(v => typeof v === 'string')
+  return first || `Request failed (HTTP ${status})`
+}
+
 // Calls the Django API with the signed-in user's Supabase token.
-// Django checks the token and decides what this person may see.
-export async function apiGet(path) {
+// Django checks the token and decides what this person may see and do.
+async function request(method, path, body) {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  let payload
+  if (body instanceof FormData) payload = body
+  else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    payload = JSON.stringify(body)
+  }
   let res
   try {
-    res = await fetch(API_URL + path, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+    res = await fetch(API_URL + path, { method, headers, body: payload })
   } catch {
     throw new ApiError(0, 'Can’t reach the CRM server. Is Django running on ' + API_URL + '?')
   }
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, body.detail || `Request failed (HTTP ${res.status})`)
-  return body
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, messageOf(json, res.status), json)
+  return json
+}
+
+export const apiGet = path => request('GET', path)
+export const apiPost = (path, body) => request('POST', path, body)
+export const apiPatch = (path, body) => request('PATCH', path, body)
+
+// Query string from an object, leaving out empty values.
+export function qs(params) {
+  const p = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== '' && v !== null && v !== undefined && v !== false) p.set(k, v === true ? '1' : v)
+  })
+  const s = p.toString()
+  return s ? '?' + s : ''
+}
+
+// The sample CSV is a file download, not JSON.
+export async function apiDownload(path, filename) {
+  const { data } = await supabase.auth.getSession()
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${data.session?.access_token}` } })
+  if (!res.ok) throw new ApiError(res.status, 'Download failed')
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  a.click()
+  URL.revokeObjectURL(url)
 }
