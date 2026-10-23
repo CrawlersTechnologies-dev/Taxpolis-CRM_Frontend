@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { apiGet } from './api'
-import { Avatar, Dropdown, Icon, toast } from './ui'
+import { apiGet, apiPost } from './api'
+import { Avatar, Dropdown, Icon, ago, toast } from './ui'
+import HomeScreen from './HomeScreen.jsx'
 import ImportScreen from './leads/ImportScreen.jsx'
 import LeadPage from './leads/LeadPage.jsx'
 import LeadsScreen from './leads/LeadsScreen.jsx'
@@ -10,6 +11,27 @@ import LeadsScreen from './leads/LeadsScreen.jsx'
 // Opening a screen asks Django again, which refuses screens the role may not open.
 
 const chevSmall = { width: 14, height: 14 }
+
+// Data that should stay fresh: loaded again when `deps` change, after any
+// saved change (the "tx:changed" event from api.js) and once a minute.
+function useLive(path, initial, deps) {
+  const [data, setData] = useState(initial)
+  useEffect(() => {
+    let alive = true
+    const load = () => apiGet(path).then(d => { if (alive) setData(d) }, () => {})
+    load()
+    const timer = setInterval(load, 60000)
+    window.addEventListener('tx:changed', load)
+    return () => { alive = false; clearInterval(timer); window.removeEventListener('tx:changed', load) }
+  }, deps)
+  return [data, setData]
+}
+
+// The prototype's red counter next to a sidebar item or tab.
+function Badge({ of, badges }) {
+  const b = badges[of]
+  return b ? <span className={'nav-badge ' + b[1]}>{b[0]}</span> : null
+}
 
 // Detail pages belong to a list screen: "lead/MT-1000" lives under "leads".
 const DETAIL_OF = { lead: 'leads' }
@@ -39,6 +61,7 @@ export default function Shell({ me, onSignOut }) {
   const [sideOn, setSideOn] = useState(false)
   const [palOn, setPalOn] = useState(false)
   const [detailTitle, setDetailTitle] = useState('') // e.g. the open lead's name, for the breadcrumb
+  const [badges] = useLive('/api/work/badges', {}, [screen])
   const current = screens.find(s => s.key === baseOf(screen))
   const isDetail = baseOf(screen) !== screen
   useEffect(() => { setDetailTitle('') }, [screen])
@@ -96,7 +119,7 @@ export default function Shell({ me, onSignOut }) {
                 return (
                   <button key="home" className="grp-h" title="My work" onClick={() => go('home')}
                     style={on ? { background: 'var(--brand-soft)', color: 'var(--brand-ink)' } : undefined}>
-                    <Icon name="home" /><span>My work</span>
+                    <Icon name="home" /><span>My work</span><Badge of="home" badges={badges} />
                   </button>
                 )
               }
@@ -114,7 +137,7 @@ export default function Shell({ me, onSignOut }) {
                       <Fragment key={item.key}>
                         <button className={'nav-it' + (item.key === baseOf(screen) && !isDetail ? ' on' : '')}
                           aria-current={item.key === baseOf(screen) && !isDetail ? 'page' : undefined} onClick={() => go(item.key)}>
-                          {item.label}
+                          {item.label}<Badge of={item.key} badges={badges} />
                         </button>
                         {/* Like the prototype, an open lead shows as its own item under Leads. */}
                         {isDetail && item.key === baseOf(screen) && (
@@ -136,11 +159,11 @@ export default function Shell({ me, onSignOut }) {
         </aside>
         <div className={'scrim' + (sideOn ? ' on' : '')} onClick={() => setSideOn(false)} />
         <div className="main">
-          <TopBar me={me} current={current} title={isDetail ? detailTitle : ''} onMenu={() => setSideOn(true)}
+          <TopBar me={me} current={current} title={isDetail ? detailTitle : ''} onGo={go} onMenu={() => setSideOn(true)}
             onSearch={() => setPalOn(true)} onSignOut={onSignOut} />
           <div className="scroll" id="scroll">
             <main className="content">
-              <Screen key={screen} screen={screen} me={me} onGo={go} onTitle={setDetailTitle} />
+              <Screen key={screen} screen={screen} me={me} onGo={go} onTitle={setDetailTitle} badges={badges} />
             </main>
           </div>
         </div>
@@ -150,7 +173,7 @@ export default function Shell({ me, onSignOut }) {
   )
 }
 
-function TopBar({ me, current, title, onMenu, onSearch, onSignOut }) {
+function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
   const toggleTheme = () => {
     const rt = document.documentElement
     const cur = rt.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
@@ -180,16 +203,7 @@ function TopBar({ me, current, title, onMenu, onSearch, onSignOut }) {
             </button>
           </div>
         )}
-        <Dropdown id="ddBell" button={({ toggle }) => (
-          <button className="icon-btn" aria-label="Notifications" onClick={toggle}>
-            <svg className="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
-          </button>
-        )}>
-          <div className="menu right" style={{ width: 320 }}>
-            <div className="mh">Notifications</div>
-            <div className="mi muted">Nothing yet</div>
-          </div>
-        </Dropdown>
+        <Bell onGo={onGo} />
         <Dropdown id="ddMe" button={({ toggle }) => (
           <button className="me" aria-label="Account" onClick={toggle}>
             <Avatar name={me.full_name} />
@@ -210,26 +224,43 @@ function TopBar({ me, current, title, onMenu, onSearch, onSignOut }) {
   )
 }
 
+// The prototype's notification bell: unread count, latest items, each opens what it's about.
+// Opening the bell marks everything read.
+function Bell({ onGo }) {
+  const [bell, setBell] = useLive('/api/work/notifications', { items: [], unread: 0 }, [])
+  const markRead = () => {
+    if (!bell.unread) return
+    apiPost('/api/work/notifications').then(() => {}, () => {})
+    setBell(b => ({ ...b, unread: 0 }))
+  }
+  return (
+    <Dropdown id="ddBell" button={({ toggle }) => (
+      <button className="icon-btn" aria-label={`Notifications${bell.unread ? `, ${bell.unread} unread` : ''}`}
+        onClick={() => { toggle(); markRead() }}>
+        <svg className="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
+        {bell.unread > 0 && <span className="badge-dot">{bell.unread}</span>}
+      </button>
+    )}>
+      <div className="menu right" style={{ width: 320 }}>
+        <div className="mh">Notifications</div>
+        {bell.items.length ? bell.items.map(n => (
+          <button key={n.id} style={{ alignItems: 'flex-start', whiteSpace: 'normal' }} onClick={() => n.link && onGo(n.link)}>
+            {!n.read && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--brand)', flex: 'none', marginTop: 6 }} />}
+            <span><span style={{ display: 'block' }}>{n.text}</span><small className="muted">{ago(n.at)}</small></span>
+          </button>
+        )) : <div className="mi muted">Nothing yet</div>}
+      </div>
+    </Dropdown>
+  )
+}
+
 // Which phase builds each section's real screen.
 const PHASE = {
   leads: 'B', cases: 'D', process: 'D', cpa: 'E', billing: 'F', comms: 'G', support: 'I',
   chat: 'J', hr: 'K', compliance: 'L', owner: 'M', admin: 'N', portal: 'N', home: 'B',
 }
 
-// My work greets the person, like the prototype: "Good morning, Anita".
-function Greeting({ me }) {
-  const h = new Date().getHours()
-  const part = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
-  const day = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-  return (
-    <div className="ph-head"><div className="tt">
-      <h1>Good {part}, {me.full_name.split(' ')[0]}</h1>
-      <p className="lede">{day}</p>
-    </div></div>
-  )
-}
-
-function Screen({ screen, me, onGo, onTitle }) {
+function Screen({ screen, me, onGo, onTitle, badges }) {
   const [info, setInfo] = useState(null)
   const [error, setError] = useState(null)
   const base = baseOf(screen)
@@ -250,7 +281,7 @@ function Screen({ screen, me, onGo, onTitle }) {
   // Heading, read-only banner and tabs (the prototype's ph-head), with the
   // screen's own buttons. Detail pages pass their own title (e.g. a lead's name).
   const head = (actions, title) => (
-    <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} me={me} onGo={onGo} actions={actions} />
+    <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} onGo={onGo} actions={actions} badges={badges} />
   )
   const Built = detailId ? DETAIL[base] : BUILT[screen]
   return (
@@ -270,15 +301,15 @@ function Screen({ screen, me, onGo, onTitle }) {
 }
 
 // Screens that are built so far; the rest show their phase.
-const BUILT = { leads: LeadsScreen, import: ImportScreen }
+const BUILT = { home: HomeScreen, leads: LeadsScreen, import: ImportScreen }
 // Detail pages, by the list screen they belong to.
 const DETAIL = { leads: LeadPage }
 
-function PageHeader({ info, screen, me, onGo, actions }) {
+function PageHeader({ info, screen, onGo, actions, badges }) {
   const portal = info.section === 'portal'
   return (
     <>
-      {screen === 'home' ? <Greeting me={me} /> : portal
+      {portal
         ? <h1 style={{ marginTop: 0 }}>{info.title}</h1>
         : <div className="ph-head">
             <div className="tt">
@@ -293,7 +324,7 @@ function PageHeader({ info, screen, me, onGo, actions }) {
         <div className="tabs" role="tablist">
           {info.tabs.map(t => (
             <button key={t.key} className={'tab' + (t.key === screen ? ' on' : '')} role="tab"
-              aria-selected={t.key === screen} onClick={() => onGo(t.key)}>{t.label}</button>
+              aria-selected={t.key === screen} onClick={() => onGo(t.key)}>{t.label}<Badge of={t.key} badges={badges} /></button>
           ))}
         </div>
       )}

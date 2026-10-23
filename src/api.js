@@ -38,6 +38,8 @@ async function request(method, path, body) {
   }
   const json = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, messageOf(json, res.status), json)
+  // Something changed: let the counters and the bell refresh.
+  if (method !== 'GET') window.dispatchEvent(new Event('tx:changed'))
   return json
 }
 
