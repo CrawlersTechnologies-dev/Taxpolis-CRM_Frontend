@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Taxpolis CRM</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20240%20240%22%3E%3Crect%20width%3D%22240%22%20height%3D%22240%22%20rx%3D%2252%22%20fill%3D%22%23068EF1%22/%3E%3Cg%20transform%3D%22translate%2826%2C8%29%20scale%280.84%29%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M38%2C63%20Q110%2C50%20176%2C28%20Q182%2C27%20183%2C33%20L192%2C104%20Q192%2C108%20188%2C108%20L132%2C110%20L158%2C234%20Q159%2C239%20154%2C239%20L75%2C243%20Q70%2C243%2071%2C238%20L90%2C108%20L46%2C99%20Q30%2C96%2030%2C82%20Q30%2C66%2038%2C63%20Z%22/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <script>
+      // Apply the saved light/dark choice before the page draws.
+      try { const t = localStorage.getItem('tx-theme'); if (t) document.documentElement.dataset.theme = t } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

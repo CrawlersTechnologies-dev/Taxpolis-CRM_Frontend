@@ -1,16 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet } from './api'
+import { Avatar, Dropdown, Icon, toast } from './ui'
 
+// The prototype's app frame (.app): sidebar, top bar and the page area.
 // The sidebar comes from Django (/api/me), built from the person's role.
 // Opening a screen asks Django again, which refuses screens the role may not open.
+
+const chevSmall = { width: 14, height: 14 }
+
+function readMini() {
+  try { return localStorage.getItem('tp-side-mini') === '1' } catch { return false }
+}
+
 export default function Shell({ me, onSignOut }) {
-  const allowed = me.sidebar.flatMap(s => s.items.map(i => i.key))
+  const screens = useMemo(() => me.sidebar.flatMap(s => s.items.map(i => ({ ...i, section: s }))), [me])
+  const allowed = useMemo(() => new Set(screens.map(s => s.key)), [screens])
   const fromHash = () => {
     const key = window.location.hash.replace(/^#\/?/, '')
-    return allowed.includes(key) ? key : me.home
+    return allowed.has(key) ? key : me.home
   }
   const [screen, setScreen] = useState(fromHash)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [openGroups, setOpenGroups] = useState(() => new Set())
+  const [mini, setMini] = useState(readMini)
+  const [sideOn, setSideOn] = useState(false)
+  const [palOn, setPalOn] = useState(false)
+  const current = screens.find(s => s.key === screen)
 
   useEffect(() => {
     const onHash = () => setScreen(fromHash())
@@ -18,59 +32,261 @@ export default function Shell({ me, onSignOut }) {
     return () => window.removeEventListener('hashchange', onHash)
   })
 
-  const open = key => {
+  // The section of the open screen stays expanded, like the prototype.
+  useEffect(() => { if (current) setOpenGroups(g => new Set(g).add(current.section.key)) }, [current])
+
+  useEffect(() => {
+    const onKey = e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalOn(o => !o) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  const go = key => {
     window.location.hash = '/' + key
-    setMenuOpen(false)
+    setScreen(key)
+    setSideOn(false)
   }
 
+  const toggleMini = () => {
+    setMini(m => {
+      try { localStorage.setItem('tp-side-mini', m ? '0' : '1') } catch { /* storage blocked */ }
+      return !m
+    })
+  }
+
+  const toggleGroup = section => {
+    setOpenGroups(g => {
+      const next = new Set(g)
+      if (next.has(section.key)) next.delete(section.key)
+      else next.add(section.key)
+      return next
+    })
+  }
+
+  const sideLabel = mini ? 'Expand sidebar' : 'Collapse sidebar'
+
   return (
-    <div className="shell">
-      <header className="topbar">
-        <button className="btn ghost sm menu-btn" onClick={() => setMenuOpen(v => !v)} aria-label="Menu">☰</button>
-        <div className="logo-row"><span className="logo">T</span>Taxpolis</div>
-        <div className="me">
-          <span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
-          <span className="who"><b>{me.full_name}</b><small>{me.role_label}</small></span>
-          <button className="btn sm" onClick={onSignOut}>Sign out</button>
-        </div>
-      </header>
-      <nav className={'sidebar' + (menuOpen ? ' open' : '')} aria-label="Main">
-        {me.sidebar.map(section => (
-          <div className="nav-group" key={section.key}>
-            {section.items.length > 1 && <div className="nav-head">{section.label}</div>}
-            {section.items.map(item => (
-              <button key={item.key} className={'nav-item' + (item.key === screen ? ' on' : '')}
-                aria-current={item.key === screen ? 'page' : undefined} onClick={() => open(item.key)}>
-                {item.label}
-              </button>
-            ))}
+    <>
+      <div className={'app' + (mini ? ' mini' : '')} id="app">
+        <aside className={'side' + (sideOn ? ' on' : '')} id="side" aria-label="Modules">
+          <div className="brand"><div className="logo">T</div><div><b>Taxpolis</b><small>CRM · Tax Year 2025</small></div></div>
+          <nav className="nav" id="nav">
+            {me.sidebar.map(section => {
+              if (section.key === 'home') {
+                const on = screen === 'home'
+                return (
+                  <button key="home" className="grp-h" title="My work" onClick={() => go('home')}
+                    style={on ? { background: 'var(--brand-soft)', color: 'var(--brand-ink)' } : undefined}>
+                    <Icon name="home" /><span>My work</span>
+                  </button>
+                )
+              }
+              const open = openGroups.has(section.key)
+              const active = current?.section.key === section.key
+              return (
+                <div key={section.key} className={'grp' + (open ? ' open' : '') + (active ? ' active' : '')}>
+                  <button className="grp-h" title={section.label} aria-expanded={open}
+                    onClick={() => mini ? go(section.items[0].key) : toggleGroup(section)}>
+                    <Icon name={section.icon} /><span>{section.label}</span>
+                    <Icon name="chev" className="i chev" style={chevSmall} />
+                  </button>
+                  <div className="grp-items"><div>
+                    {section.items.map(item => (
+                      <button key={item.key} className={'nav-it' + (item.key === screen ? ' on' : '')}
+                        aria-current={item.key === screen ? 'page' : undefined} onClick={() => go(item.key)}>
+                        {item.label}
+                      </button>
+                    ))}
+                  </div></div>
+                </div>
+              )
+            })}
+          </nav>
+          <div className="side-foot">
+            <button className="btn sm ghost side-tg" title={sideLabel} aria-label={sideLabel} onClick={toggleMini}>
+              <svg className="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M15 10l-2 2 2 2" /></svg>
+              <span>{sideLabel}</span>
+            </button>
           </div>
-        ))}
-      </nav>
-      <main className="content">
-        <Screen key={screen} screen={screen} me={me} />
-      </main>
+        </aside>
+        <div className={'scrim' + (sideOn ? ' on' : '')} onClick={() => setSideOn(false)} />
+        <div className="main">
+          <TopBar me={me} current={current} onMenu={() => setSideOn(true)} onSearch={() => setPalOn(true)} onSignOut={onSignOut} />
+          <div className="scroll" id="scroll">
+            <main className="content">
+              <Screen key={screen} screen={screen} me={me} onGo={go} />
+            </main>
+          </div>
+        </div>
+      </div>
+      <Palette open={palOn} onClose={() => setPalOn(false)} screens={screens} onGo={go} />
+    </>
+  )
+}
+
+function TopBar({ me, current, onMenu, onSearch, onSignOut }) {
+  const toggleTheme = () => {
+    const rt = document.documentElement
+    const cur = rt.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    rt.dataset.theme = cur === 'dark' ? 'light' : 'dark'
+    try { localStorage.setItem('tx-theme', rt.dataset.theme) } catch { /* storage blocked */ }
+  }
+  return (
+    <header className="top">
+      <button className="burger" aria-label="Open menu" onClick={onMenu}>
+        <svg className="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <div className="crumb">
+        {current && <>{current.section.label} <Icon name="chev" style={{ width: 13, height: 13 }} /> <b>{current.label}</b></>}
+      </div>
+      <button className="search" aria-label="Search" onClick={onSearch}>
+        <Icon name="search" /><span>Search clients, leads, cases, SSN last 4…</span><span className="kbd">Ctrl K</span>
+      </button>
+      <div className="top-act">
+        <button className="icon-btn hide-sm" aria-label="Toggle theme" onClick={toggleTheme}>
+          <svg className="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
+        </button>
+        {me.is_staff_member && (
+          <div id="ddClock">
+            <button className="btn pri clk-btn" title="Clock in"
+              onClick={() => toast('Clock in arrives with the HR phase.', 'clock')}>
+              <Icon name="clock" /><span className="lbl">Clock in</span>
+            </button>
+          </div>
+        )}
+        <Dropdown id="ddBell" button={({ toggle }) => (
+          <button className="icon-btn" aria-label="Notifications" onClick={toggle}>
+            <svg className="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
+          </button>
+        )}>
+          <div className="menu right" style={{ width: 320 }}>
+            <div className="mh">Notifications</div>
+            <div className="mi muted">Nothing yet</div>
+          </div>
+        </Dropdown>
+        <Dropdown id="ddMe" button={({ toggle }) => (
+          <button className="me" aria-label="Account" onClick={toggle}>
+            <Avatar name={me.full_name} />
+            <span className="who"><b>{me.full_name}</b><small>{me.role_label}</small></span>
+            <Icon name="down" style={chevSmall} />
+          </button>
+        )}>
+          <div className="menu right" style={{ width: 260 }}>
+            <div className="mh">Signed in</div>
+            <div className="mi"><b style={{ display: 'block', fontWeight: 600 }}>{me.full_name}</b>
+              <small className="muted">{me.email} · {me.role_label}</small></div>
+            <div className="sep" />
+            <button onClick={onSignOut}><Icon name="x" />Sign out</button>
+          </div>
+        </Dropdown>
+      </div>
+    </header>
+  )
+}
+
+// Which phase builds each section's real screen.
+const PHASE = {
+  leads: 'B', cases: 'D', process: 'D', cpa: 'E', billing: 'F', comms: 'G', support: 'I',
+  chat: 'J', hr: 'K', compliance: 'L', owner: 'M', admin: 'N', portal: 'N', home: 'B',
+}
+
+// My work greets the person, like the prototype: "Good morning, Anita".
+function Greeting({ me }) {
+  const h = new Date().getHours()
+  const part = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
+  const day = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  return (
+    <div className="ph-head"><div className="tt">
+      <h1>Good {part}, {me.full_name.split(' ')[0]}</h1>
+      <p className="lede">{day}</p>
+    </div></div>
+  )
+}
+
+function Screen({ screen, me, onGo }) {
+  const [info, setInfo] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    apiGet(`/api/screens/${screen}`).then(setInfo, setError)
+  }, [screen])
+
+  if (error) return <div className="view"><div className="empty"><Icon name="lock" style={{ width: 28, height: 28, color: 'var(--faint)' }} /><b style={{ marginTop: 8, display: 'block' }}>Not available</b>{error.message}</div></div>
+  if (!info) return (
+    <div className="view" aria-busy="true">
+      <div className="skel" style={{ height: 22, width: '38%', marginBottom: 12 }} />
+      <div className="skel" style={{ height: 14, width: '60%', marginBottom: 24 }} />
+      <div className="kpis">{[0, 1, 2, 3].map(i => <div key={i} className="skel" style={{ height: 84 }} />)}</div>
+    </div>
+  )
+  const portal = info.section === 'portal'
+  return (
+    <div className="view">
+      {screen === 'home' ? <Greeting me={me} /> : portal
+        ? <h1 style={{ marginTop: 0 }}>{info.title}</h1>
+        : <div className="ph-head"><div className="tt">
+            <div className="eyebrow">{info.eyebrow}</div>
+            <h1>{info.title}</h1>
+            {info.lede && <p className="lede">{info.lede}</p>}
+          </div></div>}
+      {info.read_only && <div className="ro-banner"><Icon name="eye" />Compliance view · read-only. Actions are disabled on this screen.</div>}
+      {info.tabs.length > 0 && (
+        <div className="tabs" role="tablist">
+          {info.tabs.map(t => (
+            <button key={t.key} className={'tab' + (t.key === screen ? ' on' : '')} role="tab"
+              aria-selected={t.key === screen} onClick={() => onGo(t.key)}>{t.label}</button>
+          ))}
+        </div>
+      )}
+      <div className="panel">
+        <div className="empty">
+          <Icon name="folder" style={{ width: 28, height: 28, color: 'var(--faint)' }} />
+          <b style={{ marginTop: 8, display: 'block' }}>{info.title} is coming in Phase {PHASE[info.section] || 'B'}</b>
+          The layout above is final. This screen fills with real data when its phase is built.
+        </div>
+      </div>
     </div>
   )
 }
 
-function Screen({ screen, me }) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState(null)
+function Palette({ open, onClose, screens, onGo }) {
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState(0)
+  const input = useRef(null)
 
   useEffect(() => {
-    apiGet(`/api/screens/${screen}`).then(setData, setError)
-  }, [screen])
+    // Focus at once so the first letters typed after Ctrl+K are not lost.
+    if (open) { setQ(''); setSel(0); input.current?.focus() }
+  }, [open])
 
-  if (error) return <div className="card"><h1>Not available</h1><p className="muted">{error.message}</p></div>
-  if (!data) return <p className="muted">Loading…</p>
+  const items = screens.filter(s => !q || (s.label + ' ' + s.section.label).toLowerCase().includes(q.toLowerCase().trim()))
+  const pick = s => { onClose(); onGo(s.key) }
+
+  const onKey = e => {
+    if (e.key === 'ArrowDown') { setSel(i => Math.min(i + 1, items.length - 1)); e.preventDefault() }
+    else if (e.key === 'ArrowUp') { setSel(i => Math.max(i - 1, 0)); e.preventDefault() }
+    else if (e.key === 'Enter' && items[sel]) pick(items[sel])
+    else if (e.key === 'Escape') onClose()
+  }
+
   return (
-    <div className="card">
-      <h1>{data.label}</h1>
-      <p className="muted">
-        This screen is coming in a later step. You can open it because your role
-        is <b>{me.role_label}</b>, and the server checked that.
-      </p>
-    </div>
+    <>
+      <div className={'scrim' + (open ? ' on' : '')} id="palScrim" onClick={onClose} />
+      <div className={'palette' + (open ? ' on' : '')} id="palette" role="dialog" aria-label="Search" aria-hidden={!open}>
+        <input ref={input} placeholder="Search screens, clients, tickets…" autoComplete="off" value={q}
+          onChange={e => { setQ(e.target.value); setSel(0) }} onKeyDown={onKey} />
+        <div className="pal-list">
+          {items.length > 0 && <div className="pal-sec">Screens</div>}
+          {items.map((s, i) => (
+            <button key={s.key} className={'pal-it' + (i === sel ? ' on' : '')} onClick={() => pick(s)}>
+              <Icon name={s.section.icon} /><span>{s.label}</span><small>{s.section.label}</small>
+            </button>
+          ))}
+          {!items.length && <div className="muted" style={{ padding: 18 }}>No matches. Records search (clients, leads, tickets) arrives with their phases.</div>}
+        </div>
+      </div>
+    </>
   )
 }

@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { apiGet } from './api'
+import AuthLayout from './AuthLayout.jsx'
 import SignIn from './SignIn.jsx'
 import Shell from './Shell.jsx'
 import TwoFactor from './TwoFactor.jsx'
+import { Toasts } from './ui'
 
 export default function App() {
+  return <><Main /><Toasts /></>
+}
+
+function Main() {
   // undefined = still checking, null = signed out
   const [session, setSession] = useState(undefined)
   const [me, setMe] = useState(null)
@@ -32,26 +38,24 @@ export default function App() {
 
   const signOut = () => supabase.auth.signOut()
 
-  if (session === undefined) return <Splash text="Loading…" />
+  if (session === undefined) return <Splash />
   if (!session) return <SignIn />
   if (meError) return <AccessProblem error={meError} onSignOut={signOut} />
-  if (!me) return <Splash text="Checking your account…" />
+  if (!me) return <Splash />
   if (me.two_factor_required) return <TwoFactor me={me} onSignOut={signOut} />
   return <Shell me={me} onSignOut={signOut} />
 }
 
-function Splash({ text }) {
-  return <div className="splash">{text}</div>
+function Splash() {
+  return <div className="splash" aria-busy="true"><span className="logo">T</span></div>
 }
 
 function AccessProblem({ error, onSignOut }) {
   return (
-    <div className="splash">
-      <div className="card narrow">
-        <h1>Can’t open the CRM</h1>
-        <p className="muted">{error.message}</p>
-        <button className="btn pri" onClick={onSignOut}>Sign out</button>
-      </div>
-    </div>
+    <AuthLayout>
+      <h1>Can’t open the CRM</h1>
+      <p className="lede">{error.message}</p>
+      <button className="btn pri au-btn" onClick={onSignOut}>Sign out</button>
+    </AuthLayout>
   )
 }
