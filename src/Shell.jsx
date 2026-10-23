@@ -17,7 +17,10 @@ export default function Shell({ me, onSignOut }) {
   const allowed = useMemo(() => new Set(screens.map(s => s.key)), [screens])
   const fromHash = () => {
     const key = window.location.hash.replace(/^#\/?/, '')
-    return allowed.has(key) ? key : me.home
+    if (allowed.has(key)) return key
+    // Not this role's screen: show home, and make the address say so too.
+    if (key) history.replaceState(null, '', '#/' + me.home)
+    return me.home
   }
   const [screen, setScreen] = useState(fromHash)
   const [openGroups, setOpenGroups] = useState(() => new Set())
