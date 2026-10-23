@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { apiGet } from './api'
 import SignIn from './SignIn.jsx'
 import Shell from './Shell.jsx'
+import TwoFactor from './TwoFactor.jsx'
 
 export default function App() {
   // undefined = still checking, null = signed out
@@ -16,14 +17,18 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  // Ask Django who this is (role + sidebar) whenever a different user signs in.
+  // Ask Django who this is (role, sidebar, two-factor state) for each new
+  // token: a new sign-in, or the upgrade after the authenticator code.
   const userId = session?.user?.id
+  const token = session?.access_token
   useEffect(() => {
     setMe(null)
-    setMeError(null)
-    if (!userId) return
-    apiGet('/api/me').then(setMe, setMeError)
   }, [userId])
+  useEffect(() => {
+    setMeError(null)
+    if (!token) return
+    apiGet('/api/me').then(setMe, setMeError)
+  }, [token])
 
   const signOut = () => supabase.auth.signOut()
 
@@ -31,6 +36,7 @@ export default function App() {
   if (!session) return <SignIn />
   if (meError) return <AccessProblem error={meError} onSignOut={signOut} />
   if (!me) return <Splash text="Checking your account…" />
+  if (me.two_factor_required) return <TwoFactor me={me} onSignOut={signOut} />
   return <Shell me={me} onSignOut={signOut} />
 }
 
