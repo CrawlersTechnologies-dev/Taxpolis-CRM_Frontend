@@ -1,3 +1,4 @@
+import { clearToken, getToken } from './authToken'
 import { supabase } from './supabase'
 
 const API_URL = import.meta.env.VITE_API_URL
@@ -20,9 +21,17 @@ function messageOf(body, status) {
 
 // Calls the Django API with the signed-in user's Supabase token.
 // Django checks the token and decides what this person may see and do.
-async function request(method, path, body) {
+// The signed-in person's token: Django's own (Google + emailed code) if there
+// is one, else the older Supabase session's.
+async function currentToken() {
+  const own = getToken()
+  if (own) return own
   const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
+  return data.session?.access_token
+}
+
+async function request(method, path, body) {
+  const token = await currentToken()
   const headers = token ? { Authorization: `Bearer ${token}` } : {}
   let payload
   if (body instanceof FormData) payload = body
@@ -37,6 +46,8 @@ async function request(method, path, body) {
     throw new ApiError(0, 'Can’t reach the CRM server. Is Django running on ' + API_URL + '?')
   }
   const json = await res.json().catch(() => ({}))
+  // Django's token expired or was refused: sign out of it, back to sign-in.
+  if (res.status === 401 && token && token === getToken()) clearToken()
   if (!res.ok) throw new ApiError(res.status, messageOf(json, res.status), json)
   // Something changed: let the counters and the bell refresh.
   if (method !== 'GET') window.dispatchEvent(new Event('tx:changed'))
@@ -59,8 +70,7 @@ export function qs(params) {
 
 // A file from the API (not JSON), e.g. the sample CSV.
 export async function apiBlob(path) {
-  const { data } = await supabase.auth.getSession()
-  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${data.session?.access_token}` } })
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${await currentToken()}` } })
   if (!res.ok) throw new ApiError(res.status, 'Download failed')
   return res.blob()
 }

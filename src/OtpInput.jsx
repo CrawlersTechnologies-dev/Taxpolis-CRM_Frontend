@@ -16,7 +16,15 @@ export default function OtpInput({ value, onChange, onComplete, shake }) {
   }
 
   function onInput(i, e) {
-    const d = e.target.value.replace(/\D/g, '').slice(-1)
+    const typed = e.target.value.replace(/\D/g, '')
+    // Several digits at once (phone or password-manager code autofill): fill the boxes like a paste.
+    if (typed.length > 1) {
+      const all = (value.slice(0, i) + typed).slice(0, 6)
+      set(all)
+      boxes.current[Math.min(all.length, 5)].focus()
+      return
+    }
+    const d = typed.slice(-1)
     const next = (value.slice(0, i) + d + value.slice(i + 1)).slice(0, 6)
     set(next.replace(/\s/g, ''))
     if (d && boxes.current[i + 1]) boxes.current[i + 1].focus()
@@ -41,7 +49,7 @@ export default function OtpInput({ value, onChange, onComplete, shake }) {
     <div className={'otp' + (shake ? ' shake' : '')}>
       {digits.map((d, i) => (
         <input key={i} ref={el => { boxes.current[i] = el }} className={d ? 'f' : ''} inputMode="numeric"
-          autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={1} aria-label={`Digit ${i + 1}`}
+          autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={i === 0 ? 6 : 1} aria-label={`Digit ${i + 1}`}
           value={d} onChange={e => onInput(i, e)} onKeyDown={e => onKeyDown(i, e)} onPaste={onPaste} />
       ))}
     </div>
