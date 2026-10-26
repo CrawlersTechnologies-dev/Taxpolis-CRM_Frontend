@@ -7,6 +7,11 @@ import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
 import AgentActivity from '../compliance/AgentActivity.jsx'
+import Archive from '../compliance/Archive.jsx'
+import AuditLog from '../compliance/AuditLog.jsx'
+import CallReview from '../compliance/CallReview.jsx'
+import Incidents from '../compliance/Incidents.jsx'
+import Warnings from '../compliance/Warnings.jsx'
 import CommsMonitor from '../compliance/CommsMonitor.jsx'
 import LeadWatch from '../compliance/LeadWatch.jsx'
 import Overview from '../compliance/Overview.jsx'
@@ -32,6 +37,11 @@ export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage }
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  cmpwarn: Warnings,
+  callreview: CallReview,
+  archive: Archive,
+  audit: AuditLog,
+  incidents: Incidents,
   cmphome: Overview,
   cmpcomms: CommsMonitor,
   cmpleads: LeadWatch,

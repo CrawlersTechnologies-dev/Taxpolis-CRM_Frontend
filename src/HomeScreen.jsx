@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from './api'
+import WarningBanners from './compliance/WarningBanners.jsx'
+import './demo/screens.js' // loads the demo data lists the banners read
 import { Empty, Icon, Panel, ago, toast } from './ui'
 
 const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -29,6 +31,7 @@ export default function HomeScreen({ me, onGo }) {
         <h1>{greeting}</h1>
         <p className="lede">{day}{home && ` · ${home.open_tasks} open task${home.open_tasks === 1 ? '' : 's'}`}</p>
       </div></div>
+      <WarningBanners me={me} />
       {error && <Empty title="Couldn’t load your work">{error.message}</Empty>}
       {!home && !error && <div className="skel" style={{ height: 240 }} />}
       {home && <>

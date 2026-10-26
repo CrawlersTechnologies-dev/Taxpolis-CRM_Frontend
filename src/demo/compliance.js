@@ -158,6 +158,8 @@ export function buildAudit() {
     ['p1', 'Approved documents', 'TX-4104', 'ok'], ['o1', 'Added staff', 'Neha D. · Support', 'ok'], ['a2', 'Call outside calling hours', 'Siddharth Jain', 'alert'],
     ['b1', 'Sent invoice', 'INV-7004', 'ok'], ['a3', 'Viewed lead', 'L-1017 · Tarun Shetty', 'ok'], ['s1', 'Resent signature email', 'TX-4105', 'ok'],
     ['c1', 'Submitted quotation', 'TX-4104 · $460', 'ok'], ['c2', 'Marked filed', 'TX-4113', 'ok'], ['o1', 'Deleted template', 'Old holiday hours', 'alert'],
+    ['a1', 'Staff login', 'Pune · Android Chrome', 'alert'], ['p1', 'Staff login', 'Hyderabad · Windows Chrome', 'ok'], ['p1', 'Viewed original document', 'TX-4107 · W-2', 'ok'],
+    ['a2', 'Exported report', 'Agent activity · 7 days', 'alert'],
   ]
   return rows.map(([user, ev, rec, res], i) => ({ id: 'AU' + i, t: now - (i * 2.7 + 0.4) * HOUR, user, ev, rec, res, ip: `103.211.18.${40 + i}` }))
 }
@@ -165,7 +167,7 @@ export function buildIncidents() {
   const now = Date.now()
   return [
     { id: 'INC-31', cat: 'Client complaint · repeated calls', owner: 'o1', opened: now - 6 * DAY, status: 'Investigating', notes: 'Client says they were called 4 times in one day.' },
-    { id: 'INC-32', cat: 'Suspicious access · a3', owner: 'o1', opened: now - 26 * HOUR, status: 'Open', notes: 'Sign-in from Lagos on a new device.' },
+    { id: 'INC-32', cat: 'Suspicious access · Priya S.', owner: 'o1', opened: now - 26 * HOUR, status: 'Open', notes: 'Sign-in from Lagos on a new device.' },
     { id: 'INC-33', cat: 'Data privacy · SSN over WhatsApp', owner: 'o1', opened: now - 12 * DAY, status: 'Resolved', notes: 'Message deleted, agent warned.' },
   ]
 }

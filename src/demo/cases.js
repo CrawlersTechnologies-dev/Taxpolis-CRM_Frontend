@@ -4,7 +4,7 @@ import { AGENTS, DAY, HOUR, ST, agentName, myAgentId } from './people'
 // pure functions. Screens call them through the shared 'cases' list.
 
 export const CPAS = [{ id: 'c1', name: 'Meera Rao' }, { id: 'c2', name: 'Suresh Iyer' }]
-const OTHERS = { p1: 'Nandini P.', b1: 'Kiran B.', s1: 'Farah S.', o1: 'Upaad' }
+const OTHERS = { p1: 'Nandini P.', b1: 'Kiran B.', s1: 'Farah S.', o1: 'Upaad', k1: 'Sana R.' }
 export const staffName = id => agentName(id) !== '—' ? agentName(id) : CPAS.find(c => c.id === id)?.name || OTHERS[id] || 'System'
 
 export const OWNER_LBL = { agent: 'Agent', process: 'Process', cpa: 'CPA', billing: 'Billing', support: 'Support', client: 'Client' }
@@ -36,7 +36,7 @@ export const docLink = k => `https://taxpolis.com/upload/${k.id.toLowerCase()}-$
 export function actor(me) {
   if (me.role === 'caller') return myAgentId(me)
   if (me.role === 'cpa') return CPAS.find(c => c.name.toLowerCase() === (me.full_name || '').toLowerCase())?.id || 'c1'
-  return { process: 'p1', billing: 'b1', support: 's1' }[me.role] || 'o1'
+  return { process: 'p1', billing: 'b1', support: 's1', compliance: 'k1' }[me.role] || 'o1'
 }
 export function visibleCases(cases, me) {
   if (me.role === 'caller') return cases.filter(k => k.agent === actor(me))
