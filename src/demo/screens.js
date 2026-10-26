@@ -6,6 +6,9 @@ import Referrals from '../leads/Referrals.jsx'
 import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
+import DailyReport from '../owner/DailyReport.jsx'
+import OwnerDashboard from '../owner/OwnerDashboard.jsx'
+import Scorecards from '../owner/Scorecards.jsx'
 import CpaFirms from '../admin/CpaFirms.jsx'
 import CpaMove from '../admin/CpaMove.jsx'
 import FiledArchive from '../admin/FiledArchive.jsx'
@@ -60,6 +63,9 @@ export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage, hremp: Employ
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  owner: OwnerDashboard,
+  daily: DailyReport,
+  scorecards: Scorecards,
   farchive: FiledArchive,
   cpamove: CpaMove,
   pcontrol: PortalControl,
