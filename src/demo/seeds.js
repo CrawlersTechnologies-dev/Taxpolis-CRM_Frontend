@@ -2,6 +2,7 @@ import { defineDemo } from './store'
 import { makeDemoLeads } from './people'
 import { buildCases } from './cases'
 import { buildSupport } from './support'
+import { buildAdvances, buildAppraisals, buildAttendance, buildEmployees, buildLeaves, buildLetters, buildLiveAttendance, buildSlips, defaultBreakPolicy } from './hr'
 import { buildAudit, buildIncidents, buildLogins, buildWarnings, defaultRules } from './compliance'
 
 // One generated set, shared: the Dialer, Analytics and Referrals read the same people.
@@ -26,6 +27,23 @@ defineDemo('integrations', () => supportData().integrations)
 defineDemo('threads', () => supportData().threads)
 defineDemo('tchat', () => supportData().tchat)
 defineDemo('bookings', () => [])
+let hr
+const hrData = () => {
+  if (!hr) {
+    const emps = buildEmployees(), attLog = buildAttendance(), live = buildLiveAttendance(), policy = defaultBreakPolicy(), advances = buildAdvances()
+    hr = { emps, attLog, live, policy, advances, slips: buildSlips(emps, attLog, live, policy, advances), letters: buildLetters(emps), appr: buildAppraisals(), leaves: buildLeaves() }
+  }
+  return hr
+}
+defineDemo('hrEmps', () => hrData().emps)
+defineDemo('hrAtt', () => hrData().attLog)
+defineDemo('hrLive', () => hrData().live)
+defineDemo('hrPolicy', () => hrData().policy)
+defineDemo('hrAdv', () => hrData().advances)
+defineDemo('hrSlips', () => hrData().slips)
+defineDemo('hrLetters', () => hrData().letters)
+defineDemo('hrAppr', () => hrData().appr)
+defineDemo('hrLeaves', () => hrData().leaves)
 defineDemo('cmpUi', () => ({ st: 'open', who: '', sel: null, unit: null })) // what the Compliance screens pass to each other
 defineDemo('cmpRules', defaultRules)
 defineDemo('cmpReview', () => ({}))

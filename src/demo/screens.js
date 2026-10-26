@@ -6,6 +6,12 @@ import Referrals from '../leads/Referrals.jsx'
 import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
+import Advances from '../hr/Advances.jsx'
+import Appraisals from '../hr/Appraisals.jsx'
+import Employees, { EmployeeProfile } from '../hr/Employees.jsx'
+import Letters from '../hr/Letters.jsx'
+import HrOverview from '../hr/Overview.jsx'
+import Payroll from '../hr/Payroll.jsx'
 import AgentActivity from '../compliance/AgentActivity.jsx'
 import Archive from '../compliance/Archive.jsx'
 import AuditLog from '../compliance/AuditLog.jsx'
@@ -32,11 +38,17 @@ import FiledReturns from '../cases/FiledReturns.jsx'
 import Review from '../cases/Review.jsx'
 
 // Detail pages on demo data, by the list screen they belong to ("case/TX-4101" lives under "cases").
-export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage }
+export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage, hremp: EmployeeProfile }
 
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  hrhome: HrOverview,
+  hremp: Employees,
+  hrletters: Letters,
+  hrpay: Payroll,
+  hradv: Advances,
+  hrappr: Appraisals,
   cmpwarn: Warnings,
   callreview: CallReview,
   archive: Archive,

@@ -37,8 +37,8 @@ function Badge({ of, badges }) {
 }
 
 // Detail pages belong to a list screen: "lead/MT-1000" lives under "leads".
-const DETAIL_OF = { lead: 'leads', case: 'cases', ticket: 'tickets' }
-const DETAIL_LABEL = { leads: 'Lead detail', cases: 'Case', tickets: 'Ticket' }
+const DETAIL_OF = { lead: 'leads', case: 'cases', ticket: 'tickets', employee: 'hremp' }
+const DETAIL_LABEL = { leads: 'Lead detail', cases: 'Case', tickets: 'Ticket', hremp: 'Employee' }
 export const baseOf = screen => {
   const [kind, id] = screen.split('/')
   return id && DETAIL_OF[kind] ? DETAIL_OF[kind] : screen
