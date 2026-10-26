@@ -77,14 +77,16 @@ export function makeDemoLeads() {
       const last = c === n - 1
       const outcome = last ? (status === 'client' ? 'interested' : status) : 'no_answer'
       const t = last && i % 4 === 0 ? now - Math.floor(rand() * 6 + 1) * HOUR : created + Math.floor(rand() * (now - created - HOUR))
-      calls.push({ t, outcome, dur: ['no_answer', 'wrong'].includes(outcome) ? 0 : Math.round(60 + rand() * 540), by: owner })
+      const talked = !['no_answer', 'wrong'].includes(outcome)
+      const notes = !talked ? '' : i === 9 ? 'Told the client we guarantee a refund this year.' : i % 6 === 1 ? 'Wants to file with FBAR; asked for the documents list.' : ''
+      calls.push({ t, outcome, dur: talked ? Math.round(60 + rand() * 540) : 0, by: owner, notes })
     }
     calls.sort((a, b) => b.t - a.t)
     return {
       id: 'L-' + (1001 + i), name, phone: '408555' + String(100 + i).padStart(4, '0'), state: STATES[i % STATES.length],
       visa: VISAS[i % VISAS.length], status: status === 'client' ? 'interested' : status, owner, created,
       consent: { call: status !== 'dnc', wa: i % 5 !== 0 }, notes: NOTES[i % NOTES.length], calls,
-      callbackAt: status === 'callback' ? now + (i % 2 ? 30 * 60000 : 5 * HOUR) : null,
+      callbackAt: status === 'callback' ? now + (i % 3 === 0 ? -3 * HOUR : i % 2 ? 30 * 60000 : 5 * HOUR) : null, // a couple are overdue
       caseId: null, referredBy: null,
     }
   })

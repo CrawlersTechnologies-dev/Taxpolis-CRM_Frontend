@@ -99,6 +99,13 @@ export function buildSupport(cases, leads) {
     ]
   })
 
+  // A few messages that break the rules, so the Compliance screens have something to catch.
+  const risky = (idx, ch, body, minAgo, subject = '') => threads[leads[idx].id].push({ kind: 'msg', ch, dir: 'out', subject, body, t: now - minAgo * MIN, by: leads[idx].owner, seen: true })
+  risky(3, 'WhatsApp', 'Don’t worry, we guarantee a bigger refund than anyone else. Send me your SSN here and I will start today.', 5 * 60)
+  risky(6, 'SMS', 'Last chance, act now! Pay me directly on PayPal and I will waive the fee.', 30 * 60)
+  risky(9, 'Email', 'We offer free filing for first-time clients, no fee at all.', 2 * 24 * 60, 'Your offer')
+  risky(1, 'WhatsApp', 'Why are you so useless at sending documents? Do it today.', 50)
+
   // Team chat: channels, messages and when each person last read each channel.
   const ids = CHAT_STAFF.map(u => u.id)
   const channels = [

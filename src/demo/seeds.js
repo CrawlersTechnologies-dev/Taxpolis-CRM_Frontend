@@ -2,6 +2,7 @@ import { defineDemo } from './store'
 import { makeDemoLeads } from './people'
 import { buildCases } from './cases'
 import { buildSupport } from './support'
+import { buildAudit, buildIncidents, buildLogins, buildWarnings, defaultRules } from './compliance'
 
 // One generated set, shared: the Dialer, Analytics and Referrals read the same people.
 let people
@@ -25,6 +26,13 @@ defineDemo('integrations', () => supportData().integrations)
 defineDemo('threads', () => supportData().threads)
 defineDemo('tchat', () => supportData().tchat)
 defineDemo('bookings', () => [])
+defineDemo('cmpUi', () => ({ st: 'open', who: '', sel: null, unit: null })) // what the Compliance screens pass to each other
+defineDemo('cmpRules', defaultRules)
+defineDemo('cmpReview', () => ({}))
+defineDemo('warnings', buildWarnings)
+defineDemo('logins', buildLogins)
+defineDemo('audit', buildAudit)
+defineDemo('incidents', buildIncidents)
 defineDemo('refRule', () => ({ amount: 50, trigger: 'paid when the referred client’s payment is confirmed', defaultCommission: 10 }))
 defineDemo('refPaid', () => ['L-1010']) // referred leads whose reward has already been paid out
 defineDemo('dialSession', () => ({ calls: 0, conn: 0, talk: 0, qs: ['new', 'no_answer', 'callback', 'interested'], due: false, auto: false, done: [] }))
