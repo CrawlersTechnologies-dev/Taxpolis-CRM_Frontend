@@ -1,9 +1,16 @@
 import { defineDemo } from './store'
 import { makeDemoLeads } from './people'
+import { buildCases } from './cases'
 
 // One generated set, shared: the Dialer, Analytics and Referrals read the same people.
 let people
-const shared = () => (people ||= makeDemoLeads())
+const shared = () => {
+  if (!people) {
+    people = makeDemoLeads()
+    people.cases = buildCases(people.cases, people.leads) // adds the workflow fields and a few more cases
+  }
+  return people
+}
 defineDemo('leads', () => shared().leads)
 defineDemo('cases', () => shared().cases)
 defineDemo('refAsks', () => shared().asks)

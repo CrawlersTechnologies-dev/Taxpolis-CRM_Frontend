@@ -3,10 +3,24 @@ import QuickLinks from '../admin/QuickLinks.jsx'
 import Analytics from '../leads/Analytics.jsx'
 import Dialer from '../leads/Dialer.jsx'
 import Referrals from '../leads/Referrals.jsx'
+import CasePage from '../cases/CasePage.jsx'
+import CaseTracker from '../cases/CaseTracker.jsx'
+import CpaDesk from '../cases/CpaDesk.jsx'
+import CpaLeads from '../cases/CpaLeads.jsx'
+import FiledReturns from '../cases/FiledReturns.jsx'
+import Review from '../cases/Review.jsx'
+
+// Detail pages on demo data, by the list screen they belong to ("case/TX-4101" lives under "cases").
+export const DEMO_DETAIL = { cases: CasePage }
 
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  cases: CaseTracker,
+  efiled: FiledReturns,
+  review: Review,
+  cpadesk: CpaDesk,
+  cpaleads: CpaLeads,
   qlinks: QuickLinks,
   dialer: Dialer,
   analytics: Analytics,

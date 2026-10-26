@@ -1,0 +1,469 @@
+import { useState } from 'react'
+import {
+  CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docLink, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
+  actor,
+} from '../demo/cases'
+import { ST } from '../demo/people'
+import { DataTable } from '../demo/parts'
+import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import { StPill, useCases } from './parts'
+
+const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
+  'ID has expired. Upload a valid one.', 'Document is unsigned.', 'Wrong document.']
+const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo || '').replace(/\D/g, '') || 0)) + 1).padStart(4, '0')
+
+// Case page (demo data): the documents, the next step for whoever the case is with, and its history.
+export default function CasePage({ head, me, onGo, id }) {
+  const { all, mine, update } = useCases(me)
+  const [dialog, setDialog] = useState(null)
+  const k = all.find(x => x.id === id)
+  const back = <button className="btn ghost" onClick={() => onGo('cases')}>← Case tracker</button>
+  if (!k) return <>{head(back, 'Case')}<Empty title="Case not found">It may have been closed or you don’t have access.</Empty></>
+  if (!mine.includes(k)) return <>{head(back, 'Case')}<Empty title="This case isn’t assigned to you" /></>
+
+  const by = actor(me)
+  const run = (fn, msg, icon) => { update(k.id, fn); if (msg) toast(msg, icon) }
+  const acts = canAct(k, me)
+  // Who can act at stages the case is "with the client": agent or Owner on documents; Billing or Owner on payment.
+  const extOk = ['link_shared', 'resubmission'].includes(k.status) && (me.role === 'owner' || (me.role === 'caller' && k.agent === by))
+  const billingActs = k.status === 'invoiced' && ['billing', 'owner'].includes(me.role)
+  const procAct = k.status === 'submitted' && acts
+  const title = <>{k.clientName}{k.fileNo ? ' · ' + k.fileNo : ''} <span className="lead-id">{k.leadId}</span></>
+  const cur = k.status === 'closed' ? STEPS.length : ST[k.status].step
+
+  return (
+    <>
+      {head(back, title)}
+      <div className="steps">
+        {STEPS.map((s, i) => <div key={s} className={'step ' + (i < cur ? 'done' : i === cur ? 'cur' : '')}><i /><span>{s}<small>{STEP_WHO[i]}</small></span></div>)}
+      </div>
+      <div className="row" style={{ margin: '-4px 0 16px' }}>
+        <StPill k={k} />
+        {ST[k.status].owner && <span className="muted">with {OWNER_LBL[ST[k.status].owner]} · {inStage(k)} in this stage</span>}
+        {isLate(k) && isOpen(k) && <Pill tone="red">Overdue</Pill>}
+      </div>
+      <div className="grid g31">
+        <div className="stack">
+          <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
+            <div className="tw"><table className="t">
+              <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Remarks</th><th className="r">{procAct ? 'Review' : ''}</th></tr></thead>
+              <tbody>
+                {k.docs.map(d => (
+                  <tr key={d.id}>
+                    <td><span className="nm">{d.name}</span></td>
+                    <td>{d.via && d.status === 'uploaded' ? <Pill tone="blue">Received · {d.via}</Pill> : <Pill tone={DOC_ST[d.status][1]}>{DOC_ST[d.status][0]}</Pill>}</td>
+                    <td>{d.file ? <span className="mono muted" style={{ fontSize: 11.5 }}>v{d.ver}{d.via ? ' · ' + d.via : ''} · {d.t ? ago(d.t) : ''}</span> : <span className="muted">—</span>}</td>
+                    <td><span className={d.status === 'rejected' ? 'bad' : 'muted'} style={{ whiteSpace: 'normal' }}>{d.remark}</span></td>
+                    <td className="r">
+                      {procAct ? (
+                        <span className="btns" style={{ justifyContent: 'flex-end' }}>
+                          {d.status !== 'approved' && <button className="btn xs pri" onClick={() => run(x => flow.reviewDoc(x, d.id, true))}>Approve</button>}
+                          {d.status !== 'rejected' && <button className="btn xs" onClick={() => setDialog({ flag: d })}>Flag</button>}
+                        </span>
+                      ) : extOk && d.status === 'missing' ? <button className="btn xs soft" title="Received on WhatsApp, email or in person" onClick={() => run(x => flow.externalDocs(x, by), 'Moved to Process review')}>Mark received</button>
+                        : d.file ? <button className="btn xs ghost" onClick={() => setDialog({ view: d })}>View</button> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table></div>
+          </Panel>
+          {extOk && (
+            <Note icon="wa">
+              <b>Documents received from external sources?</b>
+              <div style={{ fontSize: 12.5 }}>If {k.clientName.split(' ')[0]} sent the documents on WhatsApp, email or in person, confirm them here and move the case to Process review. The client doesn’t need to use the upload link.</div>
+              <button className="btn pri sm" style={{ marginTop: 8 }} onClick={() => run(x => flow.externalDocs(x, by), 'Moved to Process review')}><Icon name="check" />Documents received from external sources</button>
+            </Note>
+          )}
+          {k.reviews.length > 0 && (
+            <DataTable dense title="Document review history" rows={k.reviews.map((r, i) => ({ ...r, id: i }))} cols={[
+              { h: 'Round', cell: r => <span className="num">{r.round}</span> },
+              { h: 'Date', cell: r => fdt(r.t) },
+              { h: 'Reviewer', cell: r => staffName(r.by) },
+              { h: 'Result', cell: r => <Pill tone={r.result === 'approved' ? 'green' : 'red'}>{r.result === 'approved' ? 'Approved' : 'Returned'}</Pill> },
+              { h: 'Remarks', cell: r => <span className="fg2" style={{ whiteSpace: 'normal' }}>{r.remarks}{r.rejected.length > 0 && <span className="muted"> ({r.rejected.join(', ')})</span>}</span> },
+            ]} />
+          )}
+          {k.quote && (
+            <Panel title="Invoice" flush right={k.invoice ? <span className="mono muted">{k.invoice.id}</span> : <Pill>Not sent yet</Pill>}>
+              <div className="tw"><table className="t dense">
+                <thead><tr><th>Item</th><th className="r">Amount</th></tr></thead>
+                <tbody>
+                  {k.quote.lines.map(l => <tr key={l.svc}><td>{l.svc}</td><td className="r"><span className="num">{money(l.amt, 1)}</span></td></tr>)}
+                  {k.invoice?.discount > 0 && <tr><td>Discount</td><td className="r"><span className="num ok">−{money(k.invoice.discount, 1)}</span></td></tr>}
+                  <tr><td><b>Total</b></td><td className="r"><b className="num">{money(k.invoice ? invTotal(k) : quoteTotal(k), 1)}</b></td></tr>
+                </tbody>
+              </table></div>
+              {k.invoice?.payments.length > 0 && (
+                <div style={{ padding: '10px 16px 4px' }}>
+                  {k.invoice.payments.map((p, i) => <div className="row sb" key={i} style={{ fontSize: 12.5 }}><span className="ok b">Paid {money(p.amt, 1)}</span><span className="muted">{p.method} · {fdt(p.t)}</span></div>)}
+                </div>
+              )}
+            </Panel>
+          )}
+        </div>
+        <div className="stack">
+          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} all={all} run={run} setDialog={setDialog} />
+          <Panel title="Client">
+            <div className="kv">
+              <div className="row sb"><span>{k.clientName}</span><Pill tone="blue">{k.visa}</Pill></div>
+              <div className="row sb"><span className="muted">Return</span><span>{k.ret}</span></div>
+              <div className="row sb"><span className="muted">SSN</span><span className="mono">•••-••-{k.ssn4}</span></div>
+              <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{k.phone}</span></div>
+              <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>
+              {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}</span></div>}
+              {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}
+            </div>
+          </Panel>
+          <Panel title="Case history">
+            <div className="timeline">
+              {k.history.slice().reverse().map((h, i) => <div className="tl" key={i}><b>{h.text}</b><span>{fdt(h.t)} · {h.by === 'client' ? 'Client' : staffName(h.by)}</span></div>)}
+            </div>
+          </Panel>
+        </div>
+      </div>
+      {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run(x => flow.reviewDoc(x, dialog.flag.id, false, r), dialog.flag.name + ' flagged')} />}
+      {dialog?.view && <ViewDoc doc={dialog.view} k={k} onClose={() => setDialog(null)} />}
+      {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run(x => flow.addDoc(x, n, by), n + ' added · client notified')} />}
+      {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run(x => flow.pay(x, a, m, by), 'Payment recorded')} />}
+    </>
+  )
+}
+
+function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog }) {
+  const s = k.status
+  const c = k.clientName
+  const first = c.split(' ')[0]
+  if (s === 'closed') return <Panel title="Case closed"><Note icon="check" tone="ok">Closed {fdt(k.closedAt)}. Confirmation and a copy of the return were sent to {c}.</Note></Panel>
+
+  if (!acts && !extOk && !billingActs) {
+    const o = ST[s].owner
+    const wait = o === 'client' ? (s === 'invoiced' ? `Waiting for ${c} to pay the invoice.` : `Waiting for ${c}.`)
+      : `Waiting on the ${OWNER_LBL[o]} team${s === 'cpa_review' ? ` (${staffName(k.reviewCpa)})` : ['in_progress', 'verified'].includes(s) ? ` (${staffName(k.execCpa)})` : s === 'returned' ? ` (${staffName(k.agent)})` : ''}.`
+    return <Panel title="Next step"><Note icon="clock">{wait}</Note><div className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>Demo tip: the Owner can act on every stage.</div></Panel>
+  }
+
+  if (s === 'link_shared' || s === 'resubmission') return <TrackSubmission k={k} run={run} by={by} setDialog={setDialog} />
+  if (s === 'returned') return <Returned k={k} run={run} by={by} />
+  if (s === 'submitted') return <ProcessReview k={k} all={all} run={run} by={by} />
+  if (s === 'cpa_review') return <Quote k={k} run={run} by={by} />
+  if (s === 'billing') return <Billing k={k} run={run} by={by} />
+  if (s === 'invoiced') {
+    const d = Math.floor((Date.now() - k.invoice.sharedAt) / 86400000)
+    return (
+      <Panel title="Awaiting payment">
+        <div className="row sb"><span className="mono">{k.invoice.id}</span><Pill tone={d >= 7 ? 'red' : 'amber'}>{d >= 7 ? 'Overdue ' + d + 'd' : 'Sent ' + ago(k.invoice.sharedAt)}</Pill></div>
+        <div className="big" style={{ margin: '8px 0' }}>{money(invTotal(k) - invPaid(k), 1)}</div>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>The client pays in the portal. Status updates automatically.{k.invoice.reminders ? ` ${k.invoice.reminders} reminder(s) sent.` : ''}</div>
+        <div className="btns">
+          <button className="btn sm" onClick={() => run(x => flow.remind(x, by), 'Reminder sent')}>Send reminder</button>
+          <button className="btn sm soft" onClick={() => setDialog({ pay: true })}>Record payment</button>
+        </div>
+      </Panel>
+    )
+  }
+  if (s === 'paid') return <ConfirmPayment k={k} run={run} by={by} />
+  if (s === 'in_progress') return <Work k={k} run={run} by={by} />
+  if (s === 'esign') return <Esign k={k} run={run} by={by} />
+  if (s === 'verified') return <FileReturn k={k} run={run} by={by} />
+  if (s === 'filed') {
+    return (
+      <Panel title="Inform the client">
+        <Note icon="check" tone="ok">Filed {k.filing?.on} · {k.filing?.by}. Refund status: <b>{k.refundSt ? REFUND_ST.find(r => r[0] === k.refundSt)?.[1] : '—'}</b>.</Note>
+        <div className="muted" style={{ fontSize: 12.5, margin: '10px 0' }}>Tell {first} the return is filed and what to expect from the IRS, then close the case.</div>
+        <button className="btn pri" onClick={() => run(x => flow.informClient(x, by), 'Client informed · case closed')}>Client informed · close case</button>
+      </Panel>
+    )
+  }
+  return null
+}
+
+function TrackSubmission({ k, run, by, setDialog }) {
+  const up = docsUp(k)
+  return (
+    <Panel title="Track document submission" right={<Pill>{k.status === 'resubmission' ? `Round ${k.round}` : 'Round 1'}</Pill>}>
+      <div className="kv">
+        <div className="row sb"><span className="fg2">Link opened</span><b>{typeof k.linkOpened === 'number' ? ago(k.linkOpened) : k.linkOpened ? 'Yes' : 'Not yet'}</b></div>
+        <div className="row sb"><span className="fg2">Uploaded</span><b className="num">{up} of {k.docs.length}</b></div>
+        <div className="bar"><i style={{ width: up / k.docs.length * 100 + '%' }} /></div>
+      </div>
+      <Field label="Secure link">
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input className="inp mono" readOnly value={docLink(k)} style={{ fontSize: 12, height: 34 }} />
+          <button className="btn sm" onClick={() => navigator.clipboard?.writeText(docLink(k)).then(() => toast('Link copied'))}>Copy</button>
+        </div>
+      </Field>
+      <div className="btns" style={{ marginTop: 12 }}>
+        <button className="btn sm" onClick={() => toast('Link shared with ' + k.clientName.split(' ')[0] + ' (demo)')}><Icon name="link" />Share link</button>
+        <button className="btn sm ghost" onClick={() => setDialog({ addDoc: true })}><Icon name="plus" />Request another document</button>
+        <button className="btn sm soft" title="Demo: the client presses Submit on the upload page" onClick={() => run(x => flow.externalDocs(x, 'client'), 'Client submitted · moved to Process review')}><Icon name="eye" />Simulate client submit</button>
+      </div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The case moves to Process when the client presses Submit, or when you confirm documents received from external sources.</div>
+    </Panel>
+  )
+}
+
+function Returned({ k, run, by }) {
+  const last = k.reviews[k.reviews.length - 1]
+  const [ch, setCh] = useState('Phone call')
+  const bad = k.docs.filter(d => d.status === 'rejected')
+  const [note, setNote] = useState(`Hi ${k.clientName.split(' ')[0]}, please re-upload ${bad.map(d => d.name).join(', ')} using the same secure link. ${bad[0]?.remark || ''}`)
+  return (
+    <Panel title="Returned by Process · action needed">
+      <Note icon="alert" tone="bad"><b>{staffName(last.by)}:</b> {last.remarks}</Note>
+      <div className="list" style={{ marginTop: 10 }}>
+        {bad.map(d => <div className="li" key={d.id} style={{ alignItems: 'flex-start' }}><span className="pill red">Fix</span><div className="grow"><div className="b">{d.name}</div><div className="s">{d.remark}</div></div></div>)}
+      </div>
+      <div className="kv" style={{ marginTop: 12 }}>
+        <Field label="How did you contact the client?"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Phone call', 'WhatsApp', 'Email'].map(o => <option key={o}>{o}</option>)}</select></Field>
+        <Field label="Message to client (shown in their portal)"><textarea className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
+        <button className="btn pri" onClick={() => run(x => flow.requestResubmission(x, note, ch, by), 'Resubmission requested · client notified')}>Client contacted · request resubmission</button>
+      </div>
+    </Panel>
+  )
+}
+
+function ProcessReview({ k, all, run, by }) {
+  const pend = k.docs.filter(d => d.status === 'uploaded' || d.status === 'missing').length
+  const rej = k.docs.filter(d => d.status === 'rejected').length
+  const [pi, setPi] = useState(false)
+  const [tally, setTally] = useState(false)
+  const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
+  const [fileNo, setFileNo] = useState(k.fileNo || nextFileNo(all))
+  const [remarks, setRemarks] = useState(rej ? 'Please get corrected ' + k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ') + ' from the client.' : '')
+  const got = k.docs.filter(d => d.file).length
+  return (
+    <Panel title={'Review documents' + (k.round > 1 ? ' · round ' + k.round : '')}>
+      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Approve or flag each document on the left. {pend ? pend + ' still to check.' : ''}</div>
+      <div className="grid g3" style={{ margin: '0 0 12px' }}>
+        {[['Approved', docsOk(k), 'ok'], ['Flagged', rej, 'bad'], ['To check', pend, 'muted']].map(([l, v, t]) => (
+          <div key={l}><div className={t} style={{ fontSize: 12, fontWeight: 600 }}>{l}</div><div className="b num" style={{ fontSize: 18 }}>{v}</div></div>
+        ))}
+      </div>
+      {!rej && <>
+        <div className="vchk">
+          <div className="t">Verify before moving to CPA</div>
+          <label><input type="checkbox" checked={pi} onChange={e => setPi(e.target.checked)} /><span>Personal information verified<small>Name, SSN, date of birth and address on the documents match the client record ({k.clientName} · SSN …{k.ssn4}).</small></span></label>
+          <label><input type="checkbox" checked={tally} onChange={e => setTally(e.target.checked)} /><span>Documents count tallied<small>{got} of {k.docs.length} requested documents received.</small></span></label>
+        </div>
+        <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => setFileNo(e.target.value)} /></Field>
+        <Field label="Forward to CPA">
+          <div className="row" style={{ flexWrap: 'nowrap' }}>
+            <select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{CPAS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <button className="btn pri" disabled={pend > 0} onClick={() => {
+              if (!pi || !tally) return toast('Tick both checks: personal information verified and documents tallied', 'alert')
+              if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')
+              if (all.some(x => x.id !== k.id && x.fileNo === fileNo.trim().toUpperCase())) return toast(fileNo + ' is already used by another file', 'alert')
+              run(x => flow.approveCase(x, cpa, by, fileNo.trim().toUpperCase()), 'Verified and moved to CPA · ' + staffName(cpa))
+            }}>Approve &amp; move to CPA</button>
+          </div>
+          {pend > 0 && <span className="muted" style={{ fontSize: 12 }}>Approve every document first, or <a className="lnk" onClick={() => run(x => flow.approveAll(x))}>approve all {pend}</a>.</span>}
+        </Field>
+      </>}
+      <Field label="Return to agent with remarks"><textarea className="inp" placeholder="What needs to be corrected?" value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
+      <button className={'btn' + (rej ? ' dan' : '')} style={{ marginTop: 8 }} onClick={() => {
+        if (!remarks.trim()) return toast('Add remarks so the agent knows what to fix', 'alert')
+        if (!rej) return toast('Flag at least one document that needs correcting', 'alert')
+        run(x => flow.returnCase(x, remarks.trim(), by), 'Returned to ' + staffName(k.agent) + ' with remarks')
+      }}>Return to agent</button>
+    </Panel>
+  )
+}
+
+function Quote({ k, run, by }) {
+  const base = [['Federal 1040', 220], ...(/State/.test(k.ret) ? [[k.state + ' state return', 90]] : []), ...(/FBAR/.test(k.ret) ? [['FBAR (FinCEN 114)', 120]] : []),
+    ...(/FATCA/.test(k.ret) ? [['FATCA 8938', 150]] : []), ...(/Business/.test(k.ret) ? [['Schedule C business', 190]] : [])]
+  const [lines, setLines] = useState(base.map(([svc, amt]) => ({ svc, amt })))
+  const [note, setNote] = useState('Based on the approved documents. No amendments needed.')
+  const set = (i, p) => setLines(l => l.map((x, n) => (n === i ? { ...x, ...p } : x)))
+  return (
+    <Panel title="Prepare quotation">
+      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Review the approved documents, then price the work. Billing sends the invoice.</div>
+      <div className="kv">
+        {lines.map((l, i) => (
+          <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
+            <input className="inp" placeholder="Service" value={l.svc} onChange={e => set(i, { svc: e.target.value })} />
+            <input className="inp num" type="number" min="0" value={l.amt} onChange={e => set(i, { amt: +e.target.value || 0 })} style={{ width: 100, textAlign: 'right' }} />
+            <button className="icon-btn" type="button" aria-label="Remove" onClick={() => (lines.length < 2 ? toast('Keep at least one line', 'alert') : setLines(lines.filter((_, n) => n !== i)))}><Icon name="x" /></button>
+          </div>
+        ))}
+      </div>
+      <div className="row sb" style={{ marginTop: 8 }}>
+        <button className="btn xs ghost" onClick={() => setLines([...lines, { svc: '', amt: 0 }])}><Icon name="plus" />Add line</button>
+        <b className="num">Total {money(lines.reduce((a, l) => a + l.amt, 0), 1)}</b>
+      </div>
+      <Field label="Note for billing"><textarea className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
+        const ok = lines.filter(l => l.svc.trim())
+        if (!ok.length || ok.some(l => !(l.amt > 0))) return toast('Every line needs a service name and an amount', 'alert')
+        run(x => flow.submitQuote(x, ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note.trim(), by), 'Invoice submitted to billing')
+      }}>Submit invoice to billing</button>
+    </Panel>
+  )
+}
+
+function Billing({ k, run, by }) {
+  const [discount, setDiscount] = useState(0)
+  const [ch, setCh] = useState('Email + portal')
+  const fee = quoteTotal(k)
+  const d = Math.min(fee, Math.max(0, discount))
+  return (
+    <Panel title="Review invoice and send payment link">
+      <div className="tw"><table className="t dense"><thead><tr><th>Fee</th><th className="r">Amount</th></tr></thead>
+        <tbody>{k.quote.lines.map(l => <tr key={l.svc}><td>{l.svc}</td><td className="r"><span className="num">{money(l.amt, 1)}</span></td></tr>)}</tbody></table></div>
+      <div className="kv" style={{ marginTop: 12 }}>
+        <div className="row sb"><span className="fg2">Filing fee (from CPA)</span><b className="num">{money(fee, 1)}</b></div>
+        <div className="row sb" style={{ flexWrap: 'nowrap' }}><label className="fg2">Discount ($) <span className="muted" style={{ fontWeight: 400 }}>optional</span></label>
+          <input className="inp num" type="number" min="0" step="1" value={discount} onChange={e => setDiscount(+e.target.value || 0)} style={{ width: 100, height: 32, textAlign: 'right' }} /></div>
+        <div className="row sb"><span className="fg2">Discount</span><b className="num">{d ? '−' + money(d, 1) : money(0, 1)}</b></div>
+        <div className="row sb" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><b>Client pays</b><b className="num" style={{ fontSize: 20 }}>{money(fee - d, 1)}</b></div>
+      </div>
+      {k.quote.note && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>CPA note: {k.quote.note}</div>}
+      <Field label="Send by"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Email + portal', 'WhatsApp + portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
+        if (!(discount >= 0 && discount < fee)) return toast('Discount must be less than the fee', 'alert')
+        run(x => flow.shareInvoice(x, discount, ch, by), 'Invoice shared with ' + k.clientName)
+      }}>Send payment link</button>
+    </Panel>
+  )
+}
+
+function ConfirmPayment({ k, run, by }) {
+  const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
+  const p = k.invoice.payments[k.invoice.payments.length - 1]
+  return (
+    <Panel title="Confirm payment and assign CPA">
+      <Note icon="check" tone="ok">{money(invPaid(k), 1)} received {ago(p.t)} · {p.method}</Note>
+      <Field label="Assign CPA for filing"><select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{CPAS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => run(x => flow.confirmPayment(x, cpa, by), 'Assigned to ' + staffName(cpa) + ' for filing')}>Confirm payment &amp; assign</button>
+    </Panel>
+  )
+}
+
+function Work({ k, run, by }) {
+  const [sum, setSum] = useState('Return prepared, reviewed and ready to e-file. Form 8879 generated.')
+  const [ins, setIns] = useState(`Ask ${k.clientName.split(' ')[0]} to check email and e-sign Form 8879 today.`)
+  return (
+    <Panel title="Complete filing work">
+      <div className="kv">
+        <Field label="Work summary"><textarea className="inp" value={sum} onChange={e => setSum(e.target.value)} /></Field>
+        <Field label="Instructions for support"><textarea className="inp" value={ins} onChange={e => setIns(e.target.value)} /></Field>
+        <button className="btn pri" onClick={() => {
+          if (!sum.trim() || !ins.trim()) return toast('Add a summary and instructions for support', 'alert')
+          run(x => flow.completeWork(x, ins.trim(), by), 'Support notified · signature email sent to client')
+        }}>Mark complete &amp; notify support</button>
+      </div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The signature request is emailed to the client automatically.</div>
+    </Panel>
+  )
+}
+
+function Esign({ k, run, by }) {
+  const signed = k.esign.status === 'signed'
+  const [ch, setCh] = useState('Phone call')
+  const [note, setNote] = useState('Asked to check inbox and sign today')
+  return (
+    <Panel title="E-signature">
+      <div className="row sb"><span className="fg2">Signature status</span>
+        <Pill tone={signed ? 'green' : 'amber'} dot={!signed}>{signed ? 'Signed ' + ago(k.esign.signedAt) : 'Sent ' + ago(k.esign.sentAt) + ' · not signed'}</Pill></div>
+      {k.supportNote && <div style={{ marginTop: 10 }}><Note icon="brief" tone="blue"><b>CPA instructions:</b> {k.supportNote}</Note></div>}
+      {signed ? (
+        <div className="kv" style={{ marginTop: 12 }}>
+          <div><div className="k">Signed as</div><div className="sig">{k.esign.sig}</div></div>
+          <div className="muted" style={{ fontSize: 12 }}>{fdt(k.esign.signedAt)} · audit trail recorded</div>
+          <button className="btn pri" onClick={() => run(x => flow.verify(x, by), 'Signature verified · ' + staffName(k.execCpa) + ' notified')}>Verify signature &amp; notify CPA</button>
+        </div>
+      ) : (
+        <div className="kv" style={{ marginTop: 12 }}>
+          <Field label="Contact the client"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Phone call', 'WhatsApp', 'Email'].map(o => <option key={o}>{o}</option>)}</select></Field>
+          <Field label="Note"><input className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
+          <div className="btns">
+            <button className="btn pri" onClick={() => run(x => flow.contact(x, ch, note.trim(), by), 'Contact logged')}>Log contact</button>
+            <button className="btn" onClick={() => run(x => flow.resendEsign(x, by), 'Signature email resent')}>Resend signature email</button>
+            <button className="btn soft" title="Demo: the client signs in their email" onClick={() => run(x => flow.clientSigns(x, 'client'), k.clientName.split(' ')[0] + ' signed')}>Simulate client signing</button>
+          </div>
+          {k.esign.contacts.length > 0 && <><div className="hr" /><div className="sub-h">Contact log</div>
+            {k.esign.contacts.map((x, i) => <div className="li" key={i} style={{ padding: '6px 0' }}><span className="grow">{x.channel} · {x.note}</span><span className="s">{ago(x.t)}</span></div>)}</>}
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function FileReturn({ k, run, by }) {
+  const [rs, setRs] = useState(/State/.test(k.ret) ? 'refund' : 'refund')
+  const [paper, setPaper] = useState('0')
+  const [c1, setC1] = useState(false)
+  const [c2, setC2] = useState(false)
+  const [err, setErr] = useState(false)
+  return (
+    <Panel title="File the return">
+      <div className="gate ok"><Icon name="check" /><span>Payment confirmed</span></div>
+      <div className="gate ok"><Icon name="check" /><span>Signature verified by support</span></div>
+      <div className="kv2" style={{ marginTop: 8 }}>
+        <Field label="Refund status"><select className="inp" value={rs} onChange={e => setRs(e.target.value)}>{REFUND_ST.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+        <Field label="Filed by"><select className="inp" value={paper} onChange={e => setPaper(e.target.value)}><option value="0">E-file</option><option value="1">Paper filing</option></select></Field>
+      </div>
+      <label className="cb" style={{ padding: '7px 0' }}><input type="checkbox" className="chk" checked={c1} onChange={e => setC1(e.target.checked)} /> E-file submitted and accepted</label>
+      <label className="cb" style={{ padding: '7px 0' }}><input type="checkbox" className="chk" checked={c2} onChange={e => setC2(e.target.checked)} /> Copy of the return shared in the portal</label>
+      {err && <span className="err" role="alert">Confirm both items to mark filed.</span>}
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => (c1 && c2 ? run(x => flow.markFiled(x, rs, paper === '1', by), 'Marked filed · support will inform the client') : setErr(true))}>Mark filed</button>
+    </Panel>
+  )
+}
+
+function FlagDoc({ doc, onClose, onFlag }) {
+  return (
+    <Modal title={'Flag ' + doc.name} submit="Flag document" danger onClose={onClose} onSubmit={v => onFlag(v.r + (v.x ? ' ' + v.x : ''))}>
+      <Field label="What needs correcting?"><select className="inp" name="r">{FLAG_REASONS.map(r => <option key={r}>{r}</option>)}</select></Field>
+      <Field label="Extra detail (optional)"><input className="inp" name="x" /></Field>
+    </Modal>
+  )
+}
+
+function ViewDoc({ doc, k, onClose }) {
+  return (
+    <Modal title={doc.name} submit={null} onClose={onClose}>
+      <div className="doc"><div className="paper">
+        <div className="row sb"><b>{doc.name}</b><span className="muted">Tax year 2025</span></div>
+        <div className="hr" />
+        <div className="kv2" style={{ fontSize: 12.5 }}>
+          <div><span className="muted">Taxpayer</span><div>{k.clientName}</div></div>
+          <div><span className="muted">SSN</span><div className="mono">███-██-{k.ssn4}</div></div>
+        </div>
+      </div></div>
+      <div className="muted" style={{ fontSize: 12 }}>{doc.file} · v{doc.ver} · redacted copy</div>
+    </Modal>
+  )
+}
+
+function AddDoc({ k, onClose, onAdd }) {
+  return (
+    <Modal title="Request another document" submit="Add to checklist" onClose={onClose} onSubmit={v => {
+      const n = v.d === 'Other' ? v.o.trim() : v.d
+      if (!n) return 'Name the document.'
+      onAdd(n)
+    }}>
+      <Field label="Document"><select className="inp" name="d">{DOC_LIBRARY.filter(d => !k.docs.some(x => x.name === d)).concat(['Other']).map(d => <option key={d}>{d}</option>)}</select></Field>
+      <Field label="If other, name it"><input className="inp" name="o" /></Field>
+    </Modal>
+  )
+}
+
+function RecordPayment({ k, onClose, onPay }) {
+  const due = invTotal(k) - invPaid(k)
+  return (
+    <Modal title={'Record payment · ' + k.invoice.id} submit="Record payment" onClose={onClose} onSubmit={v => {
+      const a = +v.a
+      if (!(a > 0)) return 'Enter an amount.'
+      if (a > due + 0.01) return 'That’s more than the balance of ' + money(due, 1) + '.'
+      onPay(a, v.m)
+    }}>
+      <div className="kv2">
+        <Field label="Amount ($)"><input className="inp" type="number" step="0.01" name="a" defaultValue={due.toFixed(2)} /></Field>
+        <Field label="Method"><select className="inp" name="m">{['Bank transfer', 'Zelle', 'Wise', 'Razorpay', 'Cheque'].map(o => <option key={o}>{o}</option>)}</select></Field>
+      </div>
+    </Modal>
+  )
+}

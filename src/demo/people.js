@@ -22,13 +22,24 @@ export const LEAD_ST = {
   not_interested: ['Not interested', 'red'], wrong: ['Wrong number', ''], dnc: ['DNC', 'red'], client: ['Client', 'violet'],
 }
 
-// Case statuses (the prototype's ST map).
-export const CASE_ST = {
-  link_shared: ['Awaiting documents', 'amber'], submitted: ['In process review', 'violet'], cpa_review: ['CPA review & quote', 'blue'],
-  invoiced: ['Awaiting payment', 'amber'], paid: ['Payment received', 'green'], in_progress: ['Filing in progress', 'blue'],
-  esign: ['E-signature pending', 'amber'], verified: ['Signature verified', 'green'], closed: ['Closed', 'green'],
+// Case statuses (the prototype's ST map): label, pill colour, step number, and who the case waits on.
+export const ST = {
+  link_shared: { label: 'Awaiting documents', tone: 'amber', step: 2, owner: 'agent' },
+  submitted: { label: 'In process review', tone: 'violet', step: 3, owner: 'process' },
+  returned: { label: 'Returned to agent', tone: 'red', step: 3, owner: 'agent' },
+  resubmission: { label: 'Awaiting resubmission', tone: 'amber', step: 2, owner: 'client' },
+  cpa_review: { label: 'CPA review & quote', tone: 'blue', step: 4, owner: 'cpa' },
+  billing: { label: 'Billing review', tone: 'blue', step: 5, owner: 'billing' },
+  invoiced: { label: 'Awaiting payment', tone: 'amber', step: 6, owner: 'client' },
+  paid: { label: 'Payment received', tone: 'green', step: 6, owner: 'billing' },
+  in_progress: { label: 'Filing in progress', tone: 'blue', step: 7, owner: 'cpa' },
+  esign: { label: 'E-signature pending', tone: 'amber', step: 8, owner: 'support' },
+  verified: { label: 'Signature verified', tone: 'green', step: 9, owner: 'cpa' },
+  filed: { label: 'Filed · Support to inform client', tone: 'green', step: 10, owner: 'support' },
+  closed: { label: 'Closed', tone: 'green', step: 11, owner: null },
 }
-export const PAID_STATUSES = ['paid', 'in_progress', 'esign', 'verified', 'closed']
+export const CASE_ST = Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, [v.label, v.tone]]))
+export const PAID_STATUSES = ['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed']
 
 const NAMES = ['Aarav Mehta', 'Sneha Iyer', 'Karthik Rao', 'Divya Nair', 'Rohit Sharma', 'Ananya Reddy', 'Vivek Gupta', 'Meera Pillai',
   'Siddharth Jain', 'Pooja Desai', 'Arjun Menon', 'Kavya Hegde', 'Nikhil Patel', 'Shruti Kulkarni', 'Manish Verma', 'Lakshmi Narayan',

@@ -3,7 +3,7 @@ import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import TeamAccounts from './admin/TeamAccounts.jsx'
 import { DemoBanner } from './demo/parts.jsx'
-import { DEMO } from './demo/screens.js'
+import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
 import ImportScreen from './leads/ImportScreen.jsx'
 import LeadPage from './leads/LeadPage.jsx'
@@ -37,8 +37,8 @@ function Badge({ of, badges }) {
 }
 
 // Detail pages belong to a list screen: "lead/MT-1000" lives under "leads".
-const DETAIL_OF = { lead: 'leads' }
-const DETAIL_LABEL = { leads: 'Lead detail' }
+const DETAIL_OF = { lead: 'leads', case: 'cases' }
+const DETAIL_LABEL = { leads: 'Lead detail', cases: 'Case' }
 export const baseOf = screen => {
   const [kind, id] = screen.split('/')
   return id && DETAIL_OF[kind] ? DETAIL_OF[kind] : screen
@@ -288,11 +288,11 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
   )
   const Built = detailId ? DETAIL[base] : BUILT[screen]
   // Demo screens show sample data in the browser until their backend is built.
-  const Demo = !Built && !detailId ? DEMO[screen] : null
+  const Demo = !Built ? (detailId ? DEMO_DETAIL[base] : DEMO[screen]) : null
   const demoHead = (actions, title) => <>{head(actions, title)}<DemoBanner /></>
   return (
     <div className="view">
-      {Demo ? <Demo head={demoHead} me={me} onGo={onGo} /> : Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
+      {Demo ? <Demo head={demoHead} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
         {head()}
         <div className="panel">
           <div className="empty">
