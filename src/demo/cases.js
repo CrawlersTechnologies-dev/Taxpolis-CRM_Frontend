@@ -17,6 +17,7 @@ export const rsLabel = v => (REFUND_ST.find(x => x[0] === v) || [, '—'])[1]
 export const IRS_STEPS = [['filed', 'Filed'], ['received', 'Received'], ['accepted', 'Accepted'], ['done', 'Refund issued / paid']]
 
 export const money = (v, dp) => '$' + (dp ? Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('en-US'))
+export const kmoney = v => (v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : '$' + Math.round(v))
 export const quoteTotal = k => (k.quote ? k.quote.lines.reduce((a, l) => a + l.amt, 0) : 0)
 export const invTotal = k => quoteTotal(k) - (k.invoice?.discount || 0)
 export const invPaid = k => (k.invoice ? k.invoice.payments.reduce((a, p) => a + p.amt, 0) : 0)
@@ -134,6 +135,8 @@ export function buildCases(base, leads) {
       irs: filed ? { fed: { st: ['accepted', 'done', 'received', 'rejected'][i % 4] }, state: /State/.test(ret) ? { st: ['accepted', 'received'][i % 2] } : null, informed: k.status === 'closed' ? [statusSince] : [] } : null,
       refundSt: filed ? ['refund', 'due_f', 'refund', 'nil', 'due_b'][i % 5] : null,
       closedAt: k.status === 'closed' ? statusSince : null,
+      // Refund bank details on file (Billing collects them) and the calls Billing has made about this case.
+      bank: rd('paid') ? true : i % 3 === 1, calls: [],
     }
   })
 }
