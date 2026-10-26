@@ -6,6 +6,13 @@ import Referrals from '../leads/Referrals.jsx'
 import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
+import Conversations from '../comms/Conversations.jsx'
+import TeamChat from '../comms/TeamChat.jsx'
+import ESignatures from '../support/ESignatures.jsx'
+import KnowledgeBase from '../support/KnowledgeBase.jsx'
+import Templates from '../support/Templates.jsx'
+import Tickets, { TicketPage } from '../support/Tickets.jsx'
+import WhatsAppInbox from '../support/WhatsAppInbox.jsx'
 import CasePage from '../cases/CasePage.jsx'
 import CaseTracker from '../cases/CaseTracker.jsx'
 import CpaDesk from '../cases/CpaDesk.jsx'
@@ -14,11 +21,18 @@ import FiledReturns from '../cases/FiledReturns.jsx'
 import Review from '../cases/Review.jsx'
 
 // Detail pages on demo data, by the list screen they belong to ("case/TX-4101" lives under "cases").
-export const DEMO_DETAIL = { cases: CasePage }
+export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage }
 
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  esign: ESignatures,
+  tickets: Tickets,
+  inbox: WhatsAppInbox,
+  kb: KnowledgeBase,
+  templates: Templates,
+  comms: Conversations,
+  chat: TeamChat,
   billing: Billing,
   billdial: BillingDialer,
   refpay: ReferralPayouts,

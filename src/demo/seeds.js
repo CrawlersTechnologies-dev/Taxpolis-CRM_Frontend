@@ -1,6 +1,7 @@
 import { defineDemo } from './store'
 import { makeDemoLeads } from './people'
 import { buildCases } from './cases'
+import { buildSupport } from './support'
 
 // One generated set, shared: the Dialer, Analytics and Referrals read the same people.
 let people
@@ -14,6 +15,16 @@ const shared = () => {
 defineDemo('leads', () => shared().leads)
 defineDemo('cases', () => shared().cases)
 defineDemo('refAsks', () => shared().asks)
+let support
+const supportData = () => (support ||= buildSupport(shared().cases, shared().leads))
+defineDemo('tickets', () => supportData().tickets)
+defineDemo('waChats', () => supportData().chats)
+defineDemo('kb', () => supportData().kb)
+defineDemo('templates', () => supportData().templates)
+defineDemo('integrations', () => supportData().integrations)
+defineDemo('threads', () => supportData().threads)
+defineDemo('tchat', () => supportData().tchat)
+defineDemo('bookings', () => [])
 defineDemo('refRule', () => ({ amount: 50, trigger: 'paid when the referred client’s payment is confirmed', defaultCommission: 10 }))
 defineDemo('refPaid', () => ['L-1010']) // referred leads whose reward has already been paid out
 defineDemo('dialSession', () => ({ calls: 0, conn: 0, talk: 0, qs: ['new', 'no_answer', 'callback', 'interested'], due: false, auto: false, done: [] }))
