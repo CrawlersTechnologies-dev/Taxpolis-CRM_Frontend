@@ -48,9 +48,10 @@ export function FilterBar({ q, onQ, placeholder = 'Search', chips, value, onValu
 }
 
 // cols = [{ h: 'Heading', r: true (right-aligned), cell: row => node }]
-export function DataTable({ cols, rows, empty = 'Nothing here yet', dense, onRow }) {
+export function DataTable({ cols, rows, empty = 'Nothing here yet', dense, onRow, title, sub }) {
   return (
-    <Panel flush>
+    <Panel flush title={title}>
+      {sub && <div className="muted" style={{ fontSize: 12, padding: '0 16px 10px' }}>{sub}</div>}
       {rows.length ? (
         <div className="tw"><table className={'t' + (dense ? ' dense' : '')}>
           <thead><tr>{cols.map((c, i) => <th key={i} className={c.r ? 'r' : ''}>{c.h}</th>)}</tr></thead>

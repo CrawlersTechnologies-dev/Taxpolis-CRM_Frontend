@@ -22,7 +22,8 @@ const subscribe = l => { listeners.add(l); return () => listeners.delete(l) }
 
 // const [links, setLinks] = useDemo('qlinks'); setLinks(list => list.filter(...))
 export function useDemo(key) {
-  const value = useSyncExternalStore(subscribe, () => read(key))
+  const snapshot = () => read(key)
+  const value = useSyncExternalStore(subscribe, snapshot, snapshot)
   return [value, next => write(key, next)]
 }
 

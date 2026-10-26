@@ -1,4 +1,13 @@
 import { defineDemo } from './store'
+import { makeDemoLeads } from './people'
+
+// One generated set, shared: the Dialer, Analytics and Referrals read the same people.
+let people
+const shared = () => (people ||= makeDemoLeads())
+defineDemo('leads', () => shared().leads)
+defineDemo('cases', () => shared().cases)
+defineDemo('refAsks', () => shared().asks)
+defineDemo('dialSession', () => ({ calls: 0, conn: 0, talk: 0, qs: ['new', 'no_answer', 'callback', 'interested'], due: false, auto: false, done: [] }))
 
 // Sample data for the screens that aren't connected to the backend yet.
 // Each phase adds its own lists here; shared people and cases come first.
