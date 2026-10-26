@@ -2,6 +2,7 @@ import { useDemo } from '../demo/store'
 import { DataTable } from '../demo/parts'
 import { ST } from '../demo/people'
 import { OWNER_LBL, inStage, isLate, isOpen, visibleCases } from '../demo/cases'
+import { maskPhone, phoneModeFor } from '../demo/admin2'
 import { Pill } from '../ui'
 
 export const StPill = ({ k }) => <Pill tone={ST[k.status].tone} dot={k.status !== 'closed'}>{ST[k.status].label}</Pill>
@@ -31,4 +32,11 @@ export const caseCols = (extra = []) => [
 
 export function CaseTable({ rows, onGo, extra, title, sub, empty = 'No cases here', cols }) {
   return <DataTable title={title} sub={sub} rows={rows} empty={empty} cols={cols || caseCols(extra)} onRow={k => onGo('case/' + k.id)} />
+}
+
+// Shows a phone number the way the Admin allowed for this role (full, last 4 digits, or hidden).
+export function usePhone(me) {
+  const [cfg] = useDemo('phVis')
+  const mode = phoneModeFor(cfg, me.role)
+  return phone => maskPhone(phone, mode)
 }

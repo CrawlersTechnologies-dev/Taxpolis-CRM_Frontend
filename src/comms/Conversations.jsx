@@ -4,7 +4,7 @@ import { LEAD_ST, agentName, fmtDur } from '../demo/people'
 import { actor, docLink, staffName } from '../demo/cases'
 import { TPL_CH } from '../demo/support'
 import { Avatar, Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
-import { StPill } from '../cases/parts'
+import { StPill, usePhone } from '../cases/parts'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const ftime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -22,6 +22,7 @@ export default function Conversations({ head, me, onGo }) {
   const [chan, setChan] = useState('')
   const [adding, setAdding] = useState(false)
   const box = useRef(null)
+  const phone = usePhone(me)
   const by = actor(me)
   const readOnly = ['compliance', 'hr'].includes(me.role)
 
@@ -68,7 +69,7 @@ export default function Conversations({ head, me, onGo }) {
         {lead ? <Main lead={lead} T={T} box={box} me={me} by={by} readOnly={readOnly} cases={cases} ints={ints} templates={templates} setTemplates={setTemplates}
           onSend={m => setThreads(t => ({ ...t, [lead.id]: [...(t[lead.id] || []), m] }))} />
           : <div className="wa-main"><Empty title="No conversation selected">Pick a client on the left.</Empty></div>}
-        {lead && <Side lead={lead} cases={cases} ints={ints} readOnly={readOnly} />}
+        {lead && <Side lead={lead} cases={cases} ints={ints} readOnly={readOnly} phone={phone} />}
       </div>
       {adding && (
         <Modal title="New conversation" submit="Open conversation" onClose={() => setAdding(false)} onSubmit={v => { setSel(v.l); setQ(''); setChan('') }}>
@@ -152,7 +153,7 @@ function Main({ lead, T, box, me, by, readOnly, cases, ints, templates, setTempl
   )
 }
 
-function Side({ lead, cases, ints, readOnly }) {
+function Side({ lead, cases, ints, readOnly, phone }) {
   const k = cases.find(c => c.leadId === lead.id)
   return (
     <div className="wa-side">
@@ -160,7 +161,7 @@ function Side({ lead, cases, ints, readOnly }) {
       <div className="kv">
         <div><div className="k">Agent</div><div className="v">{agentName(lead.owner)}</div></div>
         <div><div className="k">Stage</div><div className="v">{k ? <StPill k={k} /> : <Pill tone={LEAD_ST[lead.status][1]}>{LEAD_ST[lead.status][0]}</Pill>}</div></div>
-        <div><div className="k">Phone</div><div className="v"><span className="mono nocopy" style={{ fontSize: 12 }}>{lead.phone}</span></div></div>
+        <div><div className="k">Phone</div><div className="v"><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(lead.phone)}</span></div></div>
         <div><div className="k">Email</div><div className="v"><span className="nocopy" style={{ fontSize: 12.5, wordBreak: 'break-all' }}>{emailOf(lead)}</span></div></div>
         <div><div className="k">Consent</div><div className="v row gap4" style={{ flexWrap: 'wrap' }}>
           <Pill tone={lead.consent.call ? 'green' : 'red'}>Call</Pill><Pill tone={lead.consent.wa ? 'green' : 'red'}>WhatsApp</Pill><Pill tone={lead.consent.sms === false ? 'red' : 'green'}>SMS</Pill></div></div>

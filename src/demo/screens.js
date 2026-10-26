@@ -7,6 +7,11 @@ import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
 import CpaFirms from '../admin/CpaFirms.jsx'
+import CpaMove from '../admin/CpaMove.jsx'
+import FiledArchive from '../admin/FiledArchive.jsx'
+import MobileNumbers from '../admin/MobileNumbers.jsx'
+import PortalControl from '../admin/PortalControl.jsx'
+import ReferralRules from '../admin/ReferralRules.jsx'
 import DocFields from '../admin/DocFields.jsx'
 import DocLinks from '../admin/DocLinks.jsx'
 import LeadIds from '../admin/LeadIds.jsx'
@@ -55,6 +60,11 @@ export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage, hremp: Employ
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  farchive: FiledArchive,
+  cpamove: CpaMove,
+  pcontrol: PortalControl,
+  phvis: MobileNumbers,
+  refrules: ReferralRules,
   roles: Roles,
   doclinks: DocLinks,
   docfields: DocFields,

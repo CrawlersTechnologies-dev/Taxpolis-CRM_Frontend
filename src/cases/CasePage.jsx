@@ -6,7 +6,7 @@ import {
 import { ST } from '../demo/people'
 import { DataTable } from '../demo/parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
-import { StPill, useCases } from './parts'
+import { StPill, useCases, usePhone } from './parts'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
@@ -17,6 +17,7 @@ const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo 
 export default function CasePage({ head, me, onGo, id }) {
   const { all, mine, update } = useCases(me)
   const [dialog, setDialog] = useState(null)
+  const phone = usePhone(me)
   const k = all.find(x => x.id === id)
   const back = <button className="btn ghost" onClick={() => onGo('cases')}>← Case tracker</button>
   if (!k) return <>{head(back, 'Case')}<Empty title="Case not found">It may have been closed or you don’t have access.</Empty></>
@@ -110,7 +111,7 @@ export default function CasePage({ head, me, onGo, id }) {
               <div className="row sb"><span>{k.clientName}</span><Pill tone="blue">{k.visa}</Pill></div>
               <div className="row sb"><span className="muted">Return</span><span>{k.ret}</span></div>
               <div className="row sb"><span className="muted">SSN</span><span className="mono">•••-••-{k.ssn4}</span></div>
-              <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{k.phone}</span></div>
+              <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(k.phone)}</span></div>
               <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>
               {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}</span></div>}
               {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}

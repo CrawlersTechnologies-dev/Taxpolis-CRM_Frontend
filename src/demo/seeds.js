@@ -3,6 +3,7 @@ import { makeDemoLeads } from './people'
 import { buildCases } from './cases'
 import { buildSupport } from './support'
 import { buildDocFields, buildFirms, buildPerms, buildSources } from './admin'
+import { buildOffers, buildPastCases, buildPhVis, buildPortalCfg } from './admin2'
 import { buildAdvances, buildAppraisals, buildAttendance, buildEmployees, buildLeaves, buildLetters, buildLiveAttendance, buildPunches, buildShifts, buildSlips, defaultBreakPolicy } from './hr'
 import { buildAudit, buildIncidents, buildLogins, buildWarnings, defaultRules } from './compliance'
 
@@ -55,7 +56,10 @@ defineDemo('docFields', buildDocFields)
 defineDemo('linkState', () => ({}))
 defineDemo('srcIds', buildSources)
 defineDemo('firms', buildFirms)
-defineDemo('pastCases', () => [])
+defineDemo('pastCases', buildPastCases)
+defineDemo('portalCfg', buildPortalCfg)
+defineDemo('phVis', buildPhVis)
+defineDemo('refOffers', buildOffers)
 defineDemo('cmpUi', () => ({ st: 'open', who: '', sel: null, unit: null })) // what the Compliance screens pass to each other
 defineDemo('cmpRules', defaultRules)
 defineDemo('cmpReview', () => ({}))
@@ -63,7 +67,7 @@ defineDemo('warnings', buildWarnings)
 defineDemo('logins', buildLogins)
 defineDemo('audit', buildAudit)
 defineDemo('incidents', buildIncidents)
-defineDemo('refRule', () => ({ amount: 50, trigger: 'paid when the referred client’s payment is confirmed', defaultCommission: 10 }))
+defineDemo('refRule', () => ({ amount: 50, cap: 0, trigger: 'paid when the referred client’s payment is confirmed', defaultCommission: 10 }))
 defineDemo('refPaid', () => ['L-1010']) // referred leads whose reward has already been paid out
 defineDemo('dialSession', () => ({ calls: 0, conn: 0, talk: 0, qs: ['new', 'no_answer', 'callback', 'interested'], due: false, auto: false, done: [] }))
 

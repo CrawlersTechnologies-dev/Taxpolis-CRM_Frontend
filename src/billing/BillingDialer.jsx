@@ -4,7 +4,7 @@ import { localInfo } from '../demo/people'
 import { invPaid, invTotal, money, quoteTotal, staffName, actor } from '../demo/cases'
 import { FilterBar } from '../demo/parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
-import { StPill, useCases } from '../cases/parts'
+import { StPill, useCases, usePhone } from '../cases/parts'
 
 const SETS = [['all', 'All'], ['est', 'Discuss estimate', k => k.status === 'billing'], ['pay', 'Payment pending', k => k.status === 'invoiced'],
   ['bank', 'Bank details', k => !k.bank && ['paid', 'billing', 'invoiced'].includes(k.status)]]
@@ -16,6 +16,7 @@ const why = k => (k.status === 'billing' ? 'Discuss the estimate and send the pa
 // Billing → Auto dialer (demo data): call clients one after another about estimates, payments and bank details.
 export default function BillingDialer({ head, me, onGo }) {
   const { mine, update } = useCases(me)
+  const phone = usePhone(me)
   const [leads] = useDemo('leads')
   const [filter, setFilter] = useState('all')
   const [sel, setSel] = useState(null)
@@ -69,7 +70,7 @@ export default function BillingDialer({ head, me, onGo }) {
             <Panel title={k.clientName} right={<span className="mono muted" style={{ fontSize: 12 }}>{k.fileNo || k.id}</span>}>
               <div className="row sb" style={{ marginBottom: 12 }}>
                 <div>
-                  <div className="mono nocopy" style={{ fontSize: 15 }}>{k.phone}</div>
+                  <div className="mono nocopy" style={{ fontSize: 15 }}>{phone(k.phone)}</div>
                   <div className="muted" style={{ fontSize: 12 }}>{k.state} · their time {li.t} {li.z}{!li.ok && <> · <b className="bad">outside calling hours</b></>}</div>
                 </div>
                 <StPill k={k} />
