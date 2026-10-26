@@ -150,6 +150,9 @@ const log = (k, kind, text, by) => ({ ...k, history: [...k.history, { t: Date.no
 export const flow = {
   addDoc: (k, name, by) => log({ ...k, docs: [...k.docs, { id: 'd' + Date.now(), name, status: 'missing', file: null, ver: 0, t: null, via: null, remark: '' }] }, 'docs', `Document requested: ${name}`, by),
   reviewDoc: (k, id, ok, remark = '') => ({ ...k, docs: k.docs.map(d => (d.id === id ? { ...d, status: ok ? 'approved' : 'rejected', remark: ok ? '' : remark } : d)) }),
+  // The client uploads one document on their own upload page, then presses Submit.
+  clientUpload: (k, id, file) => ({ ...k, linkOpened: k.linkOpened || Date.now(), docs: k.docs.map(d => (d.id === id ? { ...d, status: 'uploaded', file, ver: d.ver + 1, t: Date.now(), remark: '' } : d)) }),
+  clientSubmit: k => stamp(k, 'submitted', 'submit', 'Client submitted documents', 'client'),
   approveAll: k => ({ ...k, docs: k.docs.map(d => (d.status === 'uploaded' ? { ...d, status: 'approved' } : d)) }),
   externalDocs: (k, by) => stamp({ ...k, round: k.round, docs: k.docs.map(d => (d.file ? d : { ...d, status: 'uploaded', file: d.name.replace(/\W+/g, '_').toLowerCase() + '.pdf', ver: 1, t: Date.now(), via: 'WhatsApp / email' })) },
     'submitted', 'submit', 'Documents received from external sources; sent for review', by),

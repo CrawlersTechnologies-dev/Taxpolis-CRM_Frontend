@@ -6,6 +6,12 @@ import Referrals from '../leads/Referrals.jsx'
 import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
+import HelpRequests from '../portal/HelpRequests.jsx'
+import MyCase from '../portal/MyCase.jsx'
+import MyDetails from '../portal/MyDetails.jsx'
+import MyReferrals from '../portal/MyReferrals.jsx'
+import PrevYears from '../portal/PrevYears.jsx'
+import TaxTools from '../portal/TaxTools.jsx'
 import DailyReport from '../owner/DailyReport.jsx'
 import OwnerDashboard from '../owner/OwnerDashboard.jsx'
 import Scorecards from '../owner/Scorecards.jsx'
@@ -63,6 +69,12 @@ export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage, hremp: Employ
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  portal: MyCase,
+  pdetails: MyDetails,
+  pprev: PrevYears,
+  phelp: HelpRequests,
+  myrefs: MyReferrals,
+  ptools: TaxTools,
   owner: OwnerDashboard,
   daily: DailyReport,
   scorecards: Scorecards,

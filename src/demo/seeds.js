@@ -4,6 +4,7 @@ import { buildCases } from './cases'
 import { buildSupport } from './support'
 import { buildDocFields, buildFirms, buildPerms, buildSources } from './admin'
 import { buildRevHistory } from '../owner/shared'
+import { buildTaxSheets } from '../portal/MyDetails'
 import { buildOffers, buildPastCases, buildPhVis, buildPortalCfg } from './admin2'
 import { buildAdvances, buildAppraisals, buildAttendance, buildEmployees, buildLeaves, buildLetters, buildLiveAttendance, buildPunches, buildShifts, buildSlips, defaultBreakPolicy } from './hr'
 import { buildAudit, buildIncidents, buildLogins, buildWarnings, defaultRules } from './compliance'
@@ -62,6 +63,8 @@ defineDemo('portalCfg', buildPortalCfg)
 defineDemo('phVis', buildPhVis)
 defineDemo('refOffers', buildOffers)
 defineDemo('revHistory', buildRevHistory)
+defineDemo('portalUi', () => ({ caseId: null, dismissed: [] }))
+defineDemo('taxSheets', () => buildTaxSheets(shared().cases))
 defineDemo('cmpUi', () => ({ st: 'open', who: '', sel: null, unit: null })) // what the Compliance screens pass to each other
 defineDemo('cmpRules', defaultRules)
 defineDemo('cmpReview', () => ({}))
