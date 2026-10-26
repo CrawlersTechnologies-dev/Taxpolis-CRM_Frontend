@@ -2,6 +2,7 @@ import { defineDemo } from './store'
 import { makeDemoLeads } from './people'
 import { buildCases } from './cases'
 import { buildSupport } from './support'
+import { buildDocFields, buildFirms, buildPerms, buildSources } from './admin'
 import { buildAdvances, buildAppraisals, buildAttendance, buildEmployees, buildLeaves, buildLetters, buildLiveAttendance, buildPunches, buildShifts, buildSlips, defaultBreakPolicy } from './hr'
 import { buildAudit, buildIncidents, buildLogins, buildWarnings, defaultRules } from './compliance'
 
@@ -27,6 +28,7 @@ defineDemo('integrations', () => supportData().integrations)
 defineDemo('threads', () => supportData().threads)
 defineDemo('tchat', () => supportData().tchat)
 defineDemo('bookings', () => [])
+
 let hr
 const hrData = () => {
   if (!hr) {
@@ -47,6 +49,13 @@ defineDemo('hrLeaves', () => hrData().leaves)
 defineDemo('hrShifts', buildShifts)
 defineDemo('hrPunch', buildPunches)
 defineDemo('hrLoc', () => ({ block: true }))
+defineDemo('perms', buildPerms)
+defineDemo('customRoles', () => ({}))
+defineDemo('docFields', buildDocFields)
+defineDemo('linkState', () => ({}))
+defineDemo('srcIds', buildSources)
+defineDemo('firms', buildFirms)
+defineDemo('pastCases', () => [])
 defineDemo('cmpUi', () => ({ st: 'open', who: '', sel: null, unit: null })) // what the Compliance screens pass to each other
 defineDemo('cmpRules', defaultRules)
 defineDemo('cmpReview', () => ({}))

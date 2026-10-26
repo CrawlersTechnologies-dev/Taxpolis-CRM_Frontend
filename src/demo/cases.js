@@ -82,7 +82,7 @@ export function buildCases(base, leads) {
     const lead = leads[li]
     lead.caseId = 'TX-' + (4109 + j)
     if (lead.status === 'new') lead.status = 'interested'
-    all.push({ id: lead.caseId, leadId: lead.id, clientName: lead.name, state: lead.state, agent: lead.owner, status, created: lead.created + DAY, refCode: 'REF' + (2109 + j), tax_year: 2025 })
+    all.push({ id: lead.caseId, leadId: lead.id, clientName: lead.name, state: lead.state, agent: lead.owner, status, created: Math.min(lead.created + DAY, now - 2 * HOUR), refCode: 'REF' + (2109 + j), tax_year: 2025 })
   })
   let fileNo = 0
   return all.map((k, i) => {

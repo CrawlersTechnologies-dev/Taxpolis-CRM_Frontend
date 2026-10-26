@@ -96,7 +96,7 @@ export function makeDemoLeads() {
     lead.caseId = 'TX-' + (4101 + i)
     return {
       id: lead.caseId, leadId: lead.id, clientName: lead.name, state: lead.state, agent: lead.owner, status,
-      created: lead.created + DAY, refCode: 'REF' + String(2101 + i), tax_year: 2025,
+      created: Math.min(lead.created + DAY, now - 2 * HOUR), refCode: 'REF' + String(2101 + i), tax_year: 2025,
     }
   })
   ;[[3, 0], [8, 0], [9, 0], [16, 2], [19, 4], [22, 5]].forEach(([li, ci]) => { leads[li].referredBy = cases[ci].id })
