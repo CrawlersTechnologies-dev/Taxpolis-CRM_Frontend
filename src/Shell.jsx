@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import TeamAccounts from './admin/TeamAccounts.jsx'
+import { DemoBanner } from './demo/parts.jsx'
+import { DEMO } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
 import ImportScreen from './leads/ImportScreen.jsx'
 import LeadPage from './leads/LeadPage.jsx'
@@ -285,9 +287,12 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
     <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} onGo={onGo} actions={actions} badges={badges} />
   )
   const Built = detailId ? DETAIL[base] : BUILT[screen]
+  // Demo screens show sample data in the browser until their backend is built.
+  const Demo = !Built && !detailId ? DEMO[screen] : null
+  const demoHead = (actions, title) => <>{head(actions, title)}<DemoBanner /></>
   return (
     <div className="view">
-      {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
+      {Demo ? <Demo head={demoHead} me={me} onGo={onGo} /> : Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
         {head()}
         <div className="panel">
           <div className="empty">
