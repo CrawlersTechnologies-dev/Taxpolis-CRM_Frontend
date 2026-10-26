@@ -2,7 +2,7 @@ import { defineDemo } from './store'
 import { makeDemoLeads } from './people'
 import { buildCases } from './cases'
 import { buildSupport } from './support'
-import { buildAdvances, buildAppraisals, buildAttendance, buildEmployees, buildLeaves, buildLetters, buildLiveAttendance, buildSlips, defaultBreakPolicy } from './hr'
+import { buildAdvances, buildAppraisals, buildAttendance, buildEmployees, buildLeaves, buildLetters, buildLiveAttendance, buildPunches, buildShifts, buildSlips, defaultBreakPolicy } from './hr'
 import { buildAudit, buildIncidents, buildLogins, buildWarnings, defaultRules } from './compliance'
 
 // One generated set, shared: the Dialer, Analytics and Referrals read the same people.
@@ -44,6 +44,9 @@ defineDemo('hrSlips', () => hrData().slips)
 defineDemo('hrLetters', () => hrData().letters)
 defineDemo('hrAppr', () => hrData().appr)
 defineDemo('hrLeaves', () => hrData().leaves)
+defineDemo('hrShifts', buildShifts)
+defineDemo('hrPunch', buildPunches)
+defineDemo('hrLoc', () => ({ block: true }))
 defineDemo('cmpUi', () => ({ st: 'open', who: '', sel: null, unit: null })) // what the Compliance screens pass to each other
 defineDemo('cmpRules', defaultRules)
 defineDemo('cmpReview', () => ({}))

@@ -83,9 +83,22 @@ export function defaultBreakPolicy() { return { daily: 60, extra: 120, mode: 'lo
 export function buildLiveAttendance() {
   const now = Date.now()
   const base = new Date(); base.setHours(9, 30, 0, 0)
-  const st = { a1: 'online', a2: 'online', a3: 'break', a4: 'late', p1: 'online', b1: 'online', s1: 'off', c1: 'online', c2: 'leave', k1: 'online' }
-  return Object.fromEntries(HR_STAFF.map(u => [u, { status: st[u], clockIn: ['off', 'leave'].includes(st[u]) ? null : +base + (st[u] === 'late' ? 40 : 4) * MIN, breakMins: st[u] === 'break' ? 22 : 0, breakStart: st[u] === 'break' ? now - 9 * MIN : null }]))
+  const st = { a1: 'online', a2: 'online', a3: 'break', a4: 'late', p1: 'online', b1: 'online', s1: 'absent', c1: 'online', c2: 'leave', k1: 'online' }
+  return Object.fromEntries(HR_STAFF.map(u => [u, { status: st[u], clockIn: ['off', 'leave', 'absent'].includes(st[u]) ? null : +base + (st[u] === 'late' ? 40 : 4) * MIN, breakMins: st[u] === 'break' ? 22 : 0, breakStart: st[u] === 'break' ? now - 9 * MIN : null }]))
 }
+
+export const buildShifts = () => [
+  ['Calling agents', '6:30 PM – 3:30 AM', '8:00 AM – 5:00 PM CT', 'Mon–Fri'], ['Document process', '6:30 PM – 3:30 AM', '8:00 AM – 5:00 PM CT', 'Mon–Fri'],
+  ['Billing', '9:30 AM – 6:30 PM', '11:00 PM – 8:00 AM CT', 'Mon–Sat'], ['Support', '6:30 PM – 3:30 AM', '8:00 AM – 5:00 PM CT', 'Mon–Sat'],
+  ['CPA', '8:00 PM – 5:00 AM', '9:30 AM – 6:30 PM CT', 'Mon–Fri'], ['HR and admin', '9:30 AM – 6:30 PM', '11:00 PM – 8:00 AM CT', 'Mon–Sat'],
+]
+export const buildPunches = () => [
+  { id: 'P1', uid: 'a1', date: 'Oct 9', req: 'Clock-out 3:30 AM', why: 'Forgot to clock out' },
+  { id: 'P2', uid: 's1', date: 'Oct 7', req: 'Clock-in 6:30 PM', why: 'App error' },
+]
+export const LEAVE_QUOTA = { Casual: 12, Sick: 8, Earned: 15 }
+export const leaveUsed = (leaves, u, type) => leaves.filter(l => l.uid === u && l.status === 'approved' && l.type === type).reduce((s, l) => s + l.days, 0)
+export const ATT_ST = { online: ['Online', 'green'], break: ['On break', 'amber'], late: ['Late', 'red'], absent: ['Absent', 'red'], leave: ['On leave', 'violet'], off: ['Clocked out', ''] }
 
 export function buildLeaves() {
   const now = Date.now()

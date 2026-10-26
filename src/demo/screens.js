@@ -6,6 +6,12 @@ import Referrals from '../leads/Referrals.jsx'
 import Billing from '../billing/Billing.jsx'
 import BillingDialer from '../billing/BillingDialer.jsx'
 import ReferralPayouts from '../billing/ReferralPayouts.jsx'
+import Breaks from '../hr/Breaks.jsx'
+import Leave from '../hr/Leave.jsx'
+import LiveBoard from '../hr/LiveBoard.jsx'
+import MyAttendance from '../hr/MyAttendance.jsx'
+import MyHr from '../hr/MyHr.jsx'
+import Shifts from '../hr/Shifts.jsx'
 import Advances from '../hr/Advances.jsx'
 import Appraisals from '../hr/Appraisals.jsx'
 import Employees, { EmployeeProfile } from '../hr/Employees.jsx'
@@ -43,6 +49,12 @@ export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage, hremp: Employ
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
 export const DEMO = {
+  hrbreak: Breaks,
+  leave: Leave,
+  liveboard: LiveBoard,
+  shifts: Shifts,
+  hrme: MyAttendance,
+  myhr: MyHr,
   hrhome: HrOverview,
   hremp: Employees,
   hrletters: Letters,
