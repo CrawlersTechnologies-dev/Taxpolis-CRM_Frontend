@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, apiPost } from '../api'
+import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+
+const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
+const SIGN_IN_PILL = { google: ['Google + email code', 'green'], password: ['Authenticator app', 'blue'] }
+
+const later = what => () => toast(`${what} is on the “later upgrades” list.`, 'info')
+
+// The prototype's Team accounts screen (Owner only; the server refuses others):
+// summary cards, search and status chips, the staff table, and "New account".
+export default function TeamAccounts({ head, me }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState('')
+  const [adding, setAdding] = useState(false)
+
+  const load = useCallback(() => apiGet('/api/staff').then(setData, setError), [])
+  useEffect(() => { load() }, [load])
+
+  const actions = <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />New account</button>
+  if (error) return <>{head()}<Empty title="Couldn’t load team accounts">{error.message}</Empty></>
+  if (!data) return <>{head(actions)}<div className="skel" style={{ height: 300 }} /></>
+
+  const all = data.staff
+  const count = s => all.filter(p => p.status === s).length
+  const query = q.trim().toLowerCase()
+  const rows = all
+    .filter(p => (!status || p.status === status) && (!query || `${p.full_name} ${p.email} ${p.role_label}`.toLowerCase().includes(query)))
+    .sort((a, b) => (a.status === 'deactivated') - (b.status === 'deactivated') || a.full_name.localeCompare(b.full_name))
+
+  return (
+    <>
+      {head(actions)}
+      <div className="kpis">
+        <div className="kpi"><div className="l">Active accounts</div><div className="v">{count('active')}</div></div>
+        <div className="kpi"><div className="l">Invites pending</div><div className="v">{count('invited')}</div>
+          {count('invited') > 0 && <div className="d n">until their first Google sign-in</div>}</div>
+        <div className="kpi"><div className="l">Deactivated</div><div className="v">{count('deactivated')}</div></div>
+        <div className="kpi"><div className="l">Custom roles</div><div className="v">0</div><div className="d n">set in Roles &amp; permissions</div></div>
+      </div>
+      <div className="filt">
+        <div className="search-in" style={{ maxWidth: 340 }}><Icon name="search" />
+          <input placeholder="Search name, email or role" value={q} onChange={e => setQ(e.target.value)} aria-label="Search team accounts" />
+        </div>
+        <div className="chips">
+          {[['', 'All'], ['active', 'Active'], ['invited', 'Invited'], ['deactivated', 'Deactivated']].map(([k, label]) => (
+            <button key={k} className={'chip' + (status === k ? ' on' : '')} onClick={() => setStatus(k)}>
+              {label} <span className="count">{k ? count(k) : all.length}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <Panel flush>
+        {rows.length ? (
+          <div className="tw"><table className="t">
+            <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Two-factor</th><th>Last sign-in</th><th className="r" /></tr></thead>
+            <tbody>
+              {rows.map(p => {
+                const self = p.id === me.profile_id
+                const signIn = SIGN_IN_PILL[p.sign_in]
+                return (
+                  <tr key={p.id}>
+                    <td><span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                      <Avatar name={p.full_name} small />
+                      <span style={{ minWidth: 0 }}>
+                        <span className="nm" style={{ display: 'block' }}>{p.full_name}</span>
+                        <span className="muted" style={{ fontSize: 12 }}>{p.email}</span>
+                      </span>
+                    </span></td>
+                    <td>{p.role_label}</td>
+                    <td><Pill tone={STATUS_PILL[p.status][1]}>{STATUS_PILL[p.status][0]}</Pill></td>
+                    <td>{signIn ? <Pill tone={signIn[1]}>{signIn[0]}</Pill> : <Pill>Not set up</Pill>}</td>
+                    <td><span className="muted">{p.last_sign_in && p.status === 'active' ? ago(p.last_sign_in) : '—'}</span></td>
+                    <td className="r">
+                      {self ? <span className="muted" style={{ fontSize: 12 }}>You</span> : (
+                        <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                          <button className="btn xs" onClick={later('Editing staff')}>Edit</button>
+                          {p.status !== 'deactivated' && <button className="btn xs ghost" onClick={later('Deactivating staff')}>Deactivate</button>}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table></div>
+        ) : <Empty title={query || status ? 'No accounts match' : 'No team accounts yet'} />}
+      </Panel>
+      {adding && <AddStaff roles={data.roles} onClose={() => setAdding(false)} onAdded={p => {
+        toast(`${p.full_name} added · they can sign in with Google now`)
+        load()
+      }} />}
+    </>
+  )
+}
+
+// The prototype's "New team account" form, for Google sign-in: no password to share.
+function AddStaff({ roles, onClose, onAdded }) {
+  return (
+    <Modal title="New team account" submit="Add staff" onClose={onClose} onSubmit={async v => {
+      if (v.name.trim().length < 2) return 'Enter the full name.'
+      if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) return 'Enter a valid work email.'
+      onAdded(await apiPost('/api/staff', { full_name: v.name.trim(), email: v.email.trim(), role: v.role }))
+    }}>
+      <Field label="Full name *"><input className="inp" name="name" placeholder="e.g. Priya Nair" /></Field>
+      <Field label="Work email *"><input className="inp" name="email" type="email" placeholder="name@taxpolis.com" /></Field>
+      <Field label="Role *">
+        <select className="inp" name="role" defaultValue="caller">
+          {roles.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+        </select>
+      </Field>
+      <Note icon="shield">
+        They sign in with <b>Google</b> using this email, then enter the 6-digit code we email them.
+        There’s no password to share. Their account shows <b>Invite sent</b> until their first sign-in.
+      </Note>
+    </Modal>
+  )
+}
