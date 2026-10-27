@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import TeamAccounts from './admin/TeamAccounts.jsx'
+import AuditLog from './compliance/AuditLog.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -307,7 +308,7 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
 }
 
 // Screens that are built so far; the rest show their phase.
-const BUILT = { home: HomeScreen, leads: LeadsScreen, import: ImportScreen, users: TeamAccounts }
+const BUILT = { home: HomeScreen, leads: LeadsScreen, import: ImportScreen, users: TeamAccounts, audit: AuditLog }
 // Detail pages, by the list screen they belong to.
 const DETAIL = { leads: LeadPage }
 

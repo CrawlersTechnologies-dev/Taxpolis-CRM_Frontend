@@ -40,7 +40,6 @@ import HrOverview from '../hr/Overview.jsx'
 import Payroll from '../hr/Payroll.jsx'
 import AgentActivity from '../compliance/AgentActivity.jsx'
 import Archive from '../compliance/Archive.jsx'
-import AuditLog from '../compliance/AuditLog.jsx'
 import CallReview from '../compliance/CallReview.jsx'
 import Incidents from '../compliance/Incidents.jsx'
 import Warnings from '../compliance/Warnings.jsx'
@@ -104,7 +103,6 @@ export const DEMO = {
   cmpwarn: Warnings,
   callreview: CallReview,
   archive: Archive,
-  audit: AuditLog,
   incidents: Incidents,
   cmphome: Overview,
   cmpcomms: CommsMonitor,
