@@ -366,7 +366,10 @@ function Quote({ k, run, by }) {
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
         const ok = lines.filter(l => l.svc.trim())
         if (!ok.length || ok.some(l => !(l.amt > 0))) return toast('Every line needs a service name and an amount', 'alert')
-        run(x => flow.submitQuote(x, ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note.trim(), by), 'Invoice submitted to billing')
+        run({
+          api: () => apiPost(`/api/cases/${k.id}/quote`, { lines: ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note: note.trim() }),
+          fn: x => flow.submitQuote(x, ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note.trim(), by)
+        }, 'Invoice submitted to billing')
       }}>Submit invoice to billing</button>
     </Panel>
   )

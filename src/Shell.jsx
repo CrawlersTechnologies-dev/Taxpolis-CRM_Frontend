@@ -13,6 +13,8 @@ import LeadsScreen from './leads/LeadsScreen.jsx'
 import CasePage from './cases/CasePage.jsx'
 import CaseTracker from './cases/CaseTracker.jsx'
 import Review from './cases/Review.jsx'
+import CpaDesk from './cases/CpaDesk.jsx'
+import CpaLeads from './cases/CpaLeads.jsx'
 
 // The prototype's app frame (.app): sidebar, top bar and the page area.
 // The sidebar comes from Django (/api/me), built from the person's role.
@@ -321,6 +323,8 @@ const BUILT = {
   audit: AuditLog,
   cases: CaseTracker,
   review: Review,
+  cpadesk: CpaDesk,
+  cpaleads: CpaLeads,
 }
 // Detail pages, by the list screen they belong to.
 const DETAIL = {

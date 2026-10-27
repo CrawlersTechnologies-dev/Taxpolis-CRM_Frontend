@@ -57,8 +57,6 @@ import Tickets, { TicketPage } from '../support/Tickets.jsx'
 import WhatsAppInbox from '../support/WhatsAppInbox.jsx'
 import CasePage from '../cases/CasePage.jsx'
 import CaseTracker from '../cases/CaseTracker.jsx'
-import CpaDesk from '../cases/CpaDesk.jsx'
-import CpaLeads from '../cases/CpaLeads.jsx'
 import FiledReturns from '../cases/FiledReturns.jsx'
 import Review from '../cases/Review.jsx'
 
@@ -121,8 +119,6 @@ export const DEMO = {
   billdial: BillingDialer,
   refpay: ReferralPayouts,
   efiled: FiledReturns,
-  cpadesk: CpaDesk,
-  cpaleads: CpaLeads,
   qlinks: QuickLinks,
   dialer: Dialer,
   analytics: Analytics,
