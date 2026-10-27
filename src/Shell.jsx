@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import TeamAccounts from './admin/TeamAccounts.jsx'
+import Roles from './admin/Roles.jsx'
 import AuditLog from './compliance/AuditLog.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
@@ -316,6 +317,7 @@ const BUILT = {
   leads: LeadsScreen,
   import: ImportScreen,
   users: TeamAccounts,
+  roles: Roles,
   audit: AuditLog,
   cases: CaseTracker,
   review: Review,
