@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase'
 import { apiGet } from './api'
 import { clearToken, getToken } from './authToken'
 import AuthLayout from './AuthLayout.jsx'
 import SignIn from './SignIn.jsx'
 import Shell from './Shell.jsx'
-import TwoFactor from './TwoFactor.jsx'
 import { Toasts } from './ui'
 
 export default function App() {
@@ -13,24 +11,18 @@ export default function App() {
 }
 
 function Main() {
-  // Supabase session (older password sign-in): undefined = still checking, null = none
-  const [session, setSession] = useState(undefined)
-  // Django's own token (Google + emailed code)
-  const [ownToken, setOwnToken] = useState(getToken)
+  const [token, setTokenState] = useState(getToken)
   const [me, setMe] = useState(null)
   const [meError, setMeError] = useState(null)
 
+  // The token changes on sign-in, sign-out and expiry (authToken.js tells us).
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
-    const onAuth = () => setOwnToken(getToken())
+    const onAuth = () => setTokenState(getToken())
     window.addEventListener('tx:auth', onAuth)
-    return () => { data.subscription.unsubscribe(); window.removeEventListener('tx:auth', onAuth) }
+    return () => window.removeEventListener('tx:auth', onAuth)
   }, [])
 
-  // Ask Django who this is (role, sidebar, two-factor state) for each new
-  // token: a new sign-in, or the upgrade after the authenticator code.
-  const token = ownToken || session?.access_token
+  // Ask Django who this is (role and sidebar) for each new token.
   useEffect(() => {
     setMe(null)
     setMeError(null)
@@ -41,14 +33,11 @@ function Main() {
   const signOut = () => {
     clearToken()
     window.google?.accounts?.id?.disableAutoSelect()
-    return supabase.auth.signOut()
   }
 
-  if (session === undefined && !ownToken) return <Splash />
   if (!token) return <SignIn />
   if (meError) return <AccessProblem error={meError} onSignOut={signOut} />
   if (!me) return <Splash />
-  if (me.two_factor_required) return <TwoFactor me={me} onSignOut={signOut} />
   return <Shell me={me} onSignOut={signOut} />
 }
 

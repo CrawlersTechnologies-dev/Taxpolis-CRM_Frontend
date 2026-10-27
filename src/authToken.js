@@ -1,6 +1,6 @@
-// Django's own login token (after Google + the emailed code).
-// Kept like the Supabase session: localStorage when "Keep me signed in" is
-// ticked (survives closing the browser), sessionStorage when it isn't.
+// Django's login token (after Google + the emailed code).
+// Kept in localStorage when "Keep me signed in" is ticked (survives closing
+// the browser), in sessionStorage when it isn't.
 const KEY = 'tx-token'
 const KEEP_KEY = 'tx-keep-signed-in'
 
@@ -14,6 +14,10 @@ function expiresAt(token) {
   } catch {
     return 0
   }
+}
+
+export function setKeepSignedIn(on) {
+  try { localStorage.setItem(KEEP_KEY, on ? '1' : '0') } catch { /* storage blocked */ }
 }
 
 export function getToken() {

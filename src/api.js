@@ -1,5 +1,4 @@
 import { clearToken, getToken } from './authToken'
-import { supabase } from './supabase'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -19,15 +18,10 @@ function messageOf(body, status) {
   return first || `Request failed (HTTP ${status})`
 }
 
-// Calls the Django API with the signed-in user's Supabase token.
+// Calls the Django API with the signed-in person's login token.
 // Django checks the token and decides what this person may see and do.
-// The signed-in person's token: Django's own (Google + emailed code) if there
-// is one, else the older Supabase session's.
 async function currentToken() {
-  const own = getToken()
-  if (own) return own
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token
+  return getToken()
 }
 
 async function request(method, path, body) {
@@ -46,7 +40,7 @@ async function request(method, path, body) {
     throw new ApiError(0, 'Can’t reach the CRM server. Is Django running on ' + API_URL + '?')
   }
   const json = await res.json().catch(() => ({}))
-  // Django's token expired or was refused: sign out of it, back to sign-in.
+  // The token expired or was refused: sign out, back to sign-in.
   if (res.status === 401 && token && token === getToken()) clearToken()
   if (!res.ok) throw new ApiError(res.status, messageOf(json, res.status), json)
   // Something changed: let the counters and the bell refresh.

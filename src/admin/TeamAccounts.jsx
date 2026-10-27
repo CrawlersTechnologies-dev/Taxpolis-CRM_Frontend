@@ -3,7 +3,7 @@ import { apiGet, apiPost } from '../api'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
-const SIGN_IN_PILL = { google: ['Google + email code', 'green'], password: ['Authenticator app', 'blue'] }
+const SIGN_IN_PILL = { google: ['Google + email code', 'green'] }
 
 const later = what => () => toast(`${what} is on the “later upgrades” list.`, 'info')
 
