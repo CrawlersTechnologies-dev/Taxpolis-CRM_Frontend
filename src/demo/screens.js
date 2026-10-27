@@ -63,7 +63,7 @@ import FiledReturns from '../cases/FiledReturns.jsx'
 import Review from '../cases/Review.jsx'
 
 // Detail pages on demo data, by the list screen they belong to ("case/TX-4101" lives under "cases").
-export const DEMO_DETAIL = { cases: CasePage, tickets: TicketPage, hremp: EmployeeProfile }
+export const DEMO_DETAIL = { tickets: TicketPage, hremp: EmployeeProfile }
 
 // Screens that run on demo data (in the browser) until their backend is built.
 // Each front-end phase adds its screens here, keyed by the screen id.
@@ -120,9 +120,7 @@ export const DEMO = {
   billing: Billing,
   billdial: BillingDialer,
   refpay: ReferralPayouts,
-  cases: CaseTracker,
   efiled: FiledReturns,
-  review: Review,
   cpadesk: CpaDesk,
   cpaleads: CpaLeads,
   qlinks: QuickLinks,

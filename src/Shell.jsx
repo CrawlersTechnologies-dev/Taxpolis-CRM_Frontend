@@ -9,6 +9,9 @@ import HomeScreen from './HomeScreen.jsx'
 import ImportScreen from './leads/ImportScreen.jsx'
 import LeadPage from './leads/LeadPage.jsx'
 import LeadsScreen from './leads/LeadsScreen.jsx'
+import CasePage from './cases/CasePage.jsx'
+import CaseTracker from './cases/CaseTracker.jsx'
+import Review from './cases/Review.jsx'
 
 // The prototype's app frame (.app): sidebar, top bar and the page area.
 // The sidebar comes from Django (/api/me), built from the person's role.
@@ -308,9 +311,20 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
 }
 
 // Screens that are built so far; the rest show their phase.
-const BUILT = { home: HomeScreen, leads: LeadsScreen, import: ImportScreen, users: TeamAccounts, audit: AuditLog }
+const BUILT = {
+  home: HomeScreen,
+  leads: LeadsScreen,
+  import: ImportScreen,
+  users: TeamAccounts,
+  audit: AuditLog,
+  cases: CaseTracker,
+  review: Review,
+}
 // Detail pages, by the list screen they belong to.
-const DETAIL = { leads: LeadPage }
+const DETAIL = {
+  leads: LeadPage,
+  cases: CasePage,
+}
 
 function PageHeader({ info, screen, onGo, actions, badges }) {
   const portal = info.section === 'portal'

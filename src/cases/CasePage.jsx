@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { apiGet, apiPost } from '../api'
 import {
   CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docLink, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
   actor,
@@ -15,23 +16,73 @@ const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo 
 
 // Case page (demo data): the documents, the next step for whoever the case is with, and its history.
 export default function CasePage({ head, me, onGo, id }) {
-  const { all, mine, update } = useCases(me)
+  const { all, update } = useCases(me)
+  const [caseItem, setCaseItem] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState(null)
   const phone = usePhone(me)
-  const k = all.find(x => x.id === id)
+
+  useEffect(() => {
+    let alive = true
+    if (!id) return
+    apiGet(`/api/cases/${id}`).then(res => {
+      if (alive) {
+        setCaseItem(res)
+        setLoading(false)
+      }
+    }, () => {
+      if (alive) setLoading(false)
+    })
+    return () => { alive = false }
+  }, [id])
+
+  useEffect(() => {
+    const onTx = () => {
+      if (id) apiGet(`/api/cases/${id}`).then(setCaseItem, () => {})
+    }
+    window.addEventListener('tx:changed', onTx)
+    return () => window.removeEventListener('tx:changed', onTx)
+  }, [id])
+
+  const k = caseItem || all.find(x => x.id === id)
   const back = <button className="btn ghost" onClick={() => onGo('cases')}>← Case tracker</button>
+
+  if (loading && !k) {
+    return (
+      <div className="view" aria-busy="true">
+        <div className="skel" style={{ height: 24, width: '40%', marginBottom: 16 }} />
+        <div className="skel" style={{ height: 160 }} />
+      </div>
+    )
+  }
+
   if (!k) return <>{head(back, 'Case')}<Empty title="Case not found">It may have been closed or you don’t have access.</Empty></>
-  if (!mine.includes(k)) return <>{head(back, 'Case')}<Empty title="This case isn’t assigned to you" /></>
 
   const by = actor(me)
-  const run = (fn, msg, icon) => { update(k.id, fn); if (msg) toast(msg, icon) }
+  const run = async (fnOrAction, msg, icon) => {
+    try {
+      if (fnOrAction && fnOrAction.api) {
+        const res = await fnOrAction.api()
+        if (res) setCaseItem(res)
+        if (msg) toast(msg, icon)
+        return
+      }
+    } catch (err) {
+      toast(err.message, 'alert')
+      return
+    }
+    if (typeof fnOrAction === 'function') {
+      update(k.id, fnOrAction)
+      if (msg) toast(msg, icon)
+    }
+  }
+
   const acts = canAct(k, me)
-  // Who can act at stages the case is "with the client": agent or Owner on documents; Billing or Owner on payment.
-  const extOk = ['link_shared', 'resubmission'].includes(k.status) && (me.role === 'owner' || (me.role === 'caller' && k.agent === by))
+  const extOk = ['link_shared', 'resubmission'].includes(k.status) && (me.role === 'owner' || me.role === 'caller')
   const billingActs = k.status === 'invoiced' && ['billing', 'owner'].includes(me.role)
   const procAct = k.status === 'submitted' && acts
   const title = <>{k.clientName}{k.fileNo ? ' · ' + k.fileNo : ''} <span className="lead-id">{k.leadId}</span></>
-  const cur = k.status === 'closed' ? STEPS.length : ST[k.status].step
+  const cur = k.status === 'closed' ? STEPS.length : (ST[k.status]?.step || 2)
 
   return (
     <>
@@ -59,10 +110,10 @@ export default function CasePage({ head, me, onGo, id }) {
                     <td className="r">
                       {procAct ? (
                         <span className="btns" style={{ justifyContent: 'flex-end' }}>
-                          {d.status !== 'approved' && <button className="btn xs pri" onClick={() => run(x => flow.reviewDoc(x, d.id, true))}>Approve</button>}
+                          {d.status !== 'approved' && <button className="btn xs pri" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/docs/${d.id}/review`, { ok: true }), fn: x => flow.reviewDoc(x, d.id, true) })}>Approve</button>}
                           {d.status !== 'rejected' && <button className="btn xs" onClick={() => setDialog({ flag: d })}>Flag</button>}
                         </span>
-                      ) : extOk && d.status === 'missing' ? <button className="btn xs soft" title="Received on WhatsApp, email or in person" onClick={() => run(x => flow.externalDocs(x, by), 'Moved to Process review')}>Mark received</button>
+                      ) : extOk && d.status === 'missing' ? <button className="btn xs soft" title="Received on WhatsApp, email or in person" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/external-docs`), fn: x => flow.externalDocs(x, by) }, 'Moved to Process review')}>Mark received</button>
                         : d.file ? <button className="btn xs ghost" onClick={() => setDialog({ view: d })}>View</button> : null}
                     </td>
                   </tr>
@@ -74,7 +125,7 @@ export default function CasePage({ head, me, onGo, id }) {
             <Note icon="wa">
               <b>Documents received from external sources?</b>
               <div style={{ fontSize: 12.5 }}>If {k.clientName.split(' ')[0]} sent the documents on WhatsApp, email or in person, confirm them here and move the case to Process review. The client doesn’t need to use the upload link.</div>
-              <button className="btn pri sm" style={{ marginTop: 8 }} onClick={() => run(x => flow.externalDocs(x, by), 'Moved to Process review')}><Icon name="check" />Documents received from external sources</button>
+              <button className="btn pri sm" style={{ marginTop: 8 }} onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/external-docs`), fn: x => flow.externalDocs(x, by) }, 'Moved to Process review')}><Icon name="check" />Documents received from external sources</button>
             </Note>
           )}
           {k.reviews.length > 0 && (
@@ -124,9 +175,9 @@ export default function CasePage({ head, me, onGo, id }) {
           </Panel>
         </div>
       </div>
-      {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run(x => flow.reviewDoc(x, dialog.flag.id, false, r), dialog.flag.name + ' flagged')} />}
+      {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run({ api: () => apiPost(`/api/cases/${k.id}/docs/${dialog.flag.id}/review`, { ok: false, remark: r }), fn: x => flow.reviewDoc(x, dialog.flag.id, false, r) }, dialog.flag.name + ' flagged')} />}
       {dialog?.view && <ViewDoc doc={dialog.view} k={k} onClose={() => setDialog(null)} />}
-      {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run(x => flow.addDoc(x, n, by), n + ' added · client notified')} />}
+      {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run({ api: () => apiPost(`/api/cases/${k.id}/docs`, { name: n }), fn: x => flow.addDoc(x, n, by) }, n + ' added · client notified')} />}
       {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run(x => flow.pay(x, a, m, by), 'Payment recorded')} />}
     </>
   )
@@ -198,7 +249,7 @@ function TrackSubmission({ k, run, by, setDialog }) {
       <div className="btns" style={{ marginTop: 12 }}>
         <button className="btn sm" onClick={() => toast('Link shared with ' + k.clientName.split(' ')[0] + ' (demo)')}><Icon name="link" />Share link</button>
         <button className="btn sm ghost" onClick={() => setDialog({ addDoc: true })}><Icon name="plus" />Request another document</button>
-        <button className="btn sm soft" title="Demo: the client presses Submit on the upload page" onClick={() => run(x => flow.externalDocs(x, 'client'), 'Client submitted · moved to Process review')}><Icon name="eye" />Simulate client submit</button>
+        <button className="btn sm soft" title="Demo: the client presses Submit on the upload page" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/submit`), fn: x => flow.externalDocs(x, 'client') }, 'Client submitted · moved to Process review')}><Icon name="eye" />Simulate client submit</button>
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The case moves to Process when the client presses Submit, or when you confirm documents received from external sources.</div>
     </Panel>
@@ -219,7 +270,7 @@ function Returned({ k, run, by }) {
       <div className="kv" style={{ marginTop: 12 }}>
         <Field label="How did you contact the client?"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Phone call', 'WhatsApp', 'Email'].map(o => <option key={o}>{o}</option>)}</select></Field>
         <Field label="Message to client (shown in their portal)"><textarea className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
-        <button className="btn pri" onClick={() => run(x => flow.requestResubmission(x, note, ch, by), 'Resubmission requested · client notified')}>Client contacted · request resubmission</button>
+        <button className="btn pri" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/resubmit`, { note, channel: ch }), fn: x => flow.requestResubmission(x, note, ch, by) }, 'Resubmission requested · client notified')}>Client contacted · request resubmission</button>
       </div>
     </Panel>
   )
@@ -230,10 +281,21 @@ function ProcessReview({ k, all, run, by }) {
   const rej = k.docs.filter(d => d.status === 'rejected').length
   const [pi, setPi] = useState(false)
   const [tally, setTally] = useState(false)
+  const [cpaList, setCpaList] = useState(CPAS)
   const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
   const [fileNo, setFileNo] = useState(k.fileNo || nextFileNo(all))
   const [remarks, setRemarks] = useState(rej ? 'Please get corrected ' + k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ') + ' from the client.' : '')
   const got = k.docs.filter(d => d.file).length
+
+  useEffect(() => {
+    apiGet('/api/cases/meta').then(res => {
+      if (res?.cpas?.length) {
+        setCpaList(res.cpas)
+        if (!k.reviewCpa) setCpa(res.cpas[0].id)
+      }
+    }, () => {})
+  }, [])
+
   return (
     <Panel title={'Review documents' + (k.round > 1 ? ' · round ' + k.round : '')}>
       <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Approve or flag each document on the left. {pend ? pend + ' still to check.' : ''}</div>
@@ -251,22 +313,28 @@ function ProcessReview({ k, all, run, by }) {
         <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => setFileNo(e.target.value)} /></Field>
         <Field label="Forward to CPA">
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{CPAS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <button className="btn pri" disabled={pend > 0} onClick={() => {
               if (!pi || !tally) return toast('Tick both checks: personal information verified and documents tallied', 'alert')
               if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')
               if (all.some(x => x.id !== k.id && x.fileNo === fileNo.trim().toUpperCase())) return toast(fileNo + ' is already used by another file', 'alert')
-              run(x => flow.approveCase(x, cpa, by, fileNo.trim().toUpperCase()), 'Verified and moved to CPA · ' + staffName(cpa))
+              run({
+                api: () => apiPost(`/api/cases/${k.id}/approve`, { cpa, file_no: fileNo.trim().toUpperCase() }),
+                fn: x => flow.approveCase(x, cpa, by, fileNo.trim().toUpperCase())
+              }, 'Verified and moved to CPA')
             }}>Approve &amp; move to CPA</button>
           </div>
-          {pend > 0 && <span className="muted" style={{ fontSize: 12 }}>Approve every document first, or <a className="lnk" onClick={() => run(x => flow.approveAll(x))}>approve all {pend}</a>.</span>}
+          {pend > 0 && <span className="muted" style={{ fontSize: 12 }}>Approve every document first, or <a className="lnk" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/docs/approve-all`), fn: x => flow.approveAll(x) })}>approve all {pend}</a>.</span>}
         </Field>
       </>}
       <Field label="Return to agent with remarks"><textarea className="inp" placeholder="What needs to be corrected?" value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
       <button className={'btn' + (rej ? ' dan' : '')} style={{ marginTop: 8 }} onClick={() => {
         if (!remarks.trim()) return toast('Add remarks so the agent knows what to fix', 'alert')
         if (!rej) return toast('Flag at least one document that needs correcting', 'alert')
-        run(x => flow.returnCase(x, remarks.trim(), by), 'Returned to ' + staffName(k.agent) + ' with remarks')
+        run({
+          api: () => apiPost(`/api/cases/${k.id}/return`, { remarks: remarks.trim() }),
+          fn: x => flow.returnCase(x, remarks.trim(), by)
+        }, 'Returned to agent with remarks')
       }}>Return to agent</button>
     </Panel>
   )

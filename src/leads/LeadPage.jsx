@@ -48,8 +48,29 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   const contacted = lead.status !== 'new'
   const step = contacted ? 1 : 0
 
+  const generateLink = async () => {
+    try {
+      const res = await apiPost(`/api/cases/from-lead/${lead.lead_id}`)
+      toast('Document link generated', 'link')
+      onGo('case/' + res.id)
+    } catch (err) {
+      toast(err.message, 'alert')
+    }
+  }
+
+  const sendToProcess = async () => {
+    try {
+      const caseRes = await apiPost(`/api/cases/from-lead/${lead.lead_id}`)
+      await apiPost(`/api/cases/${caseRes.id}/external-docs`)
+      toast('Sent to Process review', 'check')
+      onGo('case/' + caseRes.id)
+    } catch (err) {
+      toast(err.message, 'alert')
+    }
+  }
+
   const callBtn = (label, kind = 'pri') => <button className={'btn ' + kind} onClick={later('Calling', 'H')}><Icon name="phone" />{label}</button>
-  const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={later('Document links', 'D')}><Icon name="link" />Generate document link</button>
+  const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={generateLink}><Icon name="link" />Generate document link</button>
   const notifyBtn = (kind = '') => <button className={'btn ' + kind} onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>
 
   const actions = <>
@@ -59,8 +80,8 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
     <button className="btn" onClick={later('Tickets', 'I')}><Icon name="alert" />Raise ticket</button>
     <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
     {can.call && <button className="btn" onClick={later('Calling', 'H')}><Icon name="phone" />Call</button>}
-    {can.link && <button className="btn" onClick={later('Document links', 'D')}><Icon name="link" />Generate document link</button>}
-    {can.to_process && <button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process</button>}
+    {can.link && <button className="btn" onClick={generateLink}><Icon name="link" />Generate document link</button>}
+    {can.to_process && <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>}
     {can.notify && lead.owner && <button className="btn" onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>}
     {can.message && <button className="btn" onClick={later('Messaging', 'G')}><Icon name="msg" />Message</button>}
     {can.edit && <button className="btn ghost" onClick={() => setDialog('edit')}>Edit</button>}
@@ -68,7 +89,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
 
   // The prototype's nextStep(): what should happen next, and the buttons for it.
   // Like the prototype, "Send to Process" joins whenever this person may use it.
-  const toProcessBtn = <button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process</button>
+  const toProcessBtn = <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>
   const step0 = (() => {
     if (!lead.owner) return ['Assign this lead', 'Pick an agent in the details panel.', null]
     if (!lead.mine && can.notify) {
