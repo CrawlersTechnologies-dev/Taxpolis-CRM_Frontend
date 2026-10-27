@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { LeadFields, checkLead } from './LeadForm.jsx'
+import ProtectedPanel from './ProtectedPanel.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE } from './leadUtils'
 
@@ -161,6 +162,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
         </Panel>
         <div className="stack">
           <RemarksPanel lead={lead} remarks={remarks} onSaved={setLead} />
+          <ProtectedPanel leadId={lead.lead_id} />
           <Panel title="Calls & messages" flush>
             <Empty title="No calls yet">Calls are made from the Dialer and logged here automatically.</Empty>
           </Panel>
