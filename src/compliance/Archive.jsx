@@ -1,39 +1,54 @@
-import { useState } from 'react'
-import { staffName } from '../demo/cases'
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, qs } from '../api'
 import { DataTable } from '../demo/parts'
-import { Icon, Pill } from '../ui'
-import { fdt, useCompliance } from './shared'
+import { Empty, Icon, Note, Pill } from '../ui'
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-const mark = t => esc(t).replace(/(guarante\w*|no irs risk|skip report\w*|definitely get)/gi, '<mark style="background:var(--bad-soft);color:var(--bad);border-radius:3px;padding:0 2px">$1</mark>')
-const alertOf = m => (/guarante|no irs risk/i.test(m.text) ? <Pill tone="red">Keyword</Pill> : /blocked/i.test(m.text) ? <Pill tone="red">Sensitive data</Pill>
-  : /\.pdf|attached/i.test(m.text) ? <Pill tone="amber">Attachment</Pill> : null)
+const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const SCOPES = [['all', 'Everything'], ['client', 'Client messages'], ['chat', 'Private team chats']]
 
-// Message archive (demo data): every message, searchable and read-only.
-export default function Archive({ head, me }) {
-  const c = useCompliance(me)
-  const [q, setQ] = useState('guarantee')
-  const all = c.comms.filter(m => m.ch !== 'Call' && !m.internal).map(m => ({
-    id: m.key, t: m.t, ch: m.ch, who: m.dir === 'in' ? m.from || 'Client' : m.by ? staffName(m.by) : 'System',
-    client: m.dir === 'in' ? m.from || '' : m.to, text: (m.subject ? m.subject + ' — ' : '') + m.body,
-  }))
-  const text = q.toLowerCase().trim()
-  const rows = all.filter(m => !text || `${m.text} ${m.who} ${m.client}`.toLowerCase().includes(text))
+// The text with the risky wording highlighted. The text is escaped first, so nothing a person typed can run as code.
+function marked(text, patterns) {
+  let out = esc(text)
+  patterns.forEach(p => { try { out = out.replace(new RegExp('(' + p + ')', 'gi'), '<mark>$1</mark>') } catch { /* skip a bad pattern */ } })
+  return out
+}
+
+// Message archive: every client message and team chat, searchable and read-only.
+export default function Archive({ head }) {
+  const [text, setText] = useState('')
+  const [q, setQ] = useState('')
+  const [scope, setScope] = useState('client')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  // Searching runs when the person presses Enter or changes the scope, not on every key, so each look at the team chats is logged once.
+  const load = useCallback(() => apiGet('/api/compliance/archive' + qs({ q, scope })).then(setData, setError), [q, scope])
+  useEffect(() => { load() }, [load])
+
+  if (error) return <>{head()}<Empty title="Couldn’t open the archive">{error.message}</Empty></>
   return (
     <>
       {head()}
       <div className="filt">
-        <div className="search-in" style={{ maxWidth: 420 }}><Icon name="search" /><input placeholder="Search all messages" aria-label="Search all messages" value={q} onChange={e => setQ(e.target.value)} /></div>
-        <span className="muted">{rows.length} of {all.length} messages</span>
+        <form className="search-in" style={{ maxWidth: 420 }} onSubmit={e => { e.preventDefault(); setQ(text.trim()) }}>
+          <Icon name="search" /><input placeholder="Search all messages, then press Enter" aria-label="Search all messages" value={text} onChange={e => setText(e.target.value)} />
+        </form>
+        <select className="inp" aria-label="What to search" style={{ height: 34, width: 'auto' }} value={scope} onChange={e => setScope(e.target.value)}>
+          {SCOPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        {data && <span className="muted">{data.items.length === data.limit ? `Showing the newest ${data.limit}. Search to narrow down.` : `${data.items.length} messages`}</span>}
       </div>
-      <DataTable rows={rows.slice(0, 80)} empty="No messages match" cols={[
-        { h: 'Time', cell: m => <span className="muted num">{fdt(m.t)}</span> },
-        { h: 'Channel', cell: m => m.ch },
-        { h: 'From', cell: m => m.who },
-        { h: 'Client', cell: m => m.client },
-        { h: 'Message', cell: m => <span className="fg2" style={{ whiteSpace: 'normal' }} dangerouslySetInnerHTML={{ __html: mark(m.text) }} /> },
-        { h: 'Alert', cell: alertOf },
-      ]} />
+      {scope !== 'client' && <Note icon="shield">Private team chats are included. Each time you open this archive with them, it is written to the audit log.</Note>}
+      {!data ? <div className="skel" style={{ height: 300 }} /> : (
+        <DataTable rows={data.items.map(m => ({ ...m, id: m.key }))} empty="No messages match" cols={[
+          { h: 'Time', cell: m => <span className="muted num">{fdt(m.at)}</span> },
+          { h: 'Channel', cell: m => m.channel },
+          { h: 'From', cell: m => m.who },
+          { h: 'Client / chat', cell: m => m.client },
+          { h: 'Message', cell: m => <span className="fg2" style={{ whiteSpace: 'normal' }} dangerouslySetInnerHTML={{ __html: marked(m.text, m.patterns) }} /> },
+          { h: 'Alert', cell: m => m.alerts.map(a => <Pill key={a} tone="red">{a}</Pill>) },
+        ]} />
+      )}
     </>
   )
 }

@@ -14,6 +14,7 @@ import AuditLog from './compliance/AuditLog.jsx'
 import Warnings from './compliance/Warnings.jsx'
 import Incidents from './compliance/Incidents.jsx'
 import CallReview from './compliance/CallReview.jsx'
+import Archive from './compliance/Archive.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -341,6 +342,7 @@ const BUILT = {
   cmpwarn: Warnings,
   incidents: Incidents,
   callreview: CallReview,
+  archive: Archive,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,
