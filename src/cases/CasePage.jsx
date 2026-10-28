@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
+import { apiDownload, apiGet, apiPost } from '../api'
 import {
   CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docLink, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
   actor,
@@ -8,6 +8,7 @@ import { ST } from '../demo/people'
 import { DataTable } from '../demo/parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { StPill, useCases, usePhone } from './parts'
+import { DocLinkPanel } from './DocLink.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
@@ -97,6 +98,7 @@ export default function CasePage({ head, me, onGo, id }) {
       </div>
       <div className="grid g31">
         <div className="stack">
+          <DocLinkPanel k={k} />
           <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
             <div className="tw"><table className="t">
               <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Remarks</th><th className="r">{procAct ? 'Review' : ''}</th></tr></thead>
@@ -105,7 +107,7 @@ export default function CasePage({ head, me, onGo, id }) {
                   <tr key={d.id}>
                     <td><span className="nm">{d.name}</span></td>
                     <td>{d.via && d.status === 'uploaded' ? <Pill tone="blue">Received · {d.via}</Pill> : <Pill tone={DOC_ST[d.status][1]}>{DOC_ST[d.status][0]}</Pill>}</td>
-                    <td>{d.file ? <span className="mono muted" style={{ fontSize: 11.5 }}>v{d.ver}{d.via ? ' · ' + d.via : ''} · {d.t ? ago(d.t) : ''}</span> : <span className="muted">—</span>}</td>
+                    <td>{d.file ? <><span className="mono muted" style={{ fontSize: 11.5 }}>v{d.ver}{d.via ? ' · ' + d.via : ''} · {d.t ? ago(d.t) : ''}</span>{d.stored && <> <button className="btn xs ghost" title={'Download ' + d.file} onClick={() => apiDownload(`/api/docs/${d.id}/download`, d.file).catch(e => toast(e.message, 'alert'))}><Icon name="down" style={{ width: 13, height: 13 }} />Download</button></>}</> : <span className="muted">—</span>}</td>
                     <td><span className={d.status === 'rejected' ? 'bad' : 'muted'} style={{ whiteSpace: 'normal' }}>{d.remark}</span></td>
                     <td className="r">
                       {procAct ? (

@@ -3,10 +3,13 @@ import { apiGet } from './api'
 import { clearToken, getToken } from './authToken'
 import AuthLayout from './AuthLayout.jsx'
 import SignIn from './SignIn.jsx'
+import UploadPage, { uploadToken } from './UploadPage.jsx'
 import Shell from './Shell.jsx'
 import { Toasts } from './ui'
 
 export default function App() {
+  // A client's secure upload link opens its own page: no staff or portal sign-in.
+  if (uploadToken()) return <><UploadPage /><Toasts /></>
   return <><Main /><Toasts /></>
 }
 

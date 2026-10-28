@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { LeadFields, checkLead } from './LeadForm.jsx'
+import { DocLinkModal } from '../cases/DocLink.jsx'
 import ProtectedPanel from './ProtectedPanel.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE } from './leadUtils'
@@ -30,6 +31,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   const [meta, setMeta] = useState(null)
   const [error, setError] = useState(null)
   const [dialog, setDialog] = useState(null) // 'edit' | 'notify' | 'lead_id' | 'second' | null
+  const [linkFor, setLinkFor] = useState(null) // the case id a new document link is being made for
 
   const load = useCallback(() => apiGet(`/api/leads/${id}`).then(setLead, setError), [id])
   useEffect(() => { load(); apiGet('/api/leads/meta').then(setMeta, () => {}) }, [load])
@@ -49,11 +51,11 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   const contacted = lead.status !== 'new'
   const step = contacted ? 1 : 0
 
+  // Opens the case for this lead (if there isn't one), then makes the secure upload link and shows it.
   const generateLink = async () => {
     try {
       const res = await apiPost(`/api/cases/from-lead/${lead.lead_id}`)
-      toast('Document link generated', 'link')
-      onGo('case/' + res.id)
+      setLinkFor(res.id)
     } catch (err) {
       toast(err.message, 'alert')
     }
@@ -176,6 +178,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
         </div>
       </div>
 
+      {linkFor && <DocLinkModal caseId={linkFor} onClose={() => { const id = linkFor; setLinkFor(null); onGo('case/' + id) }} />}
       {dialog === 'edit' && (
         <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {
           const problem = checkLead(v)
