@@ -12,6 +12,7 @@ import WhatsAppInbox from './support/WhatsAppInbox.jsx'
 import KnowledgeBase from './support/KnowledgeBase.jsx'
 import AuditLog from './compliance/AuditLog.jsx'
 import Warnings from './compliance/Warnings.jsx'
+import Incidents from './compliance/Incidents.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -337,6 +338,7 @@ const BUILT = {
   kb: KnowledgeBase,
   audit: AuditLog,
   cmpwarn: Warnings,
+  incidents: Incidents,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,
