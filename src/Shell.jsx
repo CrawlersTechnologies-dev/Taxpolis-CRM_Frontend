@@ -34,6 +34,7 @@ import Advances from './hr/Advances.jsx'
 import Appraisals from './hr/Appraisals.jsx'
 import Letters from './hr/Letters.jsx'
 import MyHr from './hr/MyHr.jsx'
+import HrOverview from './hr/Overview.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -381,6 +382,7 @@ const BUILT = {
   hrappr: Appraisals,
   hrletters: Letters,
   myhr: MyHr,
+  hrhome: HrOverview,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,
