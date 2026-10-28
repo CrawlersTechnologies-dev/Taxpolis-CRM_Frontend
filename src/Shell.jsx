@@ -4,6 +4,8 @@ import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import TeamAccounts from './admin/TeamAccounts.jsx'
 import Roles from './admin/Roles.jsx'
 import Tickets, { TicketPage } from './support/Tickets.jsx'
+import Templates from './support/Templates.jsx'
+import KnowledgeBase from './support/KnowledgeBase.jsx'
 import AuditLog from './compliance/AuditLog.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
@@ -322,6 +324,8 @@ const BUILT = {
   users: TeamAccounts,
   roles: Roles,
   tickets: Tickets,
+  templates: Templates,
+  kb: KnowledgeBase,
   audit: AuditLog,
   cases: CaseTracker,
   review: Review,

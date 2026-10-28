@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useDemo } from '../demo/store'
 import { apiGet, apiPatch, apiPost, qs } from '../api'
 import { DataTable, FilterBar, Kpis } from '../demo/parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
@@ -102,7 +101,7 @@ export function TicketPage({ head, onGo, id }) {
   const [t, setT] = useState(null)
   const [error, setError] = useState(null)
   const [meta, setMeta] = useState(null)
-  const [kb] = useDemo('kb') // canned answers: the Knowledge base goes live in the next step
+  const [kb, setKb] = useState([]) // canned answers: the Knowledge base articles
   const [reply, setReply] = useState('')
   const [busy, setBusy] = useState(false)
   useTick()
@@ -111,6 +110,7 @@ export function TicketPage({ head, onGo, id }) {
     setT(null); setError(null)
     apiGet('/api/tickets/' + id).then(setT, setError)
     apiGet('/api/tickets/meta').then(setMeta, () => {})
+    apiGet('/api/articles').then(r => setKb(r.articles), () => {})
   }, [id])
 
   const back = <button className="btn ghost" onClick={() => onGo('tickets')}>← Tickets</button>
@@ -154,8 +154,8 @@ export function TicketPage({ head, onGo, id }) {
                 <Field label="Reply">
                   <div className="row sb" style={{ marginBottom: 6 }}>
                     <span />
-                    <select className="inp" style={{ height: 30, width: 'auto' }} aria-label="Canned reply" value="" onChange={e => { const a = kb.find(x => x.t === e.target.value); if (a) setReply(a.body) }}>
-                      <option value="">Canned reply</option>{kb.map(a => <option key={a.t}>{a.t}</option>)}
+                    <select className="inp" style={{ height: 30, width: 'auto' }} aria-label="Canned reply" value="" onChange={e => { const a = kb.find(x => x.title === e.target.value); if (a) setReply(a.body) }}>
+                      <option value="">Canned reply</option>{kb.map(a => <option key={a.id}>{a.title}</option>)}
                     </select>
                   </div>
                   <textarea className="inp" placeholder="Write a reply…" value={reply} onChange={e => setReply(e.target.value)} />
