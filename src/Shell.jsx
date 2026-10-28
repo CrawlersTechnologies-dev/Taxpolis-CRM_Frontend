@@ -3,6 +3,7 @@ import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import TeamAccounts from './admin/TeamAccounts.jsx'
 import Roles from './admin/Roles.jsx'
+import Tickets, { TicketPage } from './support/Tickets.jsx'
 import AuditLog from './compliance/AuditLog.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
@@ -320,6 +321,7 @@ const BUILT = {
   import: ImportScreen,
   users: TeamAccounts,
   roles: Roles,
+  tickets: Tickets,
   audit: AuditLog,
   cases: CaseTracker,
   review: Review,
@@ -330,6 +332,7 @@ const BUILT = {
 const DETAIL = {
   leads: LeadPage,
   cases: CasePage,
+  tickets: TicketPage,
 }
 
 function PageHeader({ info, screen, onGo, actions, badges }) {

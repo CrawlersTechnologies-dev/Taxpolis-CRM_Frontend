@@ -1,7 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDemo } from '../demo/store'
-import { actor, staffName } from '../demo/cases'
-import { SLA_HOURS, slaLeft } from '../demo/support'
+import { apiGet, apiPatch, apiPost, qs } from '../api'
 import { DataTable, FilterBar, Kpis } from '../demo/parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
@@ -10,104 +9,126 @@ const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'num
 const PRIORITY_TONE = { Urgent: 'red', High: 'amber', Normal: '' }
 const SOURCES = [['all', 'All sources'], ['client', 'Clients'], ['agent', 'Agents'], ['billing', 'Billing'], ['cpa', 'CPA'], ['team', 'Other teams']]
 const FILTERS = [['open', 'Open'], ['risk', 'SLA risk'], ['mine', 'Mine'], ['closed', 'Closed']]
-const CATEGORIES = ['Refund status', 'IRS notice', 'Document issue', 'Billing', 'Other']
+
+// Re-draws every 30 seconds so the SLA clocks stay current.
+function useTick() {
+  const [, set] = useState(0)
+  useEffect(() => { const id = setInterval(() => set(n => n + 1), 30000); return () => clearInterval(id) }, [])
+}
 
 function Sla({ t }) {
   if (t.status !== 'open') return <span className="muted">Closed</span>
-  const left = Math.floor(slaLeft(t) / 1000)
+  const left = Math.floor((new Date(t.sla_due) - Date.now()) / 1000)
   if (left <= 0) return <span className="bad b">Breached</span>
   return <span className={(left < 3600 ? 'bad' : 'ok') + ' b'}>{Math.floor(left / 3600)}:{String(Math.floor(left % 3600 / 60)).padStart(2, '0')} left</span>
 }
 
-// Tickets (demo data): every request in one place, with SLA timers.
-export default function Tickets({ head, me, onGo }) {
-  const [tickets, setTickets] = useDemo('tickets')
-  const [cases] = useDemo('cases')
+// Tickets: every request in one place, with SLA timers. Support works them; other teams see the ones they raised.
+export default function Tickets({ head, onGo }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
   const [filter, setFilter] = useState('open')
   const [source, setSource] = useState('all')
   const [sort, setSort] = useState('sla')
+  const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
-  const by = actor(me)
+  useTick()
 
-  const test = { open: t => t.status === 'open', risk: t => t.status === 'open' && slaLeft(t) < HR, mine: t => t.status === 'open' && t.owner === by, closed: t => t.status === 'closed' }
-  const inSource = t => source === 'all' || t.raisedBy.k === source
-  const rows = tickets.filter(test[filter]).filter(inSource).sort(sort === 'new' ? (a, b) => b.created - a.created : (a, b) => slaLeft(a) - slaLeft(b))
-  const answered = tickets.filter(t => t.firstResp)
-  const rated = tickets.filter(t => typeof t.csat === 'number')
+  const load = useCallback(() => apiGet('/api/tickets' + qs({ filter, source: source === 'all' ? '' : source, sort, q })).then(setData, setError), [filter, source, sort, q])
+  useEffect(() => { const id = setTimeout(load, q ? 250 : 0); return () => clearTimeout(id) }, [load, q])
+
+  if (error) return <>{head()}<Empty title="Couldn’t load tickets">{error.message}</Empty></>
+  const actions = data?.can_raise && <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />New ticket</button>
+  if (!data) return <>{head(actions)}<div className="skel" style={{ height: 300 }} /></>
+  const k = data.kpis
 
   return (
     <>
-      {head(<button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />New ticket</button>)}
-      <Kpis items={[{ l: 'Open', v: tickets.filter(test.open).length, d: `${tickets.filter(t => t.status === 'open' && t.raisedBy.k !== 'client').length} raised by teams` },
-        { l: 'SLA at risk', v: tickets.filter(test.risk).length, d: 'under 1 hour' },
-        { l: 'First response', v: answered.length ? Math.round(answered.reduce((a, t) => a + (t.firstResp - t.created), 0) / answered.length / 60000) + ' min' : '—', d: 'average' },
-        { l: 'CSAT', v: rated.length ? (rated.reduce((a, t) => a + t.csat, 0) / rated.length).toFixed(1) + ' / 5' : '—' }]} />
-      <FilterBar value={filter} onValue={setFilter} chips={FILTERS.map(([k, l]) => [k, l, tickets.filter(test[k]).filter(inSource).length])}>
+      {head(actions)}
+      <Kpis items={[{ l: 'Open', v: k.open, d: `${k.by_teams} raised by teams` },
+        { l: 'SLA at risk', v: k.at_risk, d: 'under 1 hour' },
+        { l: 'First response', v: k.first_response_minutes != null ? k.first_response_minutes + ' min' : '—', d: 'average' },
+        { l: 'CSAT', v: k.csat != null ? k.csat + ' / 5' : '—' }]} />
+      <FilterBar q={q} onQ={setQ} placeholder="Search ID, subject or client" value={filter} onValue={setFilter} chips={FILTERS.map(([key, label]) => [key, label, data.counts[key]])}>
         <select className="inp" style={{ height: 34, width: 'auto' }} aria-label="Sort" value={sort} onChange={e => setSort(e.target.value)}>
           <option value="sla">Sort: SLA first</option><option value="new">Sort: newest first</option>
         </select>
       </FilterBar>
-      <FilterBar value={source} onValue={setSource} chips={SOURCES.map(([k, l]) => [k, l, tickets.filter(test[filter]).filter(t => k === 'all' || t.raisedBy.k === k).length])} />
-      <DataTable rows={rows} empty="No tickets here" onRow={t => onGo('ticket/' + t.id)} cols={[
-        { h: 'ID', cell: t => <><span className="mono muted">{t.id}</span>{t.status === 'open' && !t.firstResp && Date.now() - t.created < 3 * HR && <> <Pill tone="blue">New</Pill></>}</> },
+      <FilterBar value={source} onValue={setSource} chips={SOURCES.map(([key, label]) => [key, label, data.source_counts[key]])} />
+      <DataTable rows={data.tickets} empty="No tickets here" onRow={t => onGo('ticket/' + t.id)} cols={[
+        { h: 'ID', cell: t => <><span className="mono muted">{t.id}</span>{t.is_new && <> <Pill tone="blue">New</Pill></>}</> },
         { h: 'Subject', cell: t => <span className="nm">{t.subject}</span> },
         { h: 'Client', cell: t => t.client },
-        { h: 'Raised by', cell: t => <><span style={{ fontSize: 12.5 }}>{t.raisedBy.l}</span><div className="muted" style={{ fontSize: 11 }}>{ago(t.created)}</div></> },
+        { h: 'Raised by', cell: t => <><span style={{ fontSize: 12.5 }}>{t.raised_by}</span><div className="muted" style={{ fontSize: 11 }}>{ago(t.created_at)}</div></> },
         { h: 'Category', cell: t => t.category },
         { h: 'Priority', cell: t => <Pill tone={PRIORITY_TONE[t.priority]}>{t.priority}</Pill> },
         { h: 'SLA', cell: t => <Sla t={t} /> },
-        { h: 'Owner', cell: t => staffName(t.owner) },
+        { h: 'Owner', cell: t => t.owner?.name || <span className="muted">Unassigned</span> },
       ]} />
-      {adding && <NewTicket cases={cases} by={by} onClose={() => setAdding(false)} onCreate={t => { setTickets(list => [t, ...list]); toast('Ticket ' + t.id + ' created'); onGo('ticket/' + t.id) }} count={tickets.length} />}
+      {adding && <NewTicket onClose={() => setAdding(false)} onCreated={t => { toast('Ticket ' + t.id + ' created'); onGo('ticket/' + t.id) }} />}
     </>
   )
 }
 
-function NewTicket({ cases, by, count, onClose, onCreate }) {
+function NewTicket({ onClose, onCreated }) {
+  const [meta, setMeta] = useState(null)
+  const [found, setFound] = useState([])
+  useEffect(() => { apiGet('/api/tickets/meta').then(setMeta, () => {}) }, [])
+  const search = text => {
+    if (text.trim().length < 2) return setFound([])
+    apiGet('/api/leads' + qs({ q: text.trim() })).then(r => setFound((r.results || []).slice(0, 8)), () => {})
+  }
   return (
-    <Modal title="New ticket" submit="Create ticket" onClose={onClose} onSubmit={v => {
-      if (!v.client.trim() || !v.subject.trim()) return 'Enter the client and a subject.'
-      const c = cases.find(x => x.clientName === v.client.trim())
-      const priority = v.priority || 'Normal'
-      onCreate({
-        id: 'TK-' + (1001 + count), subject: v.subject.trim(), client: v.client.trim(), clientId: c?.id || null, channel: v.channel, category: 'Other', priority,
-        created: Date.now(), firstResp: null, owner: by, status: 'open', csat: null, raisedBy: { k: 'team', l: 'Raised by ' + staffName(by) },
-        msgs: [{ from: 'client', text: v.body.trim() || v.subject.trim(), t: Date.now() }],
-      })
+    <Modal title="New ticket" submit="Create ticket" onClose={onClose} onSubmit={async v => {
+      const lead_id = (v.client || '').trim().split(' ')[0]
+      if (!lead_id || !v.subject.trim()) return 'Enter the client and a subject.'
+      onCreated(await apiPost('/api/tickets', { lead_id, subject: v.subject, body: v.body, channel: v.channel, priority: v.priority }))
     }}>
-      <Field label="Client"><input className="inp" name="client" list="tcl" placeholder="Client name" /><datalist id="tcl">{cases.map(c => <option key={c.id} value={c.clientName} />)}</datalist></Field>
+      <Field label="Client"><input className="inp" name="client" list="tcl" autoComplete="off" placeholder="Lead ID or name" onChange={e => search(e.target.value)} />
+        <datalist id="tcl">{found.map(l => <option key={l.lead_id} value={`${l.lead_id} · ${l.name}`} />)}</datalist></Field>
       <Field label="Subject"><input className="inp" name="subject" placeholder="e.g. Where is my refund?" /></Field>
       <Field label="Message"><textarea className="inp" name="body" placeholder="What the client said" /></Field>
       <div className="kv2">
-        <Field label="Channel"><select className="inp" name="channel">{['Email', 'WhatsApp', 'Call', 'Portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
-        <Field label="Priority"><select className="inp" name="priority"><option value="">Auto</option>{['Urgent', 'High', 'Normal'].map(o => <option key={o}>{o}</option>)}</select></Field>
+        <Field label="Channel"><select className="inp" name="channel">{(meta?.channels || ['Email', 'WhatsApp', 'Call', 'Portal']).map(o => <option key={o}>{o}</option>)}</select></Field>
+        <Field label="Priority"><select className="inp" name="priority"><option value="">Auto</option>{(meta?.priorities || []).map(o => <option key={o}>{o}</option>)}</select></Field>
       </div>
+      <Note icon="shield">Never type an SSN or account number here. The server blocks them.</Note>
     </Modal>
   )
 }
 
 // One ticket: the conversation, a reply box with canned answers, and its details.
-export function TicketPage({ head, me, onGo, id }) {
-  const [tickets, setTickets] = useDemo('tickets')
-  const [kb] = useDemo('kb')
-  const [cases] = useDemo('cases')
+export function TicketPage({ head, onGo, id }) {
+  const [t, setT] = useState(null)
+  const [error, setError] = useState(null)
+  const [meta, setMeta] = useState(null)
+  const [kb] = useDemo('kb') // canned answers: the Knowledge base goes live in the next step
   const [reply, setReply] = useState('')
-  const t = tickets.find(x => x.id === id)
-  const back = <button className="btn ghost" onClick={() => onGo('tickets')}>← Tickets</button>
-  if (!t) return <>{head(back, 'Ticket')}<Empty title="Ticket not found" /></>
-  const k = t.clientId && cases.find(c => c.id === t.clientId)
-  const update = p => setTickets(list => list.map(x => (x.id === t.id ? { ...x, ...p } : x)))
-  const repeats = tickets.filter(x => x.client === t.client && Date.now() - x.created < 14 * 86400000).length
+  const [busy, setBusy] = useState(false)
+  useTick()
 
+  useEffect(() => {
+    setT(null); setError(null)
+    apiGet('/api/tickets/' + id).then(setT, setError)
+    apiGet('/api/tickets/meta').then(setMeta, () => {})
+  }, [id])
+
+  const back = <button className="btn ghost" onClick={() => onGo('tickets')}>← Tickets</button>
+  if (error) return <>{head(back, 'Ticket')}<Empty title="Ticket not found">{error.message}</Empty></>
+  if (!t || !meta) return <>{head(back, 'Ticket')}<div className="skel" style={{ height: 300 }} /></>
+
+  // Run one action; the server answers with the refreshed ticket.
+  const run = async (call, done) => {
+    setBusy(true)
+    try { setT(await call()); if (done) toast(done) } catch (e) { toast(e.message, 'alert') } finally { setBusy(false) }
+  }
+  const base = '/api/tickets/' + t.id
   const send = () => {
     if (!reply.trim()) return toast('Write a reply first', 'alert')
-    update({ msgs: [...t.msgs, { from: 'agent', by: actor(me), text: reply.trim(), t: Date.now() }], firstResp: t.firstResp || Date.now() })
-    setReply(''); toast('Reply sent by ' + t.channel.toLowerCase())
+    run(() => apiPost(base + '/reply', { text: reply }), 'Reply saved on the ticket').then(() => setReply(''))
   }
-  const convert = team => {
-    update({ msgs: [...t.msgs, { from: 'sys', text: `Converted to ${team} action item`, t: Date.now() }] })
-    toast('Task sent to ' + team)
-  }
+  const change = body => run(() => apiPatch(base, body), 'Ticket updated')
+  const work = t.can_work
 
   return (
     <>
@@ -115,19 +136,20 @@ export function TicketPage({ head, me, onGo, id }) {
       <div className="grid g31">
         <div className="stack">
           <div className="grid g3" style={{ margin: 0 }}>
-            {[['Client', k ? <a className="lnk" onClick={() => onGo('case/' + k.id)}>{t.client}</a> : t.client], ['Active return', k ? `${k.ret} · ${k.status.replace('_', ' ')}` : '—'], ['SLA', <Sla t={t} />]].map(([a, b]) => (
+            {[['Client', <a className="lnk" onClick={() => onGo('lead/' + t.lead_id)}>{t.client}</a>],
+              ['Active return', t.case ? `${t.case.return_type} · ${t.case.status.replace('_', ' ')}` : '—'], ['SLA', <Sla t={t} />]].map(([a, b]) => (
               <div className="panel tint" key={a}><div className="panel-b"><div className="muted" style={{ fontSize: 12 }}>{a}</div><div className="b">{b}</div></div></div>
             ))}
           </div>
           <Panel title="Conversation">
             <div className="chat">
-              {t.msgs.map((m, i) => (
-                <div key={i} className={'bub ' + (m.from === 'agent' ? 'me' : m.from === 'sys' ? 'sys' : 'them')}>
-                  <b>{m.from === 'agent' ? staffName(m.by) : m.from === 'sys' ? '' : t.client + ' · ' + t.channel}</b>{m.from !== 'sys' && <br />}{m.text}<small>{fdt(m.t)}</small>
+              {t.messages.map((m, i) => (
+                <div key={i} className={'bub ' + (m.kind === 'agent' ? 'me' : m.kind === 'sys' ? 'sys' : 'them')}>
+                  <b>{m.kind === 'agent' ? m.by : m.kind === 'sys' ? '' : t.client + ' · ' + t.channel}</b>{m.kind !== 'sys' && <br />}{m.text}<small>{fdt(m.at)}</small>
                 </div>
               ))}
             </div>
-            {t.status === 'open' ? (
+            {!work ? <div className="muted" style={{ marginTop: 14, fontSize: 13 }}>Only the Support team can reply to tickets.</div> : t.status === 'open' ? (
               <>
                 <Field label="Reply">
                   <div className="row sb" style={{ marginBottom: 6 }}>
@@ -139,17 +161,18 @@ export function TicketPage({ head, me, onGo, id }) {
                   <textarea className="inp" placeholder="Write a reply…" value={reply} onChange={e => setReply(e.target.value)} />
                 </Field>
                 <div className="btns" style={{ marginTop: 12 }}>
-                  <button className="btn pri" onClick={send}><Icon name="send" />Send reply</button>
-                  <select className="inp" style={{ width: 'auto' }} aria-label="Convert to task" value="" onChange={e => e.target.value && convert(e.target.value)}>
-                    <option value="">Convert to task</option><option>CPA</option><option>Process</option><option>Billing</option>
+                  <button className="btn pri" disabled={busy} onClick={send}><Icon name="send" />Save reply</button>
+                  <select className="inp" style={{ width: 'auto' }} aria-label="Convert to task" value="" onChange={e => e.target.value && run(() => apiPost(base + '/convert', { team: e.target.value }), 'Task sent to ' + e.target.value)}>
+                    <option value="">Convert to task</option>{meta.teams.map(o => <option key={o}>{o}</option>)}
                   </select>
-                  <button className="btn" onClick={() => { update({ status: 'closed', csat: t.csat ?? 'sent' }); toast('Ticket closed') }}>Close ticket</button>
+                  <button className="btn" disabled={busy} onClick={() => run(() => apiPost(base + '/close', {}), 'Ticket closed')}>Close ticket</button>
                 </div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Replies are saved on the ticket. Sending them to the client by email, WhatsApp or SMS comes with Conversations.</div>
               </>
             ) : (
               <div className="row sb" style={{ marginTop: 14 }}>
-                <Pill tone="green">{t.csat === 'sent' ? 'CSAT survey sent' : typeof t.csat === 'number' ? `CSAT ${t.csat}/5` : 'Closed'}</Pill>
-                <button className="btn sm" onClick={() => { update({ status: 'open' }); toast('Ticket reopened') }}>Reopen</button>
+                <Pill tone="green">{t.csat ? `CSAT ${t.csat}/5` : t.csat_sent ? 'CSAT survey sent' : 'Closed'}</Pill>
+                <button className="btn sm" disabled={busy} onClick={() => run(() => apiPost(base + '/reopen', {}), 'Ticket reopened')}>Reopen</button>
               </div>
             )}
           </Panel>
@@ -157,15 +180,15 @@ export function TicketPage({ head, me, onGo, id }) {
         <div className="stack">
           <Panel title="Details">
             <div className="kv">
-              <Field label="Category"><select className="inp" value={t.category} onChange={e => { update({ category: e.target.value }); toast('Ticket updated') }}>{CATEGORIES.map(o => <option key={o}>{o}</option>)}</select></Field>
-              <Field label="Priority"><select className="inp" value={t.priority} onChange={e => { update({ priority: e.target.value }); toast('Ticket updated') }}>{Object.keys(SLA_HOURS).map(o => <option key={o}>{o}</option>)}</select></Field>
-              <Field label="Owner"><select className="inp" value={t.owner} onChange={e => { update({ owner: e.target.value }); toast('Ticket updated') }}>
-                {[['s1', 'Farah S.'], ['b1', 'Kiran B.'], ['p1', 'Nandini P.'], ['o1', 'Upaad']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-              <div><div className="k">Opened</div><div className="v">{fdt(t.created)} · {t.channel}</div></div>
-              <div><div className="k">Raised by</div><div className="v">{t.raisedBy.l}</div></div>
+              <Field label="Category"><select className="inp" disabled={!work || busy} value={t.category} onChange={e => change({ category: e.target.value })}>{meta.categories.map(o => <option key={o}>{o}</option>)}</select></Field>
+              <Field label="Priority"><select className="inp" disabled={!work || busy} value={t.priority} onChange={e => change({ priority: e.target.value })}>{meta.priorities.map(o => <option key={o}>{o}</option>)}</select></Field>
+              <Field label="Owner"><select className="inp" disabled={!work || busy} value={t.owner?.id || ''} onChange={e => change({ owner_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">Unassigned</option>{meta.owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+              <div><div className="k">Opened</div><div className="v">{fdt(t.created_at)} · {t.channel}</div></div>
+              <div><div className="k">Raised by</div><div className="v">{t.raised_by}</div></div>
             </div>
           </Panel>
-          {repeats >= 2 && <Panel title="Repeat issue"><Note icon="alert" tone="warn">{repeats} tickets from this client in 14 days. Flagged as churn risk.</Note></Panel>}
+          {t.repeats >= 2 && <Panel title="Repeat issue"><Note icon="alert" tone="warn">{t.repeats} tickets from this client in 14 days. Flagged as churn risk.</Note></Panel>}
         </div>
       </div>
     </>
