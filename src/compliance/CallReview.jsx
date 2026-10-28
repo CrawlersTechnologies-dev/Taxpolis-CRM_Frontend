@@ -1,60 +1,70 @@
-import { useState } from 'react'
-import { hitsFor, markText } from '../demo/compliance'
-import { LEAD_ST, fmtDur } from '../demo/people'
-import { staffName } from '../demo/cases'
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, apiPost } from '../api'
 import { DataTable, Kpis } from '../demo/parts'
-import { Icon, Panel, Pill, ago, toast } from '../ui'
-import { fdt, useCompliance } from './shared'
+import { Empty, Note, Panel, Pill, ago, toast } from '../ui'
 
-const REVIEW_PILL = { open: ['Open', 'amber'], violation: ['violation', 'red'], clean: ['reviewed', 'green'] }
+const STATE_PILL = { open: ['Open', 'amber'], violation: ['violation', 'red'], clean: ['reviewed', 'green'] }
+const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
-// Call & email review (demo data): every agent call and email, scanned for risky wording.
-export default function CallReview({ head, me }) {
-  const c = useCompliance(me)
+// The text with risky wording highlighted. The text is escaped first, so nothing a person typed can run as code.
+function marked(text, patterns) {
+  let out = esc(text)
+  patterns.forEach(p => { try { out = out.replace(new RegExp('(' + p + ')', 'gi'), '<mark>$1</mark>') } catch { /* skip a bad pattern */ } })
+  return out
+}
+
+// Call and email review: staff emails to clients and the notes agents wrote about calls, scanned for risky wording.
+export default function CallReview({ head }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
   const [sel, setSel] = useState(null)
+  const load = useCallback(() => apiGet('/api/compliance/review').then(setData, setError), [])
+  useEffect(() => { load() }, [load])
 
-  const items = [
-    ...c.leads.flatMap(l => l.calls.map(k => ({ key: `c:${l.id}:${k.t}`, kind: 'call', t: k.t, by: k.by, lead: l, dur: k.dur, outcome: k.outcome, text: k.notes || '' }))),
-    ...c.comms.filter(m => m.ch === 'Email' && m.dir === 'out').map(m => ({ key: m.key, kind: 'email', t: m.t, by: m.by, lead: { name: m.to }, dur: 0, text: (m.subject ? m.subject + ' — ' : '') + m.body })),
-  ].map(i => {
-    const hits = hitsFor(c.rules, i.kind === 'call' ? 'Call' : 'Email', i.text)
-    const rv = c.review[i.key]
-    return { ...i, hits, review: rv ? rv.st : hits.length ? 'open' : null, rv }
-  }).sort((a, b) => b.t - a.t)
+  if (error) return <>{head()}<Empty title="Couldn’t load the review list">{error.message}</Empty></>
+  if (!data) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
 
-  const cur = items.find(i => i.key === sel) || items.find(i => i.review === 'open') || items[0]
-  const mark = (st, note, msg) => { c.mark(cur.key, st, note); c.logAudit(msg, `${staffName(cur.by)} · ${cur.lead.name}`, st === 'violation' ? 'alert' : 'ok'); toast(msg) }
+  const key = i => i.kind + ':' + i.ref
+  const rows = data.items
+  const cur = rows.find(i => key(i) === sel) || rows.find(i => i.state === 'open') || rows[0]
+  const k = data.kpis
+  const verdict = async (status, note, msg) => {
+    try { await apiPost(`/api/compliance/review/${cur.kind}/${cur.ref}`, { status, note }); toast(msg); load() } catch (e) { toast(e.message) }
+  }
 
   return (
     <>
       {head()}
-      <Kpis items={[{ l: 'Calls logged', v: items.filter(i => i.kind === 'call').length }, { l: 'Emails logged', v: items.filter(i => i.kind === 'email').length },
-        { l: 'Open flags', v: items.filter(i => i.review === 'open').length }, { l: 'Violations', v: items.filter(i => i.review === 'violation').length }]} />
-      <div className="grid g2">
-        <DataTable dense title="Calls and emails" rows={items.slice(0, 50).map(i => ({ ...i, id: i.key }))} onRow={i => setSel(i.key)} cols={[
-          { h: 'Type', cell: i => (i.kind === 'call' ? <Pill>Call · {fmtDur(i.dur)}</Pill> : <Pill tone="blue">Email</Pill>) },
-          { h: 'Agent', cell: i => <span className="nm">{staffName(i.by)}</span> },
-          { h: 'Lead', cell: i => i.lead.name },
-          { h: 'When', cell: i => <span className="muted">{ago(i.t)}</span> },
-          { h: 'Flags', cell: i => (i.hits.length ? <Pill tone="red">Risky phrase</Pill> : <span className="muted">None</span>) },
-          { h: 'Review', cell: i => (i.review ? <Pill tone={REVIEW_PILL[i.review][1]}>{REVIEW_PILL[i.review][0]}</Pill> : <span className="muted">—</span>) },
-        ]} />
-        {cur && (
-          <Panel title={`${staffName(cur.by)} → ${cur.lead.name}`} right={cur.kind === 'call' ? <button className="btn xs soft" onClick={() => toast('Playing recording', 'play')}><Icon name="play" />{fmtDur(cur.dur)}</button> : null}>
-            <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{cur.kind === 'call' ? 'Call' : 'Email'} · {fdt(cur.t)}{cur.kind === 'call' ? ` · ${fmtDur(cur.dur)} · ${LEAD_ST[cur.outcome][0]}` : ''}</div>
-            <div className="chat">
-              {cur.kind === 'call' && <div className="bub them"><b>Agent</b> This is Taxpolis, calls may be recorded. <Pill tone="green">disclosure</Pill></div>}
-              <div className="bub them"><b>{cur.kind === 'call' ? 'Call notes' : 'Email'}</b><br /><span dangerouslySetInnerHTML={{ __html: cur.text ? markText(cur.text, cur.hits) : '—' }} /></div>
-            </div>
-            {cur.rv && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>{cur.rv.st === 'violation' ? 'Violation recorded' : 'Reviewed'} by {staffName(cur.rv.by)} · {ago(cur.rv.t)}{cur.rv.note ? ' · ' + cur.rv.note : ''}</div>}
-            <div className="btns" style={{ marginTop: 14 }}>
-              <button className="btn dan" onClick={() => mark('violation', '', 'Violation recorded')}>Mark violation</button>
-              <button className="btn" onClick={() => mark('clean', 'Coaching note added', 'Coaching note added')}>Coaching note</button>
-              <button className="btn ghost" onClick={() => mark('clean', 'Flag dismissed', 'Flag dismissed')}>Dismiss</button>
-            </div>
-          </Panel>
-        )}
-      </div>
+      {!data.calls_connected && <Note>Call recordings arrive with the Dialer, which is built later. Until then this screen reviews the notes agents write about their calls, and the emails they send.</Note>}
+      <Kpis items={[{ l: 'Emails', v: k.emails }, { l: 'Call notes', v: k.notes }, { l: 'Open flags', v: k.open }, { l: 'Violations', v: k.violations }]} />
+      {rows.length === 0 ? <Empty title="Nothing to review yet">Emails sent to clients and call notes will show up here.</Empty> : (
+        <div className="grid g2">
+          <DataTable dense title="Emails and call notes" rows={rows.map(i => ({ ...i, id: key(i) }))} onRow={i => setSel(key(i))} cols={[
+            { h: 'Type', cell: i => (i.kind === 'note' ? <Pill>Call note</Pill> : <Pill tone="blue">Email</Pill>) },
+            { h: 'Agent', cell: i => <span className="nm">{i.by}</span> },
+            { h: 'Lead', cell: i => i.lead },
+            { h: 'When', cell: i => <span className="muted">{ago(new Date(i.at).getTime())}</span> },
+            { h: 'Flags', cell: i => (i.hits.length ? <Pill tone="red">Risky phrase</Pill> : <span className="muted">None</span>) },
+            { h: 'Review', cell: i => (i.state ? <Pill tone={STATE_PILL[i.state][1]}>{STATE_PILL[i.state][0]}</Pill> : <span className="muted">—</span>) },
+          ]} />
+          {cur && (
+            <Panel title={`${cur.by} → ${cur.lead}`}>
+              <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{cur.kind === 'note' ? 'Call note' : 'Email'} · {cur.lead_id} · {fdt(cur.at)}</div>
+              <div className="chat">
+                <div className="bub them"><b>{cur.kind === 'note' ? 'Call note' : 'Email'}</b><br /><span dangerouslySetInnerHTML={{ __html: cur.text ? marked(cur.text, cur.hit_patterns || []) : '—' }} /></div>
+              </div>
+              {cur.hits.length > 0 && <div style={{ marginTop: 8 }}>{cur.hits.map(h => <Pill key={h} tone="red">{h}</Pill>)}</div>}
+              {cur.review && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>{cur.review.status === 'violation' ? 'Violation recorded' : 'Reviewed'} by {cur.review.by} · {ago(new Date(cur.review.at).getTime())}{cur.review.note ? ' · ' + cur.review.note : ''}</div>}
+              <div className="btns" style={{ marginTop: 14 }}>
+                <button className="btn dan" onClick={() => verdict('violation', '', 'Violation recorded')}>Mark violation</button>
+                <button className="btn" onClick={() => verdict('clean', 'Coaching note added', 'Coaching note added')}>Coaching note</button>
+                <button className="btn ghost" onClick={() => verdict('clean', 'Flag dismissed', 'Flag dismissed')}>Dismiss</button>
+              </div>
+            </Panel>
+          )}
+        </div>
+      )}
     </>
   )
 }
