@@ -1,53 +1,58 @@
-import { useState } from 'react'
-import { teamOf } from '../demo/compliance'
-import { staffName } from '../demo/cases'
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, apiPost, qs } from '../api'
 import { DataTable, FilterBar, Kpis } from '../demo/parts'
-import { Field, Modal, Pill, toast } from '../ui'
-import { fdt, useCompliance } from './shared'
+import { Empty, Field, Modal, Note, Pill, toast } from '../ui'
 
 const FILTERS = [['sus', 'Suspicious'], ['fail', 'Failed'], ['rev', 'Reviewed'], ['all', 'All sign-ins']]
+const ROLE = { caller: 'Calling agent', process: 'Document process', cpa: 'CPA', billing: 'Billing', support: 'Support', compliance: 'Compliance', hr: 'HR', owner: 'Owner' }
+const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const ist = t => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).format(new Date(t))
 
-// Sign-in monitor (demo data): every staff sign-in with place and device, and what looks odd.
-export default function SignInMonitor({ head, me }) {
-  const c = useCompliance(me)
+// Sign-in monitor: every staff sign-in and failed attempt, with what looks odd about it.
+export default function SignInMonitor({ head }) {
   const [f, setF] = useState('sus')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
   const [esc, setEsc] = useState(null)
-  const L = c.logins
-  const test = { sus: x => x.flags.length && x.ok && !x.rev, fail: x => !x.ok, rev: x => !!x.rev, all: () => true }
-  const review = (id, rev) => c.setLogins(list => list.map(x => (x.id === id ? { ...x, rev } : x)))
+  const load = useCallback(() => apiGet('/api/compliance/signins' + qs({ filter: f })).then(setData, setError), [f])
+  useEffect(() => { load() }, [load])
+
+  if (error) return <>{head()}<Empty title="Couldn’t load the sign-in monitor">{error.message}</Empty></>
+  if (!data) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
+  const k = data.kpis
+  const confirm = async x => {
+    try { await apiPost(`/api/compliance/signins/${x.id}/review`, { action: 'ok' }); toast('Marked as reviewed', 'check'); load() } catch (e) { toast(e.message) }
+  }
 
   return (
     <>
       {head()}
-      <Kpis items={[{ l: 'Sign-ins (7 days)', v: L.filter(x => x.ok && x.t > Date.now() - 7 * 86400000).length }, { l: 'Failed attempts', v: L.filter(test.fail).length },
-        { l: 'Suspicious · to review', v: L.filter(test.sus).length }, { l: 'Team members', v: new Set(L.map(x => x.uid)).size }]} />
-      <FilterBar value={f} onValue={setF} chips={FILTERS.map(([k, l]) => [k, l, L.filter(test[k]).length])} />
-      <DataTable rows={L.filter(test[f]).slice(0, 100)} empty="Nothing here" cols={[
-        { h: 'When', cell: x => <>{fdt(x.t)}<div className="muted" style={{ fontSize: 11.5 }}>{ist(x.t)} IST</div></> },
-        { h: 'Team member', cell: x => <><span className="nm">{staffName(x.uid)}</span><div className="muted" style={{ fontSize: 11.5 }}>{teamOf(x.uid)}</div></> },
-        { h: 'Result', cell: x => <Pill tone={x.ok ? 'green' : 'red'}>{x.ok ? 'Success' : 'Failed'}</Pill> },
-        { h: 'Location · IP', cell: x => <>{x.loc}<div className="mono muted" style={{ fontSize: 11.5 }}>{x.ip}</div></> },
+      <Note>Only the network address is recorded, not a city. A sign-in is flagged for a new device or address, a time outside 7 AM to 10 PM India time, or several failed attempts just before it.</Note>
+      <Kpis items={[{ l: 'Sign-ins (7 days)', v: k.week }, { l: 'Failed attempts', v: k.failed, d: 'last 30 days' }, { l: 'Suspicious · to review', v: k.to_review }, { l: 'Team members', v: k.people }]} />
+      <FilterBar value={f} onValue={setF} chips={FILTERS.map(([key, l]) => [key, l, data.counts[key]])} />
+      <DataTable rows={data.rows} empty="Nothing here" cols={[
+        { h: 'When', cell: x => <>{fdt(x.at)}<div className="muted" style={{ fontSize: 11.5 }}>{ist(x.at)} IST</div></> },
+        { h: 'Team member', cell: x => <><span className="nm">{x.person}</span><div className="muted" style={{ fontSize: 11.5 }}>{x.role ? ROLE[x.role] || x.role : 'Not on the team list'}</div></> },
+        { h: 'Result', cell: x => <><Pill tone={x.ok ? 'green' : 'red'}>{x.ok ? 'Success' : 'Failed'}</Pill>{!x.ok && <div className="muted" style={{ fontSize: 11.5 }}>{x.what}</div>}</> },
+        { h: 'Address', cell: x => <span className="mono muted" style={{ fontSize: 11.5 }}>{x.ip || '—'}</span> },
         { h: 'Device', cell: x => x.device },
         { h: 'Flags', cell: x => (x.flags.length ? x.flags.map(t => <span key={t} className="cm-sev High" style={{ display: 'inline-block', margin: '1px 2px' }}>{t}</span>) : <span className="muted">—</span>) },
-        { h: '', r: true, cell: x => (x.flags.length && x.ok ? (x.rev
-          ? <span className="muted" style={{ fontSize: 11.5 }}>{x.rev.res} · {staffName(x.rev.by)}</span>
-          : <span className="btns" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn xs" onClick={() => { review(x.id, { res: 'Confirmed with team member', by: c.by, t: Date.now() }); c.logAudit('Suspicious sign-in reviewed', `${staffName(x.uid)} · ${x.loc}`); toast('Marked as reviewed', 'check') }}>OK</button>
+        { h: '', r: true, cell: x => (x.review
+          ? <span className="muted" style={{ fontSize: 11.5 }}>{x.review.result} · {x.review.by}</span>
+          : x.flags.length && x.ok ? <span className="btns" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn xs" onClick={() => confirm(x)}>OK</button>
             <button className="btn xs dan" onClick={() => setEsc(x)}>Escalate</button>
-          </span>) : null) },
+          </span> : null) },
       ]} />
       {esc && (
-        <Modal title="Escalate sign-in" submit="Escalate" danger onClose={() => setEsc(null)} onSubmit={v => {
-          review(esc.id, { res: 'Escalated', by: c.by, t: Date.now() })
-          const id = 'INC-' + (31 + c.incidents.length)
-          c.setIncidents(l => [{ id, cat: 'Suspicious access · ' + staffName(esc.uid), owner: c.by, opened: Date.now(), status: 'Investigating', notes: v.n.trim() || v.a }, ...l])
-          c.logAudit('Suspicious sign-in escalated', `${staffName(esc.uid)} · ${v.a}`, 'alert')
-          toast(`Escalated · incident ${id} opened`, 'shield')
+        <Modal title="Escalate sign-in" submit="Escalate" danger onClose={() => setEsc(null)} onSubmit={async v => {
+          const r = await apiPost(`/api/compliance/signins/${esc.id}/review`, { action: 'escalate', note: v.n.trim() })
+          toast(`Escalated · incident ${r.incident} opened`, 'shield')
+          load()
         }}>
-          <div className="fg2" style={{ fontSize: 13 }}>{staffName(esc.uid)} · {esc.loc} · {esc.device} · {fdt(esc.t)}<br /><span className="bad">{esc.flags.join(', ')}</span></div>
-          <Field label="What should happen?"><select className="inp" name="a">{['Ask the Owner to reset the password', 'Ask the Owner to suspend the account', 'Log an incident only'].map(o => <option key={o}>{o}</option>)}</select></Field>
+          <div className="fg2" style={{ fontSize: 13 }}>{esc.person} · {esc.ip} · {esc.device} · {fdt(esc.at)}<br /><span className="bad">{esc.flags.join(', ')}</span></div>
           <Field label="Note"><textarea className="inp" name="n" placeholder="What you found" /></Field>
+          <div className="muted" style={{ fontSize: 12 }}>This opens an incident that stays with you in Compliance → Incidents. Ask the Owner to reset or suspend the account in Team accounts if needed.</div>
         </Modal>
       )}
     </>
