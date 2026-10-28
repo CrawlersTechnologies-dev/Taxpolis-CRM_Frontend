@@ -7,10 +7,10 @@ const inr = n => '₹' + Math.round(n).toLocaleString('en-IN')
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const DOT = { sent: ['s', '✓', 'Sent'], none: ['n', '✕', 'Not sent'], na: ['f', '·', 'Not joined yet'] }
 
-function SlipModal({ id, month, onClose }) {
+export function SlipModal({ url, onClose }) {
   const [s, setS] = useState(null)
   const [error, setError] = useState(null)
-  useEffect(() => { apiGet(`/api/hr/payroll/${id}/${month}`).then(setS, setError) }, [id, month])
+  useEffect(() => { apiGet(url).then(setS, setError) }, [url])
   const line = (l, v, bad) => <div className="row sb" style={{ padding: '4px 0' }}><span className="fg2">{l}</span><span className={'num' + (bad ? ' bad' : '')}>{v}</span></div>
   return (
     <Modal title={s ? `Payslip · ${s.label}` : 'Payslip'} submit="Close" onClose={onClose} onSubmit={() => {}}>
@@ -95,8 +95,8 @@ export default function Payroll({ head }) {
         </table></div>
         <div className="row" style={{ gap: 14, padding: '10px 16px', fontSize: 12 }}><span><span className="hr-dot s">✓</span> Sent</span><span><span className="hr-dot n">✕</span> Not sent</span></div>
       </Panel>
-      <Note>Advance recovery appears on the payslip once salary advances are built in the next HR step. Employees see their payslips in My HR, also coming next; for now each slip is emailed.</Note>
-      {dialog?.slip && <SlipModal id={dialog.slip} month={d.month} onClose={() => setDialog(null)} />}
+      <Note>Each slip is emailed to the employee and is also available on their My HR page. Advance recovery is taken from the slip automatically.</Note>
+      {dialog?.slip && <SlipModal url={`/api/hr/payroll/${dialog.slip}/${d.month}`} onClose={() => setDialog(null)} />}
       {dialog?.all && (
         <Modal title={`Send ${pending.length} payslips?`} submit={`Send ${pending.length} payslips`} onClose={() => setDialog(null)} onSubmit={() => send(null)}>
           <div className="fg2">{d.months.find(m => m.key === d.month).label} payslips go by email to {pending.map(r => r.name).join(', ')}. Once sent, the figures are frozen.</div>
