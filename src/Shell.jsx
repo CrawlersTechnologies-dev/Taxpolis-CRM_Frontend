@@ -23,6 +23,10 @@ import Overview from './compliance/Overview.jsx'
 import OwnerDashboard from './owner/OwnerDashboard.jsx'
 import DailyReport from './owner/DailyReport.jsx'
 import Scorecards from './owner/Scorecards.jsx'
+import Employees, { EmployeeProfile } from './hr/Employees.jsx'
+import MyAttendance from './hr/MyAttendance.jsx'
+import Breaks from './hr/Breaks.jsx'
+import LiveBoard from './hr/LiveBoard.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -359,6 +363,10 @@ const BUILT = {
   owner: OwnerDashboard,
   daily: DailyReport,
   scorecards: Scorecards,
+  hremp: Employees,
+  hrme: MyAttendance,
+  hrbreak: Breaks,
+  liveboard: LiveBoard,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,
@@ -370,6 +378,7 @@ const DETAIL = {
   cases: CasePage,
   tickets: TicketPage,
   comms: Conversations,
+  hremp: EmployeeProfile,
 }
 
 function PageHeader({ info, screen, onGo, actions, badges }) {
