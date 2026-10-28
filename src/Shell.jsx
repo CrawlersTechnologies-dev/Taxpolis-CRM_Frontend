@@ -7,6 +7,7 @@ import Tickets, { TicketPage } from './support/Tickets.jsx'
 import Templates from './support/Templates.jsx'
 import ESignatures from './support/ESignatures.jsx'
 import Conversations from './comms/Conversations.jsx'
+import TeamChat from './comms/TeamChat.jsx'
 import KnowledgeBase from './support/KnowledgeBase.jsx'
 import AuditLog from './compliance/AuditLog.jsx'
 import { DemoBanner } from './demo/parts.jsx'
@@ -327,6 +328,7 @@ const BUILT = {
   roles: Roles,
   tickets: Tickets,
   templates: Templates,
+  chat: TeamChat,
   esign: ESignatures,
   comms: Conversations,
   kb: KnowledgeBase,

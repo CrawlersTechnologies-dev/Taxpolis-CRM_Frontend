@@ -1,88 +1,110 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { useDemo } from '../demo/store'
-import { actor } from '../demo/cases'
-import { CHAT_STAFF, chatName, chatRole } from '../demo/support'
-import { Avatar, Field, Icon, Modal, ago, toast } from '../ui'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { apiGet, apiPost, apiPut, qs } from '../api'
+import { Avatar, Empty, Field, Icon, Modal, ago, toast } from '../ui'
 
 const MIN = 60000
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const ftime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-const replyTo = text => (/call|phone/i.test(text) ? 'Sure, I’ll call them now.' : /doc|w-2|upload|link/i.test(text) ? 'Okay, I’ll check the documents and update the case.'
-  : /invoice|pay/i.test(text) ? 'Got it, I’ll follow up on the payment.' : /\?$/.test(text.trim()) ? 'Yes, give me a few minutes and I’ll confirm.' : 'Got it, thanks!')
 
-// Message text with case IDs (TX-4101) and @mentions highlighted.
-function Fmt({ text, cases, onGo }) {
+// Message text with case IDs (TX-4101) and @mentions highlighted. A case ID is a link only if this person may open that case.
+function Fmt({ text, openable, names, onGo }) {
   return text.split(/(\bTX-\d{4,}\b|@[A-Z][a-z]+(?: [A-Z][a-z]*\.?)?)/).map((p, i) => {
-    if (/^TX-\d+$/.test(p)) return cases.some(c => c.id === p)
+    if (/^TX-\d+$/.test(p)) return openable.includes(p)
       ? <span key={i} className="tc-ref" title="Open case" onClick={() => onGo('case/' + p)}>{p}</span> : <span key={i} className="tc-ref" style={{ cursor: 'default' }}>{p}</span>
-    if (p.startsWith('@') && CHAT_STAFF.some(u => '@' + u.name === p)) return <span key={i} className="tc-at">{p}</span>
+    if (p.startsWith('@') && names.includes(p.slice(1))) return <span key={i} className="tc-at">{p}</span>
     return <Fragment key={i}>{p}</Fragment>
   })
 }
 
-// Team chat (demo data): one-to-one and group messages between staff.
-export default function TeamChat({ head, me, onGo }) {
-  const [chat, setChat] = useDemo('tchat')
-  const [cases] = useDemo('cases')
+// Team chat: one-to-one and group messages between staff. Only members of a chat can read it. The screen checks for
+// new messages every few seconds while it is open.
+export default function TeamChat({ head, onGo }) {
+  const [list, setList] = useState(null)
+  const [error, setError] = useState(null)
   const [sel, setSel] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState('')
-  const [typing, setTyping] = useState({})
+  const [sending, setSending] = useState(false)
   const [dialog, setDialog] = useState(null) // 'dm' | 'group' | 'edit' | 'leave'
   const box = useRef(null)
-  const meId = actor(me)
 
-  const mine = chat.channels.filter(c => c.members.includes(meId))
-  const msgsOf = c => chat.msgs[c.id] || []
-  const last = c => msgsOf(c).at(-1)
-  const readAt = c => (chat.read[meId] || {})[c.id] || 0
-  const unread = c => msgsOf(c).filter(m => m.t > readAt(c) && m.by && m.by !== meId).length
-  const name = c => (c.type === 'dm' ? chatName(c.members.find(u => u !== meId) || meId) : c.name)
-  const sub = c => (c.type === 'dm' ? chatRole(c.members.find(u => u !== meId)) : c.members.length + ' members')
-  const sorted = mine.slice().sort((a, b) => (last(b)?.t || b.created) - (last(a)?.t || a.created))
-  const text = q.toLowerCase()
-  const shown = sorted.filter(x => !text || name(x).toLowerCase().includes(text) || msgsOf(x).some(m => m.text.toLowerCase().includes(text)))
-  const c = mine.find(x => x.id === sel) || sorted[0]
+  const loadList = useCallback(() => apiGet('/api/chat/channels' + qs({ q })).then(setList, setError), [q])
+  useEffect(() => { const t = setTimeout(loadList, q ? 250 : 0); return () => clearTimeout(t) }, [loadList, q])
 
-  const markRead = ch => setChat(s => ({ ...s, read: { ...s.read, [meId]: { ...(s.read[meId] || {}), [ch.id]: Date.now() } } }))
-  useEffect(() => { if (c && unread(c)) markRead(c) })
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [c?.id, c && msgsOf(c).length])
+  const channels = list?.channels || []
+  const selected = channels.find(c => c.id === sel)?.id || (q ? null : channels[0]?.id) || sel
+  const lastId = useRef(0)
 
-  const add = (chId, m) => setChat(s => ({ ...s, msgs: { ...s.msgs, [chId]: [...(s.msgs[chId] || []), { id: chId + '-' + Date.now() + Math.random(), t: Date.now(), ...m }] } }))
-  function send() {
-    const t = draft.trim()
-    if (!t || !c) return
-    add(c.id, { by: meId, text: t })
-    setDraft('')
-    if (c.type === 'dm') {
-      const other = c.members.find(u => u !== meId)
-      setTimeout(() => setTyping(s => ({ ...s, [c.id]: other })), 900)
-      setTimeout(() => { setTyping(s => ({ ...s, [c.id]: null })); add(c.id, { by: other, text: replyTo(t) }) }, 3200)
+  // Open a chat: load it, mark it read.
+  useEffect(() => {
+    setDetail(null); lastId.current = 0
+    if (!selected) return
+    let alive = true
+    apiGet('/api/chat/channels/' + selected).then(d => {
+      if (!alive) return
+      setDetail(d); lastId.current = d.messages.at(-1)?.id || 0
+      if (d.unread) apiPost(`/api/chat/channels/${selected}/read`, {}).then(loadList, () => {})
+    }, e => alive && setDetail({ error: e.message }))
+    return () => { alive = false }
+  }, [selected])
+
+  // Look for new messages every few seconds while the page is visible.
+  useEffect(() => {
+    const tick = () => {
+      if (document.hidden) return
+      loadList()
+      if (!selected || !lastId.current) return
+      apiGet(`/api/chat/channels/${selected}` + qs({ after: lastId.current })).then(d => {
+        if (!d.messages.length) return
+        lastId.current = d.messages.at(-1).id
+        setDetail(old => old && !old.error && old.id === d.id ? { ...old, ...d, messages: [...old.messages, ...d.messages], authors: { ...old.authors, ...d.authors }, cases: [...new Set([...old.cases, ...d.cases])] } : old)
+        apiPost(`/api/chat/channels/${selected}/read`, {}).then(loadList, () => {})
+      }, () => {})
+    }
+    const id = setInterval(tick, 4000)
+    return () => clearInterval(id)
+  }, [selected, loadList])
+
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [detail?.id, detail?.messages?.length])
+
+  if (error) return <>{head()}<Empty title="Couldn’t load Team chat">{error.message}</Empty></>
+  if (!list) return <>{head()}<div className="skel" style={{ height: 500 }} /></>
+
+  const meId = list.me
+  const c = detail && !detail.error ? detail : null
+
+  async function send() {
+    const text = draft.trim()
+    if (!text || !c || sending) return
+    setSending(true)
+    try {
+      const m = await apiPost(`/api/chat/channels/${c.id}/send`, { text })
+      lastId.current = m.id
+      setDetail(d => ({ ...d, messages: [...d.messages, m], authors: { ...d.authors, [meId]: d.members.find(x => x.id === meId) || d.authors[meId] } }))
+      setDraft(''); loadList()
+    } catch (e) {
+      toast(e.message, 'alert')
+    } finally {
+      setSending(false)
     }
   }
-  const openDm = u => {
-    const ex = chat.channels.find(x => x.type === 'dm' && x.members.includes(u) && x.members.includes(meId))
-    if (ex) return ex.id
-    const id = 'ch' + Date.now()
-    setChat(s => ({ ...s, channels: [{ id, type: 'dm', name: '', members: [meId, u], by: meId, created: Date.now() }, ...s.channels], msgs: { ...s.msgs, [id]: [] } }))
-    return id
-  }
-  const others = CHAT_STAFF.filter(u => u.id !== meId)
-  const item = x => {
-    const l = last(x), u = unread(x)
-    return (
-      <button key={x.id} className={'wa-it' + (c && x.id === c.id ? ' on' : '')} onClick={() => setSel(x.id)}>
-        {x.type === 'dm' ? <Avatar name={name(x)} small /> : <span className="gi"><Icon name="users" /></span>}
-        <div className="grow">
-          <div className="row sb" style={{ flexWrap: 'nowrap' }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name(x)}</b><span className="muted" style={{ fontSize: 11, flex: 'none' }}>{l ? ago(l.t) : ''}</span></div>
-          <div className="s">{l ? (l.by === meId ? 'You: ' : l.by && x.type === 'group' ? chatName(l.by).split(' ')[0] + ': ' : '') + l.text.slice(0, 60) : 'No messages yet'}</div>
-        </div>
-        {u > 0 && <span className="cm-unread" style={{ background: 'var(--brand)' }}>{u}</span>}
-      </button>
-    )
-  }
-  const groups = shown.filter(x => x.type === 'group'), dms = shown.filter(x => x.type === 'dm')
+  const open = d => { setSel(d.id); setQ(''); loadList() }
+  const item = x => (
+    <button key={x.id} className={'wa-it' + (x.id === selected ? ' on' : '')} onClick={() => setSel(x.id)}>
+      {x.kind === 'dm' ? <Avatar name={x.name} small /> : <span className="gi"><Icon name="users" /></span>}
+      <div className="grow">
+        <div className="row sb" style={{ flexWrap: 'nowrap' }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</b><span className="muted" style={{ fontSize: 11, flex: 'none' }}>{x.last ? ago(x.last.at) : ''}</span></div>
+        <div className="s">{x.last ? (x.last.by === meId ? 'You: ' : '') + x.last.text : 'No messages yet'}</div>
+      </div>
+      {x.unread > 0 && <span className="cm-unread" style={{ background: 'var(--brand)' }}>{x.unread}</span>}
+    </button>
+  )
+  const groups = channels.filter(x => x.kind === 'group'), dms = channels.filter(x => x.kind === 'dm')
+  const nameOf = id => c?.authors?.[id]?.name || c?.members.find(m => m.id === id)?.name || 'Someone'
+  const roleOf = id => c?.authors?.[id]?.role || c?.members.find(m => m.id === id)?.role || ''
   let lastDay = '', prev = null
+  const text = q.toLowerCase()
 
   return (
     <>
@@ -93,102 +115,113 @@ export default function TeamChat({ head, me, onGo }) {
             <div className="search-in"><Icon name="search" /><input placeholder="Search chats and messages" aria-label="Search chats" value={q} onChange={e => setQ(e.target.value)} /></div>
             <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
               <button className="btn sm" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setDialog('dm')}><Icon name="plus" />Message</button>
-              {['owner', 'process', 'billing', 'support'].includes(me.role) && <button className="btn sm" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setDialog('group')}><Icon name="users" />Group</button>}
+              {list.can_create_groups && <button className="btn sm" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setDialog('group')}><Icon name="users" />Group</button>}
             </div>
           </div>
           {groups.length > 0 && <><div className="tc-sec">Groups</div>{groups.map(item)}</>}
           {dms.length > 0 && <><div className="tc-sec">Direct messages</div>{dms.map(item)}</>}
-          {!shown.length && <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>{mine.length ? 'No chats match.' : 'No chats yet. Start one above.'}</div>}
+          {!channels.length && <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>{q ? 'No chats match.' : 'No chats yet. Start one above.'}</div>}
         </div>
-        {c ? (
-          <>
-            <div className="wa-main">
-              <div className="cm-head">
-                {c.type === 'dm' ? <Avatar name={name(c)} small /> : <span className="gi" style={{ width: 30, height: 30, borderRadius: 9, display: 'grid', placeItems: 'center', background: 'var(--surface-2)' }}><Icon name="users" style={{ width: 15, height: 15 }} /></span>}
-                <div style={{ minWidth: 0 }}><b>{name(c)}</b><div className="muted" style={{ fontSize: 12 }}>{sub(c)}</div></div>
-              </div>
-              <div className="wa-msgs" ref={box}>
-                {msgsOf(c).length ? msgsOf(c).map(m => {
-                  const d = fdate(m.t)
-                  const day = d !== lastDay ? <div className="tc-day">{d === fdate(Date.now()) ? 'Today' : d}</div> : null
-                  if (day) { lastDay = d; prev = null }
-                  if (!m.by) { prev = null; return <Fragment key={m.id}>{day}<div className="tc-day" style={{ fontWeight: 500 }}>{m.text}</div></Fragment> }
-                  const cont = prev && prev.by === m.by && m.t - prev.t < 5 * MIN
-                  prev = m
-                  const hit = text && m.text.toLowerCase().includes(text)
-                  return (
-                    <Fragment key={m.id}>{day}
-                      <div className={'tc-m' + (cont ? ' cont' : '') + (m.by === meId ? ' mine' : '') + (hit ? ' hit' : '')}>
-                        <Avatar name={chatName(m.by)} small />
-                        <div className="body">
-                          {!cont && <div className="who">{m.by === meId ? 'You' : chatName(m.by)}<span>{chatRole(m.by)} · {ftime(m.t)}</span></div>}
-                          <div className="txt"><Fmt text={m.text} cases={cases} onGo={onGo} /></div>
-                        </div>
-                      </div>
-                    </Fragment>
-                  )
-                }) : <div className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 30 }}>No messages yet.</div>}
-              </div>
-              <div className="tc-typing">{typing[c.id] && <span className="dotting">{chatName(typing[c.id])} is typing</span>}</div>
-              <form className="tc-comp" onSubmit={e => { e.preventDefault(); send() }}>
-                <textarea className="inp" rows={1} aria-label="Message" placeholder={`Message ${name(c)} · Enter to send, Shift+Enter for a new line`} value={draft}
-                  onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
-                <button className="btn pri" type="submit"><Icon name="send" />Send</button>
-              </form>
-            </div>
-            <div className="wa-side">
-              {c.type === 'dm' ? (() => {
-                const o = c.members.find(u => u !== meId)
-                return <div style={{ textAlign: 'center', padding: '8px 0 4px' }}><Avatar name={chatName(o)} /><div className="b" style={{ marginTop: 8 }}>{chatName(o)}</div><div className="muted" style={{ fontSize: 12.5 }}>{chatRole(o)}</div></div>
-              })() : (
-                <>
-                  <div className="sub-h">Members · {c.members.length}</div>
-                  {c.members.map(u => <div className="tc-mem" key={u}><Avatar name={chatName(u)} small /><div className="grow"><b style={{ fontWeight: 600 }}>{chatName(u)}{u === meId ? ' (you)' : ''}</b><small>{chatRole(u)}{u === c.by ? ' · creator' : ''}</small></div></div>)}
-                  <div className="btns" style={{ marginTop: 12 }}>
-                    {(c.by === meId || me.role === 'owner') && <button className="btn sm" onClick={() => setDialog('edit')}>Edit group</button>}
-                    {c.members.length > 2 && <button className="btn sm ghost" onClick={() => setDialog('leave')}>Leave</button>}
+        {!selected ? <div className="wa-main"><Empty title="No chat selected">Start a conversation with your team.</Empty></div>
+          : !detail ? <div className="wa-main"><div className="skel" style={{ height: 400, margin: 16 }} /></div>
+            : detail.error ? <div className="wa-main"><Empty title="Not available">{detail.error}</Empty></div> : (
+              <>
+                <div className="wa-main">
+                  <div className="cm-head">
+                    {c.kind === 'dm' ? <Avatar name={c.name} small /> : <span className="gi" style={{ width: 30, height: 30, borderRadius: 9, display: 'grid', placeItems: 'center', background: 'var(--surface-2)' }}><Icon name="users" style={{ width: 15, height: 15 }} /></span>}
+                    <div style={{ minWidth: 0 }}><b>{c.name}</b><div className="muted" style={{ fontSize: 12 }}>{c.subtitle}</div></div>
                   </div>
-                </>
-              )}
-            </div>
-          </>
-        ) : <div className="wa-main"><div className="empty"><b>No chat selected</b>Start a conversation with your team.</div></div>}
+                  <div className="wa-msgs" ref={box}>
+                    {c.messages.length ? c.messages.map(m => {
+                      const d = fdate(m.at)
+                      const day = d !== lastDay ? <div className="tc-day">{d === fdate(Date.now()) ? 'Today' : d}</div> : null
+                      if (day) { lastDay = d; prev = null }
+                      if (!m.by) { prev = null; return <Fragment key={m.id}>{day}<div className="tc-day" style={{ fontWeight: 500 }}>{m.text}</div></Fragment> }
+                      const cont = prev && prev.by === m.by && new Date(m.at) - new Date(prev.at) < 5 * MIN
+                      prev = m
+                      const hit = text && m.text.toLowerCase().includes(text)
+                      return (
+                        <Fragment key={m.id}>{day}
+                          <div className={'tc-m' + (cont ? ' cont' : '') + (m.by === meId ? ' mine' : '') + (hit ? ' hit' : '')}>
+                            <Avatar name={nameOf(m.by)} small />
+                            <div className="body">
+                              {!cont && <div className="who">{m.by === meId ? 'You' : nameOf(m.by)}<span>{roleOf(m.by)} · {ftime(m.at)}</span></div>}
+                              <div className="txt"><Fmt text={m.text} openable={c.cases} names={c.members.map(x => x.name)} onGo={onGo} /></div>
+                            </div>
+                          </div>
+                        </Fragment>
+                      )
+                    }) : <div className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 30 }}>No messages yet.</div>}
+                  </div>
+                  <form className="tc-comp" onSubmit={e => { e.preventDefault(); send() }}>
+                    <textarea className="inp" rows={1} aria-label="Message" placeholder={`Message ${c.name} · Enter to send, Shift+Enter for a new line`} value={draft}
+                      onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
+                    <button className="btn pri" type="submit" disabled={sending}><Icon name="send" />Send</button>
+                  </form>
+                </div>
+                <div className="wa-side">
+                  {c.kind === 'dm' ? (() => {
+                    const o = c.members.find(u => u.id !== meId) || c.members[0]
+                    return <div style={{ textAlign: 'center', padding: '8px 0 4px' }}><Avatar name={o.name} /><div className="b" style={{ marginTop: 8 }}>{o.name}</div><div className="muted" style={{ fontSize: 12.5 }}>{o.role}</div></div>
+                  })() : (
+                    <>
+                      <div className="sub-h">Members · {c.members.length}</div>
+                      {c.members.map(u => <div className="tc-mem" key={u.id}><Avatar name={u.name} small /><div className="grow"><b style={{ fontWeight: 600 }}>{u.name}{u.id === meId ? ' (you)' : ''}</b><small>{u.role}{u.creator ? ' · creator' : ''}</small></div></div>)}
+                      <div className="btns" style={{ marginTop: 12 }}>
+                        {c.can_edit && <button className="btn sm" onClick={() => setDialog('edit')}>Edit group</button>}
+                        {c.can_leave && <button className="btn sm ghost" onClick={() => setDialog('leave')}>Leave</button>}
+                      </div>
+                    </>
+                  )}
+                  <div className="muted" style={{ fontSize: 11.5, marginTop: 14 }}>Only people in this chat can read it. Messages can’t be edited or deleted.</div>
+                </div>
+              </>
+            )}
       </div>
-      {dialog === 'dm' && (
-        <Modal title="New message" submit="Open chat" onClose={() => setDialog(null)} onSubmit={v => setSel(openDm(v.u))}>
-          <Field label="To"><select className="inp" name="u">{others.map(u => <option key={u.id} value={u.id}>{u.name} · {u.role}</option>)}</select></Field>
-        </Modal>
-      )}
-      {(dialog === 'group' || dialog === 'edit') && (
-        <Modal title={dialog === 'edit' ? 'Edit group' : 'New group chat'} submit={dialog === 'edit' ? 'Save' : 'Create group'} onClose={() => setDialog(null)} onSubmit={v => {
-          const nm = v.name.trim(), mem = others.filter(u => v['m:' + u.id] === true).map(u => u.id)
-          if (nm.length < 2) return 'Name the group.'
-          if (!mem.length) return 'Add at least one member.'
-          if (dialog === 'edit') {
-            const added = mem.filter(u => !c.members.includes(u)), removed = c.members.filter(u => u !== meId && !mem.includes(u))
-            setChat(s => ({ ...s, channels: s.channels.map(x => (x.id === c.id ? { ...x, name: nm, members: [meId, ...mem] } : x)) }))
-            if (added.length) add(c.id, { by: null, text: `${chatName(meId)} added ${added.map(chatName).join(', ')}` })
-            if (removed.length) add(c.id, { by: null, text: `${chatName(meId)} removed ${removed.map(chatName).join(', ')}` })
-            toast('Group updated'); return
-          }
-          const id = 'g' + Date.now()
-          setChat(s => ({ ...s, channels: [{ id, type: 'group', name: nm, members: [meId, ...mem], by: meId, created: Date.now() }, ...s.channels], msgs: { ...s.msgs, [id]: [{ id: id + '-0', t: Date.now(), by: null, text: chatName(meId) + ' created the group' }] } }))
-          setSel(id); toast('Group created')
-        }}>
-          <Field label="Group name *"><input className="inp" name="name" defaultValue={dialog === 'edit' ? c.name : ''} placeholder="e.g. FBAR cases" /></Field>
-          <Field label="Members"><div className="kv2" style={{ gap: '6px 12px' }}>
-            {others.map(u => <label className="cb" key={u.id}><input type="checkbox" className="chk" name={'m:' + u.id} defaultChecked={dialog === 'edit' && c.members.includes(u.id)} /> {u.name} <span className="muted" style={{ fontSize: 11.5 }}>· {u.role}</span></label>)}</div></Field>
-        </Modal>
-      )}
-      {dialog === 'leave' && (
-        <Modal title={`Leave “${c.name}”?`} submit="Leave group" danger onClose={() => setDialog(null)} onSubmit={() => {
-          add(c.id, { by: null, text: chatName(meId) + ' left the group' })
-          setChat(s => ({ ...s, channels: s.channels.map(x => (x.id === c.id ? { ...x, members: x.members.filter(u => u !== meId) } : x)) }))
-          setSel(null); toast('You left the group')
+      {dialog === 'dm' && <PersonPicker onClose={() => setDialog(null)} onPick={async userId => open(await apiPost('/api/chat/dm', { user_id: userId }))} />}
+      {(dialog === 'group' || dialog === 'edit') && <GroupForm edit={dialog === 'edit' ? c : null} meId={meId} onClose={() => setDialog(null)} onSaved={d => { open(d); toast(dialog === 'edit' ? 'Group updated' : 'Group created') }} />}
+      {dialog === 'leave' && c && (
+        <Modal title={`Leave “${c.name}”?`} submit="Leave group" danger onClose={() => setDialog(null)} onSubmit={async () => {
+          await apiPost(`/api/chat/channels/${c.id}/leave`, {})
+          setSel(null); setDetail(null); await loadList(); toast('You left the group')
         }}>
           <div className="fg2">You’ll stop getting messages from this group. Someone in the group can add you back.</div>
         </Modal>
       )}
     </>
+  )
+}
+
+function usePeople() {
+  const [people, setPeople] = useState(null)
+  useEffect(() => { apiGet('/api/chat/people').then(r => setPeople(r.people), () => setPeople([])) }, [])
+  return people
+}
+
+function PersonPicker({ onClose, onPick }) {
+  const people = usePeople()
+  return (
+    <Modal title="New message" submit="Open chat" onClose={onClose} onSubmit={v => onPick(Number(v.u))}>
+      <Field label="To"><select className="inp" name="u">{(people || []).map(u => <option key={u.id} value={u.id}>{u.name} · {u.role}</option>)}</select></Field>
+    </Modal>
+  )
+}
+
+function GroupForm({ edit, meId, onClose, onSaved }) {
+  const people = usePeople()
+  const inGroup = id => !!edit?.members.some(m => m.id === id)
+  const iAmIn = !edit || inGroup(meId)
+  return (
+    <Modal title={edit ? 'Edit group' : 'New group chat'} submit={edit ? 'Save' : 'Create group'} onClose={onClose} onSubmit={async v => {
+      const members = (people || []).filter(u => v['m:' + u.id] === true).map(u => u.id)
+      if ((v.name || '').trim().length < 2) return 'Name the group.'
+      if (!members.length) return 'Add at least one member.'
+      const body = { name: v.name.trim(), members: iAmIn ? [meId, ...members] : members }
+      onSaved(edit ? await apiPut(`/api/chat/channels/${edit.id}`, body) : await apiPost('/api/chat/groups', body))
+    }}>
+      <Field label="Group name *"><input className="inp" name="name" defaultValue={edit ? edit.name : ''} placeholder="e.g. FBAR cases" /></Field>
+      <Field label="Members"><div className="kv2" style={{ gap: '6px 12px' }}>
+        {(people || []).map(u => <label className="cb" key={u.id}><input type="checkbox" className="chk" name={'m:' + u.id} defaultChecked={inGroup(u.id)} /> {u.name} <span className="muted" style={{ fontSize: 11.5 }}>· {u.role}</span></label>)}</div></Field>
+    </Modal>
   )
 }
