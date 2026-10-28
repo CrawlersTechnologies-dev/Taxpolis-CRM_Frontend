@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react'
+import { apiGet } from '../api'
+import { DataTable } from '../demo/parts'
+import { Empty, Icon, Note, Panel, Pill } from '../ui'
+
+const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const REFUND_LINE = { refund: 'You are getting a refund.', due_f: 'A federal balance is due.', due_s: 'A state balance is due.', due_b: 'Federal and state balances are due.', nil: 'Nothing to pay and no refund.' }
+const DONE_STATUSES = ['paid', 'verified', 'filed', 'closed']
+
+function Steps({ list, cur }) {
+  return (
+    <div className="steps">
+      {list.map((s, i) => <div key={s} className={'step ' + (i < cur ? 'done' : i === cur ? 'cur' : '')}><i /><span>{s}</span></div>)}
+    </div>
+  )
+}
+
+// My case (client portal): where the return is, what is needed, and the emails Taxpolis sent. Shows only this client's own case.
+export default function ClientCase({ head, onGo }) {
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  const [pick, setPick] = useState(0)
+  useEffect(() => { apiGet('/api/portal/case').then(setD, setError) }, [])
+
+  if (error) return <>{head()}<Empty title="Couldn’t load your case">{error.message}</Empty></>
+  if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
+  if (!d.cases.length) return <>{head(null, 'Hi ' + d.name.split(' ')[0])}<Empty title="No case yet">Your agent will open your case and send you a secure link. If something looks wrong, open Help & requests.</Empty></>
+  const k = d.cases[Math.min(pick, d.cases.length - 1)]
+  const ok = DONE_STATUSES.includes(k.status)
+
+  return (
+    <>
+      {head(null, `Hi ${k.client_name.split(' ')[0]}`)}
+      <div className="muted" style={{ margin: '-8px 0 14px' }}>Tax Year {k.tax_year} · {k.return_type} · Case {k.id} <Pill tone="green" dot>Secure portal</Pill></div>
+      {d.cases.length > 1 && (
+        <div className="filt"><select className="inp" aria-label="Which case" style={{ width: 'auto' }} value={pick} onChange={e => setPick(+e.target.value)}>
+          {d.cases.map((c, i) => <option key={c.id} value={i}>{c.id} · Tax Year {c.tax_year}</option>)}</select></div>
+      )}
+      <Steps list={k.steps} cur={k.step} />
+      <section className="panel" style={{ borderColor: ok ? 'transparent' : 'var(--brand-line)', background: `var(--${ok ? 'ok-soft' : 'brand-soft'})`, marginBottom: 16 }}>
+        <div className="panel-b"><div className="b" style={{ fontSize: 16 }}>{k.headline}</div><div className="fg2" style={{ fontSize: 13 }}>{k.sub}</div></div>
+      </section>
+      <div className="grid g31">
+        <div className="stack">
+          <DataTable title="Your documents" sub="Never send your SSN by email, chat or in a ticket. Your agent takes it on a secure call." rows={k.docs} empty="Your document list will appear here." cols={[
+            { h: 'Document', cell: x => <><span className="nm">{x.name}</span>{x.remark && <div className="bad" style={{ fontSize: 12, whiteSpace: 'normal' }}>{x.remark}</div>}</> },
+            { h: 'Status', cell: x => <Pill tone={x.status === 'missing' ? 'amber' : x.status === 'approved' ? 'green' : x.status === 'rejected' ? 'amber' : 'blue'}>{x.label}</Pill> },
+          ]} />
+          {k.refund && (
+            <Panel title="Your refund">
+              <div style={{ fontSize: 13 }}>{REFUND_LINE[k.refund]}</div>
+              <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>You can also check on the <a href="https://www.irs.gov/wheres-my-refund" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)' }}>IRS “Where’s My Refund?”</a> page.</div>
+            </Panel>
+          )}
+          <Note>Uploading documents, paying your invoice and signing online are coming to this page soon. For now your agent sends a secure link, and our billing and support teams contact you directly.</Note>
+        </div>
+        <div className="stack">
+          <Panel title="Emails from Taxpolis">
+            {d.emails.length ? (
+              <div className="list">{d.emails.map((m, i) => (
+                <div className="li" key={i} style={{ alignItems: 'flex-start' }}>
+                  <Icon name="mail" style={{ color: 'var(--brand)', marginTop: 2 }} />
+                  <div className="grow"><div className="b" style={{ fontSize: 13 }}>{m.subject}</div><div className="s" style={{ whiteSpace: 'normal' }}>{m.body}</div><div className="s">{fdt(m.at)}</div></div>
+                </div>
+              ))}</div>
+            ) : <div className="muted" style={{ fontSize: 13 }}>No emails yet</div>}
+          </Panel>
+          <Panel title="Help & requests"><div className="fg2" style={{ fontSize: 13 }}>Problem with documents, payment or your refund? Raise a request and our support team will contact you.</div><div style={{ marginTop: 10 }}><button className="btn sm" onClick={() => onGo('phelp')}>Open Help & requests</button></div></Panel>
+        </div>
+      </div>
+    </>
+  )
+}

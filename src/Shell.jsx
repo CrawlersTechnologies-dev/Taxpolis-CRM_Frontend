@@ -35,6 +35,9 @@ import Appraisals from './hr/Appraisals.jsx'
 import Letters from './hr/Letters.jsx'
 import MyHr from './hr/MyHr.jsx'
 import HrOverview from './hr/Overview.jsx'
+import ClientCase from './portal/ClientCase.jsx'
+import ClientDetails from './portal/ClientDetails.jsx'
+import ClientHelp from './portal/ClientHelp.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -324,7 +327,7 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
   const head = (actions, title) => (
     <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} onGo={onGo} actions={actions} badges={badges} />
   )
-  const Built = detailId ? DETAIL[base] : BUILT[screen]
+  const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : BUILT[screen])
   // Demo screens show sample data in the browser until their backend is built.
   const Demo = !Built ? (detailId ? DEMO_DETAIL[base] : DEMO[screen]) : null
   const demoHead = (actions, title) => <>{head(actions, title)}<DemoBanner /></>
@@ -388,6 +391,8 @@ const BUILT = {
   cpadesk: CpaDesk,
   cpaleads: CpaLeads,
 }
+// The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
+const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp }
 // Detail pages, by the list screen they belong to.
 const DETAIL = {
   leads: LeadPage,
