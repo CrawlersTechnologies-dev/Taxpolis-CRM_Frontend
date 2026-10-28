@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { apiPost } from './api'
 import { setKeepSignedIn, setToken } from './authToken'
 import AuthLayout from './AuthLayout.jsx'
+import ClientSignIn, { useMagicLink } from './ClientSignIn.jsx'
 import GoogleButton from './GoogleButton.jsx'
 import OtpInput from './OtpInput.jsx'
 import { Icon, toast } from './ui'
 
 export default function SignIn() {
-  const [mode, setMode] = useState('staff') // staff | client
+  const link = useMagicLink() // an emailed client link in the address bar signs the client in
+  const [mode, setMode] = useState(link.token || link.error ? 'client' : 'staff') // staff | client
   const [keep, setKeep] = useState(true)
   const [busy, setBusy] = useState(false)
   const [googleError, setGoogleError] = useState('')
@@ -29,6 +31,8 @@ export default function SignIn() {
   }
 
   if (codeSent) return <EmailCode sent={codeSent} onBack={() => setCodeSent(null)} onResent={setCodeSent} />
+  if (link.token) return <AuthLayout><h1>Signing you in…</h1><p className="lede">One moment.</p></AuthLayout>
+  if (!staff) return <ClientSignIn initialError={link.error} onStaff={() => { setMode('staff'); setGoogleError('') }} />
 
   return (
     <AuthLayout>
