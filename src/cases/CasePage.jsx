@@ -423,10 +423,10 @@ function Work({ k, run, by }) {
         <Field label="Instructions for support"><textarea className="inp" value={ins} onChange={e => setIns(e.target.value)} /></Field>
         <button className="btn pri" onClick={() => {
           if (!sum.trim() || !ins.trim()) return toast('Add a summary and instructions for support', 'alert')
-          run(x => flow.completeWork(x, ins.trim(), by), 'Support notified · signature email sent to client')
+          run({ api: () => apiPost(`/api/esign/${k.id}/start`, { summary: sum.trim(), instructions: ins.trim() }), fn: x => flow.completeWork(x, ins.trim(), by) }, 'Support notified · they will get the client’s signature')
         }}>Mark complete &amp; notify support</button>
       </div>
-      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The signature request is emailed to the client automatically.</div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Support contacts the client for the Form 8879 signature and verifies it before you file.</div>
     </Panel>
   )
 }
@@ -435,6 +435,9 @@ function Esign({ k, run, by }) {
   const signed = k.esign.status === 'signed'
   const [ch, setCh] = useState('Phone call')
   const [note, setNote] = useState('Asked to check inbox and sign today')
+  const [name, setName] = useState(k.clientName)
+  const [via, setVia] = useState('Email')
+  const post = (step, body) => () => apiPost(`/api/esign/${k.id}/${step}`, body)
   return (
     <Panel title="E-signature">
       <div className="row sb"><span className="fg2">Signature status</span>
@@ -443,20 +446,23 @@ function Esign({ k, run, by }) {
       {signed ? (
         <div className="kv" style={{ marginTop: 12 }}>
           <div><div className="k">Signed as</div><div className="sig">{k.esign.sig}</div></div>
-          <div className="muted" style={{ fontSize: 12 }}>{fdt(k.esign.signedAt)} · audit trail recorded</div>
-          <button className="btn pri" onClick={() => run(x => flow.verify(x, by), 'Signature verified · ' + staffName(k.execCpa) + ' notified')}>Verify signature &amp; notify CPA</button>
+          <div className="muted" style={{ fontSize: 12 }}>{fdt(k.esign.signedAt)}{k.esign.via ? ' · received by ' + k.esign.via.toLowerCase() : ''} · saved in the audit log</div>
+          <button className="btn pri" onClick={() => run({ api: post('verify') }, 'Signature verified · ' + staffName(k.execCpa) + ' notified')}>Verify signature &amp; notify CPA</button>
         </div>
       ) : (
         <div className="kv" style={{ marginTop: 12 }}>
           <Field label="Contact the client"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Phone call', 'WhatsApp', 'Email'].map(o => <option key={o}>{o}</option>)}</select></Field>
           <Field label="Note"><input className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
           <div className="btns">
-            <button className="btn pri" onClick={() => run(x => flow.contact(x, ch, note.trim(), by), 'Contact logged')}>Log contact</button>
-            <button className="btn" onClick={() => run(x => flow.resendEsign(x, by), 'Signature email resent')}>Resend signature email</button>
-            <button className="btn soft" title="Demo: the client signs in their email" onClick={() => run(x => flow.clientSigns(x, 'client'), k.clientName.split(' ')[0] + ' signed')}>Simulate client signing</button>
+            <button className="btn pri" onClick={() => run({ api: post('contact', { channel: ch, note: note.trim() }) }, 'Contact logged')}>Log contact</button>
           </div>
           {k.esign.contacts.length > 0 && <><div className="hr" /><div className="sub-h">Contact log</div>
-            {k.esign.contacts.map((x, i) => <div className="li" key={i} style={{ padding: '6px 0' }}><span className="grow">{x.channel} · {x.note}</span><span className="s">{ago(x.t)}</span></div>)}</>}
+            {k.esign.contacts.map((x, i) => <div className="li" key={i} style={{ padding: '6px 0' }}><span className="grow">{x.channel} · {x.note}{x.by ? ' · ' + x.by : ''}</span><span className="s">{ago(x.t)}</span></div>)}</>}
+          <div className="hr" />
+          <div className="sub-h">Client returned the signed form?</div>
+          <Field label="Name they signed with"><input className="inp" value={name} onChange={e => setName(e.target.value)} /></Field>
+          <Field label="Received by"><select className="inp" value={via} onChange={e => setVia(e.target.value)}>{['Email', 'WhatsApp', 'In person', 'Client portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
+          <button className="btn soft" onClick={() => run({ api: post('signed', { name: name.trim(), via }) }, k.clientName.split(' ')[0] + '’s signature recorded')}>Record signature</button>
         </div>
       )}
     </Panel>
