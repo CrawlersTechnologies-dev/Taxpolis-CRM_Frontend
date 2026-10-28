@@ -15,6 +15,8 @@ import Warnings from './compliance/Warnings.jsx'
 import Incidents from './compliance/Incidents.jsx'
 import CallReview from './compliance/CallReview.jsx'
 import Archive from './compliance/Archive.jsx'
+import LeadWatch from './compliance/LeadWatch.jsx'
+import ResponseSla from './compliance/ResponseSla.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -343,6 +345,8 @@ const BUILT = {
   incidents: Incidents,
   callreview: CallReview,
   archive: Archive,
+  cmpleads: LeadWatch,
+  cmpsla: ResponseSla,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,
