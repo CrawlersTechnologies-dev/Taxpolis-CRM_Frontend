@@ -20,6 +20,9 @@ import ResponseSla from './compliance/ResponseSla.jsx'
 import SignInMonitor from './compliance/SignInMonitor.jsx'
 import AgentActivity from './compliance/AgentActivity.jsx'
 import Overview from './compliance/Overview.jsx'
+import OwnerDashboard from './owner/OwnerDashboard.jsx'
+import DailyReport from './owner/DailyReport.jsx'
+import Scorecards from './owner/Scorecards.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -353,6 +356,9 @@ const BUILT = {
   cmplogins: SignInMonitor,
   cmpact: AgentActivity,
   cmphome: Overview,
+  owner: OwnerDashboard,
+  daily: DailyReport,
+  scorecards: Scorecards,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,

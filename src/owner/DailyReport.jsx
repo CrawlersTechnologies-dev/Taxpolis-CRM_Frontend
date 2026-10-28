@@ -1,28 +1,34 @@
-import { fdateShort } from './fmt'
+import { useEffect, useState } from 'react'
+import { apiGet, apiPost } from '../api'
 import { DataTable } from '../demo/parts'
-import { Icon, Panel, toast } from '../ui'
-import { useOwner } from './shared'
+import { Empty, Icon, Note, Panel, toast } from '../ui'
 
-const sameDay = t => new Date(t).toDateString() === new Date().toDateString()
+// Daily report: the morning summary, built from live numbers. "Send now" emails it to you.
+export default function DailyReport({ head, onGo }) {
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { apiGet('/api/owner/daily').then(setD, setError) }, [])
 
-// Daily report (demo data): the morning summary, built from live numbers.
-export default function DailyReport({ head, me, onGo }) {
-  const o = useOwner(me)
-  const E = o.exceptions
-  const newToday = o.leads.filter(l => sameDay(l.created)).length
-  const callsToday = o.leads.flatMap(l => l.calls).filter(c => sameDay(c.t)).length
-  const n = s => o.cases.filter(k => k.status === s).length
+  const send = async () => {
+    setBusy(true)
+    try { const r = await apiPost('/api/owner/daily/send', {}); toast('Daily report emailed to ' + r.sent_to, 'send') } catch (e) { toast(e.message) } finally { setBusy(false) }
+  }
+  const actions = <button className="btn pri" disabled={busy} onClick={send}><Icon name="send" />Email me now</button>
+  if (error) return <>{head()}<Empty title="Couldn’t load the daily report">{error.message}</Empty></>
+  if (!d) return <>{head(actions)}<div className="skel" style={{ height: 300 }} /></>
+  const E = d.exceptions
+
   return (
     <>
-      {head(<button className="btn pri" onClick={() => toast('Daily report sent by email and WhatsApp', 'send')}><Icon name="send" />Send now</button>)}
+      {head(actions)}
+      <Note>This goes to your own email only. Sending to WhatsApp, and a 7:00 AM schedule, come when WhatsApp is connected.</Note>
       <div className="grid g12">
-        <Panel title="Preview · WhatsApp 7:00 AM">
+        <Panel title="Preview">
           <div style={{ background: 'var(--surface)', borderRadius: 12, padding: 12 }}>
             <div className="bub them" style={{ maxWidth: '100%', background: 'var(--bg)', lineHeight: 1.65 }}>
-              <b>Taxpolis daily summary · {fdateShort(Date.now())}</b><br />
-              {o.kpis.map(k => <span key={k.l}>{k.l}: {k.v}<br /></span>)}
-              New leads today: {newToday} · Calls today: {callsToday}<br />
-              Process queue: {n('submitted')} · Billing: {n('billing') + n('paid')} · Signatures pending: {n('esign')}<br /><br />
+              <b>Taxpolis daily summary · {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b><br />
+              {d.lines.map(l => <span key={l}>{l}<br /></span>)}<br />
               <b>Exceptions ({E.length})</b><br />
               {E.length ? E.slice(0, 6).map((e, i) => <span key={i}>• {e[1]}<br /></span>) : 'None'}
             </div>
