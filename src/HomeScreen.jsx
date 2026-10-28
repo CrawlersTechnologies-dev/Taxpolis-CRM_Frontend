@@ -31,7 +31,7 @@ export default function HomeScreen({ me, onGo }) {
         <h1>{greeting}</h1>
         <p className="lede">{day}{home && ` · ${home.open_tasks} open task${home.open_tasks === 1 ? '' : 's'}`}</p>
       </div></div>
-      <WarningBanners me={me} />
+      <WarningBanners />
       {error && <Empty title="Couldn’t load your work">{error.message}</Empty>}
       {!home && !error && <div className="skel" style={{ height: 240 }} />}
       {home && <>
