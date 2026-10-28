@@ -1,48 +1,41 @@
-import { useEffect, useRef, useState } from 'react'
-import { useDemo } from '../demo/store'
-import { LEAD_ST, agentName, fmtDur } from '../demo/people'
-import { actor, docLink, staffName } from '../demo/cases'
-import { TPL_CH } from '../demo/support'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { apiGet, apiPost, qs } from '../api'
 import { Avatar, Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
-import { StPill, usePhone } from '../cases/parts'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const ftime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-const emailOf = l => l.name.toLowerCase().replace(/\s+/g, '.') + '@gmail.com'
+const CH = { email: ['Email', 'mail'], whatsapp: ['WhatsApp', 'wa'], sms: ['SMS', 'sms'] }
+const fillWith = vars => text => String(text || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, key) => vars[key] || m)
 
-// Conversations (demo data): calls, email, WhatsApp and SMS with each client, in one timeline.
-export default function Conversations({ head, me, onGo }) {
-  const [leads] = useDemo('leads')
-  const [cases] = useDemo('cases')
-  const [threads, setThreads] = useDemo('threads')
-  const [templates, setTemplates] = useDemo('templates')
-  const [ints] = useDemo('integrations')
-  const [sel, setSel] = useState(null)
+// Conversations: email, WhatsApp and SMS with each client in one timeline. Who can send, on which channel and to whom
+// is decided by the server; this screen only shows what is allowed.
+export default function Conversations({ head, id }) {
+  const [list, setList] = useState(null)
+  const [error, setError] = useState(null)
+  const [sel, setSel] = useState(id || null)
+  const [detail, setDetail] = useState(null)
   const [q, setQ] = useState('')
   const [chan, setChan] = useState('')
   const [adding, setAdding] = useState(false)
-  const box = useRef(null)
-  const phone = usePhone(me)
-  const by = actor(me)
-  const readOnly = ['compliance', 'hr'].includes(me.role)
 
-  const scope = leads.filter(l => me.role !== 'caller' || l.owner === by)
-  const thread = l => [
-    ...l.calls.map(c => ({ kind: 'call', t: c.t, by: c.by, text: `${LEAD_ST[c.outcome][0]} · ${c.dur ? fmtDur(c.dur) : 'no answer'}` })),
-    ...(threads[l.id] || []),
-  ].sort((a, b) => a.t - b.t)
-  const unseen = l => (threads[l.id] || []).filter(m => m.dir === 'in' && !m.seen).length
-  const list = scope.map(l => ({ l, last: thread(l).at(-1) })).filter(x => x.last || x.l.id === sel)
-    .filter(x => (!q || x.l.name.toLowerCase().includes(q.toLowerCase())) && (!chan || thread(x.l).some(i => i.ch === chan)))
-    .sort((a, b) => (b.last?.t || 0) - (a.last?.t || 0))
-  const lead = scope.find(l => l.id === sel) || list[0]?.l
-  const T = lead ? thread(lead) : []
+  useEffect(() => { if (id) setSel(id) }, [id])
+  const loadList = useCallback(() => apiGet('/api/conversations' + qs({ q, channel: chan })).then(setList, setError), [q, chan])
+  useEffect(() => { const t = setTimeout(loadList, q ? 250 : 0); return () => clearTimeout(t) }, [loadList, q])
 
-  useEffect(() => {
-    if (lead && unseen(lead)) setThreads(t => ({ ...t, [lead.id]: t[lead.id].map(m => (m.dir === 'in' ? { ...m, seen: true } : m)) }))
-  })
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [lead?.id, T.length])
+  const selected = sel || list?.conversations[0]?.lead_id || null
+  const loadDetail = useCallback(() => {
+    if (!selected) return setDetail(null)
+    return apiGet('/api/conversations/' + selected).then(d => {
+      setDetail(d)
+      if (d.messages.some(m => m.direction === 'in' && !m.seen)) apiPost(`/api/conversations/${selected}/read`, {}).then(loadList, () => {})
+    }, e => setDetail({ error: e.message }))
+  }, [selected, loadList])
+  useEffect(() => { setDetail(null); loadDetail() }, [loadDetail])
 
+  if (error) return <>{head()}<Empty title="Couldn’t load conversations">{error.message}</Empty></>
+  if (!list) return <>{head()}<div className="skel" style={{ height: 500 }} /></>
+
+  const rows = list.conversations
   return (
     <>
       {head()}
@@ -51,130 +44,140 @@ export default function Conversations({ head, me, onGo }) {
           <div style={{ padding: 10, borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="search-in"><Icon name="search" /><input placeholder="Search clients" aria-label="Search clients" value={q} onChange={e => setQ(e.target.value)} /></div>
             <div className="seg" style={{ width: '100%' }}>
-              {[['', 'All'], ['Email', 'Email'], ['WhatsApp', 'WhatsApp'], ['SMS', 'SMS']].map(([k, t]) => <button key={k} className={chan === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => setChan(k)}>{t}</button>)}
+              {[['', 'All'], ['email', 'Email'], ['whatsapp', 'WhatsApp'], ['sms', 'SMS']].map(([k, t]) => <button key={k} className={chan === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => setChan(k)}>{t}</button>)}
             </div>
-            {!readOnly && <button className="btn sm" style={{ justifyContent: 'center' }} onClick={() => setAdding(true)}><Icon name="plus" />New conversation</button>}
+            {list.can_send && <button className="btn sm" style={{ justifyContent: 'center' }} onClick={() => setAdding(true)}><Icon name="plus" />New conversation</button>}
           </div>
-          {list.length ? list.map(({ l: x, last: m }) => (
-            <button key={x.id} className={'wa-it' + (lead && x.id === lead.id ? ' on' : '')} onClick={() => setSel(x.id)}>
+          {rows.length ? rows.map(x => (
+            <button key={x.lead_id} className={'wa-it' + (x.lead_id === selected ? ' on' : '')} onClick={() => setSel(x.lead_id)}>
               <Avatar name={x.name} small />
               <div className="grow">
-                <div className="row sb" style={{ flexWrap: 'nowrap' }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</b><span className="muted" style={{ fontSize: 11, flex: 'none' }}>{m ? ago(m.t) : ''}</span></div>
-                <div className="s">{m ? (m.kind === 'call' ? '📞 ' : '') + (m.subject || m.body || m.text || '').slice(0, 60) : 'No messages yet'}</div>
+                <div className="row sb" style={{ flexWrap: 'nowrap' }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</b><span className="muted" style={{ fontSize: 11, flex: 'none' }}>{ago(x.last.at)}</span></div>
+                <div className="s">{x.last.preview}</div>
               </div>
-              {unseen(x) > 0 && <span className="cm-unread">{unseen(x)}</span>}
+              {x.unseen > 0 && <span className="cm-unread">{x.unseen}</span>}
             </button>
-          )) : <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>{scope.length ? 'No conversations match.' : 'No clients in your scope yet.'}</div>}
+          )) : <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>{q || chan ? 'No conversations match.' : 'No conversations yet. Press New conversation to start one.'}</div>}
         </div>
-        {lead ? <Main lead={lead} T={T} box={box} me={me} by={by} readOnly={readOnly} cases={cases} ints={ints} templates={templates} setTemplates={setTemplates}
-          onSend={m => setThreads(t => ({ ...t, [lead.id]: [...(t[lead.id] || []), m] }))} />
-          : <div className="wa-main"><Empty title="No conversation selected">Pick a client on the left.</Empty></div>}
-        {lead && <Side lead={lead} cases={cases} ints={ints} readOnly={readOnly} phone={phone} />}
+        {!selected ? <div className="wa-main"><Empty title="No conversation selected">Pick a client on the left.</Empty></div>
+          : !detail ? <div className="wa-main"><div className="skel" style={{ height: 400, margin: 16 }} /></div>
+            : detail.error ? <div className="wa-main"><Empty title="Not available">{detail.error}</Empty></div>
+              : <Main key={detail.lead.lead_id} d={detail} onSent={() => { loadDetail(); loadList() }} />}
+        {detail && !detail.error && <Side d={detail} />}
       </div>
-      {adding && (
-        <Modal title="New conversation" submit="Open conversation" onClose={() => setAdding(false)} onSubmit={v => { setSel(v.l); setQ(''); setChan('') }}>
-          <Field label="Client"><select className="inp" name="l">{scope.filter(l => l.status !== 'dnc').sort((a, b) => a.name.localeCompare(b.name)).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
-        </Modal>
-      )}
+      {adding && <NewConversation onClose={() => setAdding(false)} onPick={leadId => { setSel(leadId); setQ(''); setChan('') }} />}
     </>
   )
 }
 
-function channelBlock(l, c, ints) {
-  if (!ints[c].on) return 'Not connected'
-  if (c === 'whatsapp' && !l.consent.wa) return 'No WhatsApp consent'
-  if (c === 'sms' && l.consent.sms === false) return 'No SMS consent'
-  return ''
+function NewConversation({ onClose, onPick }) {
+  const [found, setFound] = useState([])
+  const search = text => {
+    if (text.trim().length < 2) return setFound([])
+    apiGet('/api/leads' + qs({ q: text.trim() })).then(r => setFound((r.results || []).slice(0, 8)), () => {})
+  }
+  return (
+    <Modal title="New conversation" submit="Open conversation" onClose={onClose} onSubmit={v => {
+      const leadId = (v.client || '').trim().split(' ')[0]
+      if (!leadId) return 'Choose a client.'
+      onPick(leadId)
+    }}>
+      <Field label="Client"><input className="inp" name="client" list="ncl" autoComplete="off" placeholder="Lead ID or name" onChange={e => search(e.target.value)} />
+        <datalist id="ncl">{found.map(l => <option key={l.lead_id} value={`${l.lead_id} · ${l.name}`} />)}</datalist></Field>
+    </Modal>
+  )
 }
 
-function Main({ lead, T, box, me, by, readOnly, cases, ints, templates, setTemplates, onSend }) {
-  const k = cases.find(c => c.leadId === lead.id)
-  const can = !readOnly && lead.status !== 'dnc'
-  const first = ['whatsapp', 'email', 'sms'].find(c => !channelBlock(lead, c, ints))
+function Main({ d, onSent }) {
+  const box = useRef(null)
+  const first = Object.keys(CH).find(c => !d.channels[c].reason)
   const [ch, setCh] = useState(first)
   const [tid, setTid] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
-  useEffect(() => { setCh(first); setTid(''); setSubject(''); setBody('') }, [lead.id])
-  const vars = { first_name: lead.name.split(' ')[0], full_name: lead.name, agent_name: agentName(lead.owner), sender_name: staffName(by), doc_link: k ? docLink(k) : '', invoice_amount: '', tax_year: '2025', company: 'Taxpolis' }
-  const fill = t => String(t || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, key) => vars[key] || m)
-  const usable = templates.filter(t => t.channel === ch && t.status === 'active' && (t.channel !== 'whatsapp' || t.approval === 'approved') && (me.role === 'owner' || t.teams.includes(me.role)))
+  const [busy, setBusy] = useState(false)
+  const fill = fillWith(d.variables)
+  const usable = d.templates.filter(t => t.channel === ch)
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [d.messages.length])
 
-  const send = e => {
+  const send = async e => {
     e.preventDefault()
-    if (!body.trim()) return toast('Write a message or pick a template.', 'alert')
-    if (/\{\{\s*\w+\s*\}\}/.test(body + subject)) return toast('Fill in the placeholders before sending.', 'alert')
-    if (ch === 'email' && !subject.trim()) return toast('Add a subject.', 'alert')
-    const t = usable.find(x => x.id === tid)
-    onSend({ kind: 'msg', ch: TPL_CH[ch][0], dir: 'out', subject: ch === 'email' ? subject.trim() : '', body: body.trim(), t: Date.now(), by, seen: true, tpl: t?.name })
-    if (t) setTemplates(list => list.map(x => (x.id === t.id ? { ...x, uses: x.uses + 1 } : x)))
-    setBody(''); setSubject(''); setTid('')
-    toast(TPL_CH[ch][0] + ' sent to ' + lead.name.split(' ')[0])
+    setBusy(true)
+    try {
+      await apiPost(`/api/conversations/${d.lead.lead_id}/send`, { channel: ch, subject, body, template_id: tid || null })
+      setBody(''); setSubject(''); setTid('')
+      toast(CH[ch][0] + ' sent to ' + d.lead.name.split(' ')[0])
+    } catch (err) {
+      toast(err.message, 'alert')
+    } finally {
+      setBusy(false)
+      onSent()
+    }
   }
   let lastDay = ''
   return (
     <div className="wa-main">
-      <div className="cm-head"><Avatar name={lead.name} small /><b>{lead.name}</b>{k && <StPill k={k} />}<span className="grow" /><span className="muted" style={{ fontSize: 12 }}>{T.length} item{T.length === 1 ? '' : 's'}</span></div>
+      <div className="cm-head"><Avatar name={d.lead.name} small /><b>{d.lead.name}</b>{d.case && <Pill>{d.case.case_id}</Pill>}<span className="grow" /><span className="muted" style={{ fontSize: 12 }}>{d.messages.length} message{d.messages.length === 1 ? '' : 's'}</span></div>
       <div className="wa-msgs" ref={box}>
         <div className="chat">
-          {T.length ? T.map((i, n) => {
-            const d = fdate(i.t), sep = d !== lastDay ? <div className="cm-day">{d === fdate(Date.now()) ? 'Today' : d}</div> : null
-            lastDay = d
+          {d.messages.length ? d.messages.map(m => {
+            const day = fdate(m.at), sep = day !== lastDay ? <div className="cm-day">{day === fdate(Date.now()) ? 'Today' : day}</div> : null
+            lastDay = day
             return (
-              <div key={n}>
+              <div key={m.id}>
                 {sep}
-                {i.kind === 'call'
-                  ? <div className="bub call"><Icon name="phone" style={{ width: 13, height: 13, verticalAlign: -2 }} /> {i.text}<div className="meta">{staffName(i.by)} · {ftime(i.t)}</div></div>
-                  : <div className={'bub ' + (i.dir === 'out' ? 'me' : 'them')}>{i.subject && <span className="subj">{i.subject}</span>}{i.body}
-                    <div className="meta"><span className="cm-chip">{i.ch}</span>{i.dir === 'out' ? staffName(i.by) : lead.name.split(' ')[0]}{i.tpl ? ` · template “${i.tpl}”` : ''} · {ftime(i.t)}</div></div>}
+                <div className={'bub ' + (m.direction === 'out' ? 'me' : 'them')}>{m.subject && <span className="subj">{m.subject}</span>}{m.body}
+                  <div className="meta"><span className="cm-chip">{CH[m.channel][0]}</span>{m.direction === 'out' ? m.by || 'Taxpolis' : d.lead.name.split(' ')[0]}{m.template ? ` · template “${m.template}”` : ''} · {ftime(m.at)}{m.delivery === 'failed' && <b className="bad"> · not delivered</b>}</div></div>
               </div>
             )
-          }) : <div className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 30 }}>No messages yet. Say hello below.</div>}
+          }) : <div className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 30 }}>No messages yet.{d.can_send ? ' Say hello below.' : ''}</div>}
         </div>
       </div>
-      {can && first ? (
+      {d.can_send && first ? (
         <form className="cm-comp" onSubmit={send}>
           <div className="row">
-            {['email', 'whatsapp', 'sms'].map(c => {
-              const why = channelBlock(lead, c, ints)
-              return <button type="button" key={c} className={'tp-ch' + (c === ch ? ' on' : '')} disabled={!!why} title={why} onClick={() => { setCh(c); setTid(''); setBody(''); setSubject('') }}><Icon name={TPL_CH[c][1]} />{TPL_CH[c][0]}</button>
-            })}
+            {Object.keys(CH).map(c => (
+              <button type="button" key={c} className={'tp-ch' + (c === ch ? ' on' : '')} disabled={!!d.channels[c].reason} title={d.channels[c].reason}
+                onClick={() => { setCh(c); setTid(''); setBody(''); setSubject('') }}><Icon name={CH[c][1]} />{CH[c][0]}</button>
+            ))}
             <span className="grow" />
             <select className="inp" aria-label="Template" value={tid} onChange={e => { const t = usable.find(x => x.id === e.target.value); setTid(e.target.value); setBody(t ? fill(t.body) : ''); setSubject(t ? fill(t.subject) : '') }}>
-              <option value="">{usable.length ? 'Write without a template' : 'No templates for your team'}</option>{usable.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <option value="">{usable.length ? 'Write without a template' : 'No templates for this channel'}</option>{usable.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           {ch === 'email' && <input className="inp" placeholder="Subject" style={{ height: 34 }} value={subject} onChange={e => setSubject(e.target.value)} />}
           <textarea className="inp" placeholder="Write a message…" value={body} onChange={e => setBody(e.target.value)} />
-          <div className="row sb"><span className="muted" style={{ fontSize: 12 }}>Saved on {lead.name.split(' ')[0]}’s timeline · reviewed by Compliance</span><button className="btn sm pri" type="submit"><Icon name="send" />Send</button></div>
+          <div className="row sb"><span className="muted" style={{ fontSize: 12 }}>Saved on {d.lead.name.split(' ')[0]}’s timeline · reviewed by Compliance</span><button className="btn sm pri" type="submit" disabled={busy}><Icon name="send" />Send</button></div>
         </form>
-      ) : <div className="cm-ro"><Icon name="lock" style={{ width: 13, height: 13, verticalAlign: -2 }} /> {readOnly ? 'Read-only view.' : lead.status === 'dnc' ? 'This client asked not to be contacted.' : 'No channel is available for this client.'}</div>}
+      ) : <div className="cm-ro"><Icon name="lock" style={{ width: 13, height: 13, verticalAlign: -2 }} /> {d.read_only_reason || 'No channel is available for this client.'}</div>}
     </div>
   )
 }
 
-function Side({ lead, cases, ints, readOnly, phone }) {
-  const k = cases.find(c => c.leadId === lead.id)
+function Side({ d }) {
+  const l = d.lead
   return (
     <div className="wa-side">
       <div className="sub-h">Client</div>
       <div className="kv">
-        <div><div className="k">Agent</div><div className="v">{agentName(lead.owner)}</div></div>
-        <div><div className="k">Stage</div><div className="v">{k ? <StPill k={k} /> : <Pill tone={LEAD_ST[lead.status][1]}>{LEAD_ST[lead.status][0]}</Pill>}</div></div>
-        <div><div className="k">Phone</div><div className="v"><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(lead.phone)}</span></div></div>
-        <div><div className="k">Email</div><div className="v"><span className="nocopy" style={{ fontSize: 12.5, wordBreak: 'break-all' }}>{emailOf(lead)}</span></div></div>
+        <div><div className="k">Agent</div><div className="v">{l.agent || '—'}</div></div>
+        <div><div className="k">Stage</div><div className="v">{d.case ? <Pill>{d.case.status.replace(/_/g, ' ')}</Pill> : <Pill>{l.status.replace(/_/g, ' ')}</Pill>}</div></div>
+        <div><div className="k">Phone</div><div className="v"><span className="mono nocopy" style={{ fontSize: 12 }}>{l.phone}</span></div></div>
+        <div><div className="k">Email</div><div className="v"><span className="nocopy" style={{ fontSize: 12.5, wordBreak: 'break-all' }}>{l.email || '—'}</span></div></div>
         <div><div className="k">Consent</div><div className="v row gap4" style={{ flexWrap: 'wrap' }}>
-          <Pill tone={lead.consent.call ? 'green' : 'red'}>Call</Pill><Pill tone={lead.consent.wa ? 'green' : 'red'}>WhatsApp</Pill><Pill tone={lead.consent.sms === false ? 'red' : 'green'}>SMS</Pill></div></div>
+          <Pill tone={l.consent.call ? 'green' : 'red'}>Call</Pill><Pill tone={l.consent.whatsapp ? 'green' : 'red'}>WhatsApp</Pill><Pill tone={l.consent.sms ? 'green' : 'red'}>SMS</Pill></div></div>
       </div>
       <div className="hr" />
       <div className="sub-h">Channels</div>
       <div className="list">
-        {['email', 'whatsapp', 'sms'].map(c => {
-          const why = channelBlock(lead, c, ints)
-          return <div className="li" key={c} style={{ fontSize: 12.5 }}><Icon name={TPL_CH[c][1]} style={{ width: 14, height: 14 }} /><span className="grow">{TPL_CH[c][0]}</span>{why ? <span className="muted" style={{ fontSize: 11.5 }}>{why}</span> : <Pill tone="green">Ready</Pill>}</div>
-        })}
+        {Object.keys(CH).map(c => (
+          <div className="li" key={c} style={{ fontSize: 12.5 }}><Icon name={CH[c][1]} style={{ width: 14, height: 14 }} /><span className="grow">{CH[c][0]}</span>
+            {d.channels[c].reason ? <span className="muted" style={{ fontSize: 11.5 }}>{d.channels[c].reason}</span> : <Pill tone="green">Ready</Pill>}</div>
+        ))}
       </div>
-      {readOnly && <Panel><div className="muted" style={{ fontSize: 12 }}>Compliance and HR can read conversations but not send.</div></Panel>}
+      <div className="hr" />
+      <div className="muted" style={{ fontSize: 12 }}>Calls will appear on this timeline when the dialer is connected.</div>
+      {!d.can_send && <Panel><div className="muted" style={{ fontSize: 12 }}>You can read this conversation but not send.</div></Panel>}
     </div>
   )
 }

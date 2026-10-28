@@ -84,7 +84,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
     {can.link && <button className="btn" onClick={generateLink}><Icon name="link" />Generate document link</button>}
     {can.to_process && <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>}
     {can.notify && lead.owner && <button className="btn" onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>}
-    {can.message && <button className="btn" onClick={later('Messaging', 'G')}><Icon name="msg" />Message</button>}
+    {can.message && <button className="btn" onClick={() => onGo('conversation/' + lead.lead_id)}><Icon name="msg" />Message</button>}
     {can.edit && <button className="btn ghost" onClick={() => setDialog('edit')}>Edit</button>}
   </>
 

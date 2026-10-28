@@ -5,6 +5,7 @@ import TeamAccounts from './admin/TeamAccounts.jsx'
 import Roles from './admin/Roles.jsx'
 import Tickets, { TicketPage } from './support/Tickets.jsx'
 import Templates from './support/Templates.jsx'
+import Conversations from './comms/Conversations.jsx'
 import KnowledgeBase from './support/KnowledgeBase.jsx'
 import AuditLog from './compliance/AuditLog.jsx'
 import { DemoBanner } from './demo/parts.jsx'
@@ -47,8 +48,8 @@ function Badge({ of, badges }) {
 }
 
 // Detail pages belong to a list screen: "lead/MT-1000" lives under "leads".
-const DETAIL_OF = { lead: 'leads', case: 'cases', ticket: 'tickets', employee: 'hremp' }
-const DETAIL_LABEL = { leads: 'Lead detail', cases: 'Case', tickets: 'Ticket', hremp: 'Employee' }
+const DETAIL_OF = { lead: 'leads', case: 'cases', ticket: 'tickets', conversation: 'comms', employee: 'hremp' }
+const DETAIL_LABEL = { leads: 'Lead detail', cases: 'Case', tickets: 'Ticket', comms: 'Conversation', hremp: 'Employee' }
 export const baseOf = screen => {
   const [kind, id] = screen.split('/')
   return id && DETAIL_OF[kind] ? DETAIL_OF[kind] : screen
@@ -325,6 +326,7 @@ const BUILT = {
   roles: Roles,
   tickets: Tickets,
   templates: Templates,
+  comms: Conversations,
   kb: KnowledgeBase,
   audit: AuditLog,
   cases: CaseTracker,
@@ -337,6 +339,7 @@ const DETAIL = {
   leads: LeadPage,
   cases: CasePage,
   tickets: TicketPage,
+  comms: Conversations,
 }
 
 function PageHeader({ info, screen, onGo, actions, badges }) {
