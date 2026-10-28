@@ -29,6 +29,7 @@ import Breaks from './hr/Breaks.jsx'
 import LiveBoard from './hr/LiveBoard.jsx'
 import Leave from './hr/Leave.jsx'
 import Shifts from './hr/Shifts.jsx'
+import Payroll from './hr/Payroll.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -371,6 +372,7 @@ const BUILT = {
   liveboard: LiveBoard,
   leave: Leave,
   shifts: Shifts,
+  hrpay: Payroll,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,
