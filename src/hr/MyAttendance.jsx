@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { Empty, Note, Panel, Pill, toast } from '../ui'
+import { Empty, Field, Modal, Note, Panel, Pill, toast } from '../ui'
 import { BreakBar } from './Breaks'
 
 const ftime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -9,10 +9,11 @@ const ST = { online: ['Online', 'green'], break: ['On break', 'amber'], late: ['
 const monthLabel = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
 // My attendance (every employee): clock in and out, take breaks, and see this month.
-export default function MyAttendance({ head }) {
+export default function MyAttendance({ head, onGo }) {
   const [a, setA] = useState(null)
   const [error, setError] = useState(null)
   const [, tick] = useState(0)
+  const [punch, setPunch] = useState(false)
   const put = s => setA({ ...s, fetched: Date.now() })
   const load = useCallback(() => apiGet('/api/hr/me/attendance').then(s => setA({ ...s, fetched: Date.now() }), setError), [])
   useEffect(() => { load() }, [load])
@@ -72,7 +73,7 @@ export default function MyAttendance({ head }) {
           </div>
         </Panel>
         <div className="stack">
-          <Note>Leave balances and requests are added in the next HR step.</Note>
+          <div className="btns"><button className="btn soft" onClick={() => onGo('leave')}>Request leave</button><button className="btn soft" onClick={() => setPunch(true)}>Fix a missed clock-in or clock-out</button></div>
           <Panel title={d.toLocaleDateString('en-US', { month: 'long' })}>
             <div className="tw"><div className="cal" style={{ minWidth: 520 }}>
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => <div className="dh" key={x}>{x}</div>)}
@@ -85,6 +86,20 @@ export default function MyAttendance({ head }) {
           </Panel>
         </div>
       </div>
+      {punch && (
+        <Modal title="Fix a missed punch" submit="Send to HR" onClose={() => setPunch(false)} onSubmit={async v => {
+          if (!v.date || !v.time) return 'Choose the day and the time.'
+          await apiPost('/api/hr/me/punch', { date: v.date, kind: v.kind, time: v.time, reason: v.reason.trim() })
+          toast('Request sent to HR')
+        }}>
+          <div className="kv2">
+            <Field label="Day"><input className="inp" type="date" name="date" defaultValue={new Date(Date.now() - 86400000).toISOString().slice(0, 10)} /></Field>
+            <Field label="Which punch"><select className="inp" name="kind"><option value="in">Clock-in</option><option value="out">Clock-out</option></select></Field>
+          </div>
+          <Field label="Time (India time)"><input className="inp" type="time" name="time" /></Field>
+          <Field label="Why was it missed? *"><input className="inp" name="reason" placeholder="e.g. Forgot to clock out" /></Field>
+        </Modal>
+      )}
     </>
   )
 }

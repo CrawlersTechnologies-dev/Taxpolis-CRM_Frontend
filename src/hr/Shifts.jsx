@@ -1,50 +1,56 @@
-import { useState } from 'react'
-import { useDemo } from '../demo/store'
-import { staffName } from '../demo/cases'
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, apiPost, apiPut } from '../api'
 import { DataTable } from '../demo/parts'
-import { Empty, Panel, toast } from '../ui'
+import { Empty, Note, Panel, toast } from '../ui'
 
-// Shifts and location (demo data): shift times per team, missed punch requests and the office-network rule.
+const fdate = t => new Date(t + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+// Shifts and missed punch requests. Lateness is counted from each team's shift start (10 minutes' grace).
 export default function Shifts({ head }) {
-  const [shifts, setShifts] = useDemo('hrShifts')
-  const [punches, setPunches] = useDemo('hrPunch')
-  const [loc, setLoc] = useDemo('hrLoc')
-  const [draft, setDraft] = useState(shifts)
-  const edit = (r, c, v) => setDraft(d => d.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)))
-  const decide = (p, ok) => { setPunches(l => l.filter(x => x.id !== p.id)); toast(ok ? 'Punch corrected · attendance updated' : 'Request rejected') }
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  const [draft, setDraft] = useState(null)
+  const load = useCallback(() => apiGet('/api/hr/shifts').then(x => { setD(x); setDraft(x.shifts) }, setError), [])
+  useEffect(() => { load() }, [load])
+
+  if (error) return <>{head()}<Empty title="Couldn’t load shifts">{error.message}</Empty></>
+  if (!d || !draft) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
+  const edit = (i, k, v) => setDraft(rows => rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+  const save = async () => {
+    try { await apiPut('/api/hr/shifts', draft.map(({ team, start, end, days }) => ({ team, start, end, days }))); toast('Shifts saved'); load() } catch (e) { toast(e.message) }
+  }
+  const decide = async (p, approve) => {
+    try { await apiPost(`/api/hr/punch/${p.id}/decide`, { approve }); toast(approve ? 'Punch corrected · attendance updated' : 'Request rejected'); load() } catch (e) { toast(e.message) }
+  }
 
   return (
     <>
       {head()}
       <Panel title="Shift setup" flush>
         <div className="tw"><table className="t">
-          <thead><tr><th>Team</th><th>Shift (IST)</th><th>US time</th><th>Days</th></tr></thead>
+          <thead><tr><th>Team</th><th>Starts (India)</th><th>Ends (India)</th><th>Days</th><th>US Central time</th></tr></thead>
           <tbody>
             {draft.map((s, i) => (
-              <tr key={s[0]}>
-                <td><span className="nm">{s[0]}</span></td>
-                {[1, 2, 3].map(j => <td key={j}><input className="inp" aria-label={`${s[0]} column ${j}`} value={s[j]} onChange={e => edit(i, j, e.target.value)} style={{ height: 32, minWidth: 120 }} /></td>)}
+              <tr key={s.team}>
+                <td><span className="nm">{s.team}</span></td>
+                <td><input className="inp" type="time" aria-label={s.team + ' start'} value={s.start} onChange={e => edit(i, 'start', e.target.value)} style={{ height: 32, minWidth: 120 }} /></td>
+                <td><input className="inp" type="time" aria-label={s.team + ' end'} value={s.end} onChange={e => edit(i, 'end', e.target.value)} style={{ height: 32, minWidth: 120 }} /></td>
+                <td><select className="inp" aria-label={s.team + ' days'} value={s.days} onChange={e => edit(i, 'days', e.target.value)} style={{ height: 32 }}>{['Mon-Fri', 'Mon-Sat', 'Mon-Sun'].map(x => <option key={x}>{x}</option>)}</select></td>
+                <td className="muted">{d.shifts[i].us}</td>
               </tr>
             ))}
           </tbody>
         </table></div>
-        <div style={{ padding: '12px 16px 4px' }}><button className="btn pri sm" onClick={() => { setShifts(draft); toast('Shifts saved') }}>Save shifts</button></div>
+        <div style={{ padding: '12px 16px 4px' }}><button className="btn pri sm" onClick={save}>Save shifts</button></div>
       </Panel>
       <div style={{ height: 16 }} />
-      <div className="grid g2">
-        {punches.length ? <DataTable title="Missed punch requests" rows={punches} cols={[
-          { h: 'Employee', cell: p => <span className="nm">{staffName(p.uid)}</span> }, { h: 'Date', cell: p => p.date }, { h: 'Requested', cell: p => p.req },
-          { h: 'Reason', cell: p => <span className="muted">{p.why}</span> },
-          { h: '', cell: p => <span className="btns"><button className="btn xs pri" onClick={() => decide(p, true)}>Approve</button><button className="btn xs" onClick={() => decide(p, false)}>Reject</button></span> }]} />
-          : <Panel title="Missed punch requests"><Empty title="No requests" /></Panel>}
-        <Panel title="Location restriction">
-          <div className="kv">
-            <div className="row sb"><span className="fg2">Block clock-in outside office network</span>
-              <label className="sw"><input type="checkbox" checked={loc.block} aria-label="Block clock-in outside office network" onChange={e => { setLoc({ block: e.target.checked }); toast('Saved') }} /><span /></label></div>
-            <div><div className="k">Approved remote exceptions</div><div className="v" style={{ fontWeight: 500 }}>Rahul M. (until Oct 30) · Nandini P. (Oct 28)</div></div>
-          </div>
-        </Panel>
-      </div>
+      {d.punches.length ? <DataTable title="Missed punch requests" rows={d.punches} cols={[
+        { h: 'Employee', cell: p => <span className="nm">{p.name}</span> }, { h: 'Date', cell: p => fdate(p.date) },
+        { h: 'Requested', cell: p => `Clock-${p.kind} ${p.time} IST` }, { h: 'Reason', cell: p => <span className="muted">{p.reason}</span> },
+        { h: '', cell: p => <span className="btns"><button className="btn xs pri" onClick={() => decide(p, true)}>Approve</button><button className="btn xs" onClick={() => decide(p, false)}>Reject</button></span> }]} />
+        : <Panel title="Missed punch requests"><Empty title="No requests" /></Panel>}
+      <div style={{ height: 16 }} />
+      <Note>Blocking clock-in outside the office network is added when the system goes live, once the office address is known.</Note>
     </>
   )
 }

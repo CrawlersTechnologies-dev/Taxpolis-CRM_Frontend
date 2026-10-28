@@ -27,6 +27,8 @@ import Employees, { EmployeeProfile } from './hr/Employees.jsx'
 import MyAttendance from './hr/MyAttendance.jsx'
 import Breaks from './hr/Breaks.jsx'
 import LiveBoard from './hr/LiveBoard.jsx'
+import Leave from './hr/Leave.jsx'
+import Shifts from './hr/Shifts.jsx'
 import { DemoBanner } from './demo/parts.jsx'
 import { DEMO, DEMO_DETAIL } from './demo/screens.js'
 import HomeScreen from './HomeScreen.jsx'
@@ -367,6 +369,8 @@ const BUILT = {
   hrme: MyAttendance,
   hrbreak: Breaks,
   liveboard: LiveBoard,
+  leave: Leave,
+  shifts: Shifts,
   cases: CaseTracker,
   review: Review,
   cpadesk: CpaDesk,

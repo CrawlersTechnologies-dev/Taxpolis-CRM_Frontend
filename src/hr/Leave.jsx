@@ -1,68 +1,70 @@
-import { useState } from 'react'
-import { LEAVE_QUOTA, leaveUsed } from '../demo/hr'
+import { useCallback, useEffect, useState } from 'react'
+import { apiGet, apiPost } from '../api'
 import { DataTable } from '../demo/parts'
 import { Empty, Field, Note, Panel, Pill, toast } from '../ui'
-import { dateInput, useHr } from './shared'
 
-const fmt = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const range = l => (fmt(l.from) === fmt(l.to) ? fmt(l.from) : `${fmt(l.from)} → ${fmt(l.to)}`)
+const fmt = t => new Date(t + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const range = l => (l.from === l.to ? fmt(l.from) : `${fmt(l.from)} → ${fmt(l.to)}`)
 const TONE = { approved: 'green', rejected: 'red', pending: 'amber' }
-const isPeak = ts => [2, 3].includes(new Date(ts).getMonth()) // March and April
+const plus = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 
-// Leave (demo data): request leave, see balances, and approve team requests.
-export default function Leave({ head, me }) {
-  const hr = useHr(me)
-  const [f, setF] = useState({ type: 'Casual', from: dateInput(Date.now() + 7 * 86400000), to: dateInput(Date.now() + 7 * 86400000), half: false })
-  const mgr = ['hr', 'owner'].includes(me.role)
-  const mine = hr.leaves.filter(l => l.uid === hr.by)
-  const pending = hr.leaves.filter(l => l.status === 'pending')
-  const peak = isPeak(new Date(f.from).getTime())
+// Leave: request leave, see balances, and approve team requests.
+export default function Leave({ head }) {
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  const [f, setF] = useState({ kind: 'Casual', from: plus(7), to: plus(7), half: false, reason: '' })
+  const load = useCallback(() => apiGet('/api/hr/leave').then(setD, setError), [])
+  useEffect(() => { load() }, [load])
 
-  const submit = e => {
+  if (error) return <>{head()}<Empty title="Couldn’t load leave">{error.message}</Empty></>
+  if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
+
+  const peak = d.peak_months.includes(new Date(f.from + 'T00:00:00').getMonth() + 1)
+  const submit = async e => {
     e.preventDefault()
     if (f.to < f.from) return toast('End date is before the start date', 'alert')
-    const from = new Date(f.from).getTime(), to = new Date(f.to).getTime()
-    const days = f.half ? 0.5 : Math.round((to - from) / 86400000) + 1
-    hr.setLeaves(l => [{ id: 'LV-' + (l.length + 1), uid: hr.by, type: f.type, from, to, days, half: f.half, reason: '', status: 'pending', reqAt: Date.now(), peak: isPeak(from) }, ...l])
-    toast('Request sent to your manager')
+    try { await apiPost('/api/hr/leave', { kind: f.kind, from_date: f.from, to_date: f.half ? f.from : f.to, half: f.half, reason: f.reason }); toast('Request sent to HR'); load() } catch (err) { toast(err.message) }
   }
-  const decide = (l, ok) => {
-    hr.setLeaves(list => list.map(x => (x.id === l.id ? { ...x, status: ok ? 'approved' : 'rejected' } : x)))
-    hr.audit(`Leave ${ok ? 'approved' : 'rejected'}`, `${hr.name(l.uid)} · ${range(l)}`)
-    toast(ok ? 'Approved · balance updated' : 'Request rejected')
+  const decide = async (l, approve) => {
+    try { await apiPost(`/api/hr/leave/${l.id}/decide`, { approve }); toast(approve ? 'Approved · balance updated' : 'Request rejected'); load() } catch (err) { toast(err.message) }
   }
+
   return (
     <>
       {head()}
-      <div className="grid g12">
-        <Panel title="Request leave">
-          <form className="kv" onSubmit={submit}>
-            <Field label="Leave type"><select className="inp" value={f.type} onChange={e => setF({ ...f, type: e.target.value })}>{Object.keys(LEAVE_QUOTA).map(t => <option key={t}>{t}</option>)}</select></Field>
-            <div className="kv2">
-              <Field label="From"><input className="inp" type="date" value={f.from} onChange={e => setF({ ...f, from: e.target.value, to: f.to < e.target.value ? e.target.value : f.to })} /></Field>
-              <Field label="To"><input className="inp" type="date" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} /></Field>
-            </div>
-            <label className="cb"><input type="checkbox" className="chk" checked={f.half} onChange={e => setF({ ...f, half: e.target.checked })} /> Half-day</label>
-            {peak ? <Note icon="alert" tone="bad">Peak season: leave is limited to one person per team per day. Your manager may suggest other dates.</Note>
-              : <Note icon="check" tone="ok">No clash: 2 of 9 teammates off that day.</Note>}
-            <button className="btn pri" type="submit">Submit request</button>
-          </form>
-        </Panel>
-        <div className="stack">
-          <DataTable dense title="My balances" rows={Object.entries(LEAVE_QUOTA).map(([k, q]) => ({ id: k, k, q, u: leaveUsed(hr.leaves, hr.by, k) }))} cols={[
-            { h: 'Type', cell: r => r.k }, { h: 'Quota', r: true, cell: r => <span className="num">{r.q}</span> },
-            { h: 'Used', r: true, cell: r => <span className="num">{r.u}</span> }, { h: 'Left', r: true, cell: r => <span className="num b">{r.q - r.u}</span> }]} />
-          <DataTable title="My requests" rows={mine} empty="No requests yet" cols={[
-            { h: 'Type', cell: l => l.type + (l.half ? ' · half' : '') }, { h: 'Dates', cell: range },
-            { h: 'Status', cell: l => <Pill tone={TONE[l.status]}>{l.status}</Pill> }]} />
+      {!d.has_record && <Note icon="alert">HR has not set up your employee record yet, so you can’t request leave. Ask HR to add you in HR → Employees.</Note>}
+      {d.has_record && (
+        <div className="grid g12">
+          <Panel title="Request leave">
+            <form className="kv" onSubmit={submit}>
+              <Field label="Leave type"><select className="inp" value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{Object.keys(d.quota).map(t => <option key={t}>{t}</option>)}</select></Field>
+              <div className="kv2">
+                <Field label="From"><input className="inp" type="date" value={f.from} onChange={e => setF({ ...f, from: e.target.value, to: f.to < e.target.value ? e.target.value : f.to })} /></Field>
+                <Field label="To"><input className="inp" type="date" value={f.half ? f.from : f.to} disabled={f.half} onChange={e => setF({ ...f, to: e.target.value })} /></Field>
+              </div>
+              <label className="cb"><input type="checkbox" className="chk" checked={f.half} onChange={e => setF({ ...f, half: e.target.checked })} /> Half-day</label>
+              <Field label="Reason (optional)"><input className="inp" value={f.reason} maxLength={300} onChange={e => setF({ ...f, reason: e.target.value })} /></Field>
+              {peak && <Note icon="alert" tone="bad">Peak season (March and April): only one person per team can be off on a day. HR may ask for other dates.</Note>}
+              <button className="btn pri" type="submit">Submit request</button>
+            </form>
+          </Panel>
+          <div className="stack">
+            <DataTable dense title="My balances (this year)" rows={d.balances.map(b => ({ ...b, id: b.kind }))} cols={[
+              { h: 'Type', cell: r => r.kind }, { h: 'Quota', r: true, cell: r => <span className="num">{r.quota}</span> },
+              { h: 'Used', r: true, cell: r => <span className="num">{r.used}</span> }, { h: 'Left', r: true, cell: r => <span className="num b">{r.left}</span> }]} />
+            <DataTable title="My requests" rows={d.mine} empty="No requests yet" cols={[
+              { h: 'Type', cell: l => l.kind + (l.half ? ' · half' : '') }, { h: 'Dates', cell: range }, { h: 'Days', cell: l => <span className="num">{l.days}</span> },
+              { h: 'Status', cell: l => <Pill tone={TONE[l.status]}>{l.status}</Pill> }]} />
+          </div>
         </div>
-      </div>
-      {mgr && (
+      )}
+      {d.is_manager && (
         <div style={{ marginTop: 16 }}>
-          {pending.length ? <DataTable title="Pending approvals" rows={pending} cols={[
-            { h: 'Employee', cell: l => <span className="nm">{hr.name(l.uid)}</span> }, { h: 'Type', cell: l => l.type + (l.half ? ' · half' : '') }, { h: 'Dates', cell: range },
-            { h: 'Team clash', cell: l => (l.peak || isPeak(l.from) ? <Pill tone="red">Peak-season block</Pill> : <Pill tone="green">No clash</Pill>) },
-            { h: '', r: true, cell: l => <span className="btns" style={{ justifyContent: 'flex-end' }}><button className="btn xs pri" onClick={() => decide(l, true)}>Approve</button><button className="btn xs" onClick={() => decide(l, false)}>Reject</button></span> }]} />
+          {d.pending.length ? <DataTable title="Pending approvals" rows={d.pending} cols={[
+            { h: 'Employee', cell: l => <span className="nm">{l.name}</span> }, { h: 'Type', cell: l => l.kind + (l.half ? ' · half' : '') }, { h: 'Dates', cell: range },
+            { h: 'Reason', cell: l => <span className="muted">{l.reason || '—'}</span> },
+            { h: 'Team clash', cell: l => (l.blocked ? <Pill tone="red">Peak-season block</Pill> : <Pill tone={l.clash ? 'amber' : 'green'}>{l.clash ? `${l.clash} of ${l.team_size} teammates off` : 'No clash'}</Pill>) },
+            { h: '', r: true, cell: l => <span className="btns" style={{ justifyContent: 'flex-end' }}><button className="btn xs pri" disabled={l.blocked} onClick={() => decide(l, true)}>Approve</button><button className="btn xs" onClick={() => decide(l, false)}>Reject</button></span> }]} />
             : <Panel title="Pending approvals"><Empty title="Nothing to approve" /></Panel>}
         </div>
       )}
