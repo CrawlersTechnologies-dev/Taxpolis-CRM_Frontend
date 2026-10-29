@@ -180,7 +180,7 @@ export default function CasePage({ head, me, onGo, id }) {
       {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run({ api: () => apiPost(`/api/cases/${k.id}/docs/${dialog.flag.id}/review`, { ok: false, remark: r }), fn: x => flow.reviewDoc(x, dialog.flag.id, false, r) }, dialog.flag.name + ' flagged')} />}
       {dialog?.view && <ViewDoc doc={dialog.view} k={k} onClose={() => setDialog(null)} />}
       {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run({ api: () => apiPost(`/api/cases/${k.id}/docs`, { name: n }), fn: x => flow.addDoc(x, n, by) }, n + ' added · client notified')} />}
-      {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run(x => flow.pay(x, a, m, by), 'Payment recorded')} />}
+      {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run({ api: () => apiPost(`/api/cases/${k.id}/payments`, { amount: a, method: m }), fn: x => flow.pay(x, a, m, by) }, 'Payment recorded')} />}
     </>
   )
 }
@@ -211,7 +211,7 @@ function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog 
         <div className="big" style={{ margin: '8px 0' }}>{money(invTotal(k) - invPaid(k), 1)}</div>
         <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>The client pays in the portal. Status updates automatically.{k.invoice.reminders ? ` ${k.invoice.reminders} reminder(s) sent.` : ''}</div>
         <div className="btns">
-          <button className="btn sm" onClick={() => run(x => flow.remind(x, by), 'Reminder sent')}>Send reminder</button>
+          <button className="btn sm" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/invoice/remind`), fn: x => flow.remind(x, by) }, 'Reminder sent')}>Send reminder</button>
           <button className="btn sm soft" onClick={() => setDialog({ pay: true })}>Record payment</button>
         </div>
       </Panel>
@@ -397,20 +397,29 @@ function Billing({ k, run, by }) {
       <Field label="Send by"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Email + portal', 'WhatsApp + portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
         if (!(discount >= 0 && discount < fee)) return toast('Discount must be less than the fee', 'alert')
-        run(x => flow.shareInvoice(x, discount, ch, by), 'Invoice shared with ' + k.clientName)
+        run({ api: () => apiPost(`/api/cases/${k.id}/invoice`, { discount, channel: ch }), fn: x => flow.shareInvoice(x, discount, ch, by) }, 'Invoice shared with ' + k.clientName)
       }}>Send payment link</button>
     </Panel>
   )
 }
 
 function ConfirmPayment({ k, run, by }) {
+  const [cpaList, setCpaList] = useState(CPAS)
   const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
+  useEffect(() => {
+    apiGet('/api/cases/meta').then(res => {
+      if (res?.cpas?.length) {
+        setCpaList(res.cpas)
+        setCpa(res.cpas.some(c => c.id === k.reviewCpa) ? k.reviewCpa : res.cpas[0].id)
+      }
+    }, () => {})
+  }, [])
   const p = k.invoice.payments[k.invoice.payments.length - 1]
   return (
     <Panel title="Confirm payment and assign CPA">
       <Note icon="check" tone="ok">{money(invPaid(k), 1)} received {ago(p.t)} · {p.method}</Note>
-      <Field label="Assign CPA for filing"><select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{CPAS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => run(x => flow.confirmPayment(x, cpa, by), 'Assigned to ' + staffName(cpa) + ' for filing')}>Confirm payment &amp; assign</button>
+      <Field label="Assign CPA for filing"><select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/confirm-payment`, { cpa }), fn: x => flow.confirmPayment(x, cpa, by) }, 'Assigned to ' + (cpaList.find(c => c.id === cpa)?.name || staffName(cpa)) + ' for filing')}>Confirm payment &amp; assign</button>
     </Panel>
   )
 }
