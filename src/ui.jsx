@@ -106,7 +106,7 @@ export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose,
     try {
       const result = await onSubmit(values)
       if (typeof result === 'string') setError(result)
-      else close()
+      else if (result !== false) close() // returning false keeps the form open (a multi-step form moving on)
     } catch (err) {
       setError(err.message)
     } finally {

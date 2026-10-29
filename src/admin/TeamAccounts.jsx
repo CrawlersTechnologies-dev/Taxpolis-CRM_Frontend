@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
+import { apiGet, apiPost, apiPut } from '../api'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
@@ -15,9 +15,17 @@ export default function TeamAccounts({ head, me }) {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [adding, setAdding] = useState(false)
+  const [policy, setPolicy] = useState(null)
+  const [resetting, setResetting] = useState(null)
 
-  const load = useCallback(() => apiGet('/api/staff').then(setData, setError), [])
+  const load = useCallback(() => {
+    apiGet('/api/staff').then(setData, setError)
+    apiGet('/api/admin/security').then(setPolicy, () => {})
+  }, [])
   useEffect(() => { load() }, [load])
+  const flip = async on => {
+    try { setPolicy(await apiPut('/api/admin/security', { require_totp: on })); toast(on ? 'Everyone must now use the authenticator app at their next sign-in' : 'The authenticator app is optional again', 'shield') } catch (e) { toast(e.message) }
+  }
 
   const actions = <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />New account</button>
   if (error) return <>{head()}<Empty title="Couldn’t load team accounts">{error.message}</Empty></>
@@ -52,6 +60,18 @@ export default function TeamAccounts({ head, me }) {
           ))}
         </div>
       </div>
+      {policy && (
+        <Panel title="Authenticator app">
+          <div className="row sb" style={{ gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <div className="b" style={{ fontSize: 14 }}>Require the authenticator app for all staff</div>
+              <div className="muted" style={{ fontSize: 12.5 }}>{policy.enrolled} of {policy.staff} active staff have set it up. When this is on, anyone without it sets it up at their next sign-in, after Google and the emailed code.</div>
+            </div>
+            <label className="sw"><input type="checkbox" aria-label="Require the authenticator app" checked={policy.require_totp} onChange={e => flip(e.target.checked)} /><span /></label>
+          </div>
+        </Panel>
+      )}
+      <div style={{ height: 14 }} />
       <Panel flush>
         {rows.length ? (
           <div className="tw"><table className="t">
@@ -71,11 +91,12 @@ export default function TeamAccounts({ head, me }) {
                     </span></td>
                     <td>{p.role_label}</td>
                     <td><Pill tone={STATUS_PILL[p.status][1]}>{STATUS_PILL[p.status][0]}</Pill></td>
-                    <td>{signIn ? <Pill tone={signIn[1]}>{signIn[0]}</Pill> : <Pill>Not set up</Pill>}</td>
+                    <td>{signIn ? <Pill tone={signIn[1]}>{signIn[0]}</Pill> : <Pill>Not set up</Pill>}{p.authenticator && <> <Pill tone="blue">+ Authenticator</Pill></>}</td>
                     <td><span className="muted">{p.last_sign_in && p.status === 'active' ? ago(p.last_sign_in) : '—'}</span></td>
                     <td className="r">
                       {self ? <span className="muted" style={{ fontSize: 12 }}>You</span> : (
                         <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                          {p.authenticator && <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>}
                           <button className="btn xs" onClick={later('Editing staff')}>Edit</button>
                           {p.status !== 'deactivated' && <button className="btn xs ghost" onClick={later('Deactivating staff')}>Deactivate</button>}
                         </span>
@@ -88,6 +109,15 @@ export default function TeamAccounts({ head, me }) {
           </table></div>
         ) : <Empty title={query || status ? 'No accounts match' : 'No team accounts yet'} />}
       </Panel>
+      {resetting && (
+        <Modal title={'Reset authenticator · ' + resetting.full_name} submit="Reset" danger onClose={() => setResetting(null)} onSubmit={async () => {
+          await apiPost(`/api/staff/${resetting.id}/reset-totp`, {})
+          toast(resetting.full_name + ' can set up a new authenticator at their next sign-in', 'shield')
+          load()
+        }}>
+          <div className="fg2" style={{ fontSize: 13 }}>Use this when {resetting.full_name} has lost their phone. Their authenticator app and recovery codes are removed. {policy?.require_totp ? 'They will be asked to set it up again at their next sign-in.' : 'They can set it up again from the Security menu.'} This is recorded in the audit log.</div>
+        </Modal>
+      )}
       {adding && <AddStaff roles={data.roles} onClose={() => setAdding(false)} onAdded={p => {
         toast(`${p.full_name} added · they can sign in with Google now`)
         load()

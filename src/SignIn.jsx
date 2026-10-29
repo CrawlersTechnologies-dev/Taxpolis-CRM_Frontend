@@ -5,6 +5,7 @@ import AuthLayout from './AuthLayout.jsx'
 import ClientSignIn, { useMagicLink } from './ClientSignIn.jsx'
 import GoogleButton from './GoogleButton.jsx'
 import OtpInput from './OtpInput.jsx'
+import TotpStep from './TotpStep.jsx'
 import { Icon, toast } from './ui'
 
 export default function SignIn() {
@@ -14,6 +15,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false)
   const [googleError, setGoogleError] = useState('')
   const [codeSent, setCodeSent] = useState(null) // after Google: where the code went
+  const [second, setSecond] = useState(null) // after the emailed code: the authenticator step
   const staff = mode === 'staff'
 
   // Google said who this is; Django checks it and emails a code (no login yet).
@@ -30,7 +32,8 @@ export default function SignIn() {
     }
   }
 
-  if (codeSent) return <EmailCode sent={codeSent} onBack={() => setCodeSent(null)} onResent={setCodeSent} />
+  if (second) return <TotpStep step={second} onBack={() => { setSecond(null); setCodeSent(null) }} />
+  if (codeSent) return <EmailCode sent={codeSent} onBack={() => setCodeSent(null)} onResent={setCodeSent} onSecond={setSecond} />
   if (link.token) return <AuthLayout><h1>Signing you in…</h1><p className="lede">One moment.</p></AuthLayout>
   if (!staff) return <ClientSignIn initialError={link.error} onStaff={() => { setMode('staff'); setGoogleError('') }} />
 
@@ -65,7 +68,7 @@ export default function SignIn() {
 
 // "Check your email": the 6-digit code Django emailed after Google sign-in.
 // A right code gives Django's login token, and App opens the CRM.
-function EmailCode({ sent, onBack, onResent }) {
+function EmailCode({ sent, onBack, onResent, onSecond }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -86,7 +89,8 @@ function EmailCode({ sent, onBack, onResent }) {
     setError('')
     try {
       const r = await apiPost('/api/auth/verify-otp/', { challenge_id: sent.challenge_id, code: entered })
-      setToken(r.token)
+      if (r.token) setToken(r.token)
+      else onSecond(r) // the authenticator app comes next
     } catch (err) {
       setCode('')
       setShake(false)

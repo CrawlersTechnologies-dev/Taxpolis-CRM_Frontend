@@ -35,6 +35,7 @@ import Appraisals from './hr/Appraisals.jsx'
 import Letters from './hr/Letters.jsx'
 import MyHr from './hr/MyHr.jsx'
 import HrOverview from './hr/Overview.jsx'
+import Security from './Security.jsx'
 import ClientCase from './portal/ClientCase.jsx'
 import ClientDetails from './portal/ClientDetails.jsx'
 import ClientHelp from './portal/ClientHelp.jsx'
@@ -218,6 +219,7 @@ export default function Shell({ me, onSignOut }) {
 }
 
 function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
+  const [security, setSecurity] = useState(false)
   const toggleTheme = () => {
     const rt = document.documentElement
     const cur = rt.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
@@ -260,10 +262,12 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
             <div className="mi"><b style={{ display: 'block', fontWeight: 600 }}>{me.full_name}</b>
               <small className="muted">{me.email} · {me.role_label}</small></div>
             <div className="sep" />
+            {me.is_staff_member && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}
             <button onClick={onSignOut}><Icon name="x" />Sign out</button>
           </div>
         </Dropdown>
       </div>
+      {security && <Security onClose={() => setSecurity(false)} />}
     </header>
   )
 }
