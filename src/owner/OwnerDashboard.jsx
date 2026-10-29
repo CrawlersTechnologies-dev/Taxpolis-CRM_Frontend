@@ -3,14 +3,16 @@ import { apiGet } from '../api'
 import { Kpis } from '../demo/parts'
 import { Empty, Icon, Note, Panel, Pill } from '../ui'
 
-function Bars({ rows, tone }) {
+function Bars({ rows, tone, fmt }) {
   const max = Math.max(1, ...rows.map(r => r[1]))
   return rows.map(([l, v]) => (
-    <div className="hbar" key={l}><span className="fg2">{l}</span><div className={'bar ' + tone}><i style={{ width: Math.round(v / max * 100) + '%' }} /></div><span className="num b" style={{ textAlign: 'right' }}>{v}</span></div>
+    <div className="hbar" key={l}><span className="fg2">{l}</span><div className={'bar ' + tone}><i style={{ width: Math.round(v / max * 100) + '%' }} /></div><span className="num b" style={{ textAlign: 'right' }}>{fmt ? fmt(v) : v}</span></div>
   ))
 }
 
-// Owner dashboard: leads, cases and exceptions across every team. Revenue joins this screen when Billing is built.
+const usd = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 })
+
+// Owner dashboard: revenue, leads, cases and exceptions across every team.
 export default function OwnerDashboard({ head, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -28,7 +30,9 @@ export default function OwnerDashboard({ head, onGo }) {
   return (
     <>
       {head(actions)}
-      {!d.billing_connected && <Note>Revenue, outstanding invoices and the weekly revenue chart appear here once Billing is built.</Note>}
+      <Kpis items={[{ l: 'Revenue this month', v: usd(d.revenue.month), d: `${usd(d.revenue.week)} this week` },
+        { l: 'Outstanding', v: usd(d.revenue.outstanding), d: `${d.revenue.outstanding_count} invoices · ${d.revenue.overdue} overdue` },
+        { l: 'Payments to confirm', v: d.revenue.to_confirm, d: 'Billing assigns the CPA' }]} />
       <Kpis items={[{ l: 'Leads → cases', v: `${k.leads} → ${k.cases}`, d: `${k.conversion}% conversion` }, { l: 'Open cases', v: k.open_cases, d: `${k.overdue_cases} overdue` },
         { l: 'Tickets open', v: k.tickets_open }, { l: 'Avg cycle time', v: k.cycle_days != null ? k.cycle_days + ' d' : '—', d: 'link → closed' }]} />
       <div className="grid g21">
@@ -49,6 +53,10 @@ export default function OwnerDashboard({ head, onGo }) {
           ) : <Empty title="No exceptions">Everything is on track.</Empty>}
         </Panel>
       </div>
+      <Panel title="Money received per week" right={<span className="muted" style={{ fontSize: 12 }}>last 8 weeks · {usd(d.revenue.total)} in total</span>}>
+        {d.revenue.total > 0 ? <Bars rows={d.revenue.chart.map(w => [w.label, w.amount])} tone="ok" fmt={usd} /> : <Empty title="No payments yet">Payments appear here as Billing records them or clients pay by card.</Empty>}
+      </Panel>
+      <div style={{ height: 16 }} />
       <div className="grid g2">
         <Panel title="Cases opened by agent">{d.by_agent.length ? <Bars rows={d.by_agent.map(a => [a.name, a.n])} tone="ok" /> : <Empty title="No cases yet" />}</Panel>
         <Panel title="Leads">
