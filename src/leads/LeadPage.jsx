@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { LeadFields, checkLead } from './LeadForm.jsx'
+import ReferredBy from '../billing/ReferredBy.jsx'
 import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 import ProtectedPanel from './ProtectedPanel.jsx'
 import StatusPicker from './StatusPicker.jsx'
@@ -165,6 +166,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
               <Pill tone={lead.consent_whatsapp ? 'green' : 'red'}>WhatsApp</Pill>
               <Pill tone={lead.consent_sms ? 'green' : 'red'}>SMS</Pill>
             </div></div>
+            <ReferredBy lead={lead} />
             <div><div className="k">Notes</div><div className="v" style={{ fontWeight: 500 }}>{lead.notes || '—'}</div></div>
           </div>
         </Panel>

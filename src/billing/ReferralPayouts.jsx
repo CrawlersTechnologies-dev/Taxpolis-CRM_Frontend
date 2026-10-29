@@ -1,73 +1,65 @@
-import { useState } from 'react'
-import { useDemo } from '../demo/store'
-import { CASE_ST, LEAD_ST } from '../demo/people'
-import { money } from '../demo/cases'
+import { useEffect, useState } from 'react'
+import { apiGet, apiPost, apiPut } from '../api'
 import { DataTable, Kpis } from '../demo/parts'
-import { Field, Modal, Note, Pill, toast } from '../ui'
+import { Empty, Field, Modal, Note, Pill, toast } from '../ui'
 
 const REF_ST = { pending: ['Pending', 'amber'], earned: ['Earned · unpaid', 'blue'], paid: ['Paid', 'green'], not_eligible: ['Not eligible', ''] }
-const CONFIRMED = ['in_progress', 'esign', 'verified', 'filed', 'closed']
+const money = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
 
-// Referral payouts (demo data): a reward is earned once the referred client's payment is confirmed.
+// Referral payouts: a reward is earned once the referred client's payment is confirmed; Billing marks it paid after paying the person.
 export default function ReferralPayouts({ head, me }) {
-  const [leads] = useDemo('leads')
-  const [cases] = useDemo('cases')
-  const [rule, setRule] = useDemo('refRule')
-  const [paid, setPaid] = useDemo('refPaid')
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
-  const canEdit = ['owner', 'billing'].includes(me.role)
+  const load = () => apiGet('/api/billing/referrals').then(setD, setError)
+  useEffect(() => { load() }, [])
 
-  const rows = leads.filter(l => l.referredBy).map(l => {
-    const ref = cases.find(k => k.id === l.referredBy)
-    const k = cases.find(c => c.leadId === l.id)
-    const confirmed = k && CONFIRMED.includes(k.status)
-    const state = confirmed ? (paid.includes(l.id) ? 'paid' : 'earned') : ['not_interested', 'dnc', 'wrong'].includes(l.status) ? 'not_eligible' : 'pending'
-    return { id: l.id, lead: l, ref, k, state }
-  }).filter(r => r.ref)
-  const sum = list => list.length * rule.amount
-  const of = st => rows.filter(r => r.state === st)
-  const byRef = Object.values(rows.reduce((m, r) => { (m[r.ref.id] ||= { id: r.ref.id, ref: r.ref, rows: [] }).rows.push(r); return m }, {}))
+  if (error) return <>{head()}<Empty title="Referral payouts aren’t available">{error.message}</Empty></>
+  if (!d) return <>{head()}<div className="skel" style={{ height: 240 }} /></>
 
-  const pay = b => {
-    const ids = b.rows.filter(r => r.state === 'earned').map(r => r.id)
-    setPaid(list => [...list, ...ids])
-    toast('Reward marked paid · client notified')
+  const pay = async b => {
+    try {
+      const r = await apiPost('/api/billing/referrals/pay', { referrer: b.id })
+      toast(r.notified ? `${money(r.paid)} marked paid · ${b.name} emailed` : `${money(r.paid)} marked paid · email could not be sent`)
+      load()
+    } catch (e) { toast(e.message, 'alert') }
   }
-  const actions = canEdit && <button className="btn" onClick={() => setEditing(true)}>Edit referral rule</button>
+  const actions = <button className="btn" onClick={() => setEditing(true)}>Edit referral rule</button>
 
   return (
     <>
       {head(actions)}
-      <Kpis items={[{ l: 'Reward per referral', v: money(rule.amount), d: rule.trigger }, { l: 'Earned · unpaid', v: money(sum(of('earned'))) },
-        { l: 'Pending', v: money(sum(of('pending'))), d: 'referred client hasn’t paid yet' }, { l: 'Paid out', v: money(sum(of('paid'))) }]} />
-      <DataTable title="By referrer" rows={byRef} empty="No referrals yet" cols={[
-        { h: 'Client', cell: b => <span className="nm">{b.ref.clientName}</span> },
-        { h: 'Code', cell: b => <span className="mono">{b.ref.refCode}</span> },
-        { h: 'Referred', r: true, cell: b => <span className="num">{b.rows.length}</span> },
-        { h: 'Successful', r: true, cell: b => <span className="num">{b.rows.filter(r => ['earned', 'paid'].includes(r.state)).length}</span> },
-        { h: 'Pending', r: true, cell: b => <span className="num">{money(sum(b.rows.filter(r => r.state === 'pending')))}</span> },
-        { h: 'Earned (unpaid)', r: true, cell: b => <span className="num b">{money(sum(b.rows.filter(r => r.state === 'earned')))}</span> },
-        { h: 'Paid', r: true, cell: b => <span className="num">{money(sum(b.rows.filter(r => r.state === 'paid')))}</span> },
-        { h: '', cell: b => { const e = b.rows.filter(r => r.state === 'earned'); return e.length ? <button className="btn xs pri" onClick={() => pay(b)}>Mark {money(sum(e))} paid</button> : null } },
+      <Kpis items={[{ l: 'Reward per referral', v: money(d.rule.amount), d: 'paid when the referred client’s payment is confirmed' }, { l: 'Earned · unpaid', v: money(d.totals.earned) },
+        { l: 'Pending', v: money(d.totals.pending), d: 'referred client hasn’t paid yet' }, { l: 'Paid out', v: money(d.totals.paid) }]} />
+      <DataTable title="By referrer" rows={d.by_referrer} empty="No referrals yet. Agents add a referral code on the lead page." cols={[
+        { h: 'Client', cell: b => <span className="nm">{b.name}</span> },
+        { h: 'Code', cell: b => <span className="mono">{b.code}</span> },
+        { h: 'Referred', r: true, cell: b => <span className="num">{b.referred}</span> },
+        { h: 'Successful', r: true, cell: b => <span className="num">{b.successful}</span> },
+        { h: 'Pending', r: true, cell: b => <span className="num">{money(b.pending)}</span> },
+        { h: 'Earned (unpaid)', r: true, cell: b => <span className="num b">{money(b.earned)}</span> },
+        { h: 'Paid', r: true, cell: b => <span className="num">{money(b.paid)}</span> },
+        { h: '', cell: b => (b.earned > 0 ? <button className="btn xs pri" onClick={() => pay(b)}>Mark {money(b.earned)} paid</button> : null) },
       ]} />
       <div style={{ height: 16 }} />
-      <DataTable title="All referred leads" rows={rows} empty="No referred leads" cols={[
-        { h: 'Referred person', cell: r => <span className="nm">{r.lead.name}</span> },
-        { h: 'Referred by', cell: r => r.ref.clientName },
-        { h: 'Lead status', cell: r => (r.k ? <Pill tone={CASE_ST[r.k.status][1]}>{CASE_ST[r.k.status][0]}</Pill> : <Pill tone={LEAD_ST[r.lead.status][1]}>{LEAD_ST[r.lead.status][0]}</Pill>) },
+      <DataTable title="All referred leads" rows={d.rows.map(r => ({ ...r, id: r.lead_id }))} empty="No referred leads" cols={[
+        { h: 'Referred person', cell: r => <span className="nm">{r.name}</span> },
+        { h: 'Referred by', cell: r => r.referrer },
+        { h: 'Lead status', cell: r => <Pill>{r.status_label}</Pill> },
         { h: 'Reward', cell: r => <Pill tone={REF_ST[r.state][1]}>{REF_ST[r.state][0]}</Pill> },
       ]} />
       {editing && (
-        <Modal title="Referral rule" onClose={() => setEditing(false)} onSubmit={v => {
-          if (!(+v.a >= 0) || v.a === '') return 'Enter a reward amount.'
-          setRule(r => ({ ...r, amount: +v.a, defaultCommission: +v.c }))
+        <Modal title="Referral rule" onClose={() => setEditing(false)} onSubmit={async v => {
+          if (v.a === '' || !(+v.a >= 0)) return 'Enter a reward amount.'
+          await apiPut('/api/billing/referrals', { amount: +v.a, commission: +v.c })
           toast('Referral rule saved')
+          load()
         }}>
           <div className="kv2">
-            <Field label="Reward per successful referral ($)"><input className="inp" type="number" min="0" name="a" defaultValue={rule.amount} /></Field>
-            <Field label="Default company commission %"><input className="inp" type="number" min="0" max="100" name="c" defaultValue={rule.defaultCommission} /></Field>
+            <Field label="Reward per successful referral ($)"><input className="inp" type="number" min="0" name="a" defaultValue={d.rule.amount} /></Field>
+            <Field label="Default company commission %"><input className="inp" type="number" min="0" max="100" name="c" defaultValue={d.rule.commission} /></Field>
           </div>
-          <Note icon="info">A referral counts as successful when the referred client’s payment is confirmed by billing.</Note>
+          <Note icon="info">A referral counts as successful when the referred client’s payment is confirmed by billing. Rewards already paid keep the amount they were paid at.</Note>
         </Modal>
       )}
     </>
