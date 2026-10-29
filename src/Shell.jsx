@@ -54,6 +54,7 @@ import ReferralPayouts from './billing/ReferralPayouts.jsx'
 import BillingDialer from './billing/BillingDialer.jsx'
 import LeadIds from './admin/LeadIds.jsx'
 import QuickLinks from './admin/QuickLinks.jsx'
+import ReferralRules from './admin/ReferralRules.jsx'
 import TaxTools from './portal/TaxTools.jsx'
 import Review from './cases/Review.jsx'
 import CpaDesk from './cases/CpaDesk.jsx'
@@ -401,6 +402,7 @@ const BUILT = {
   billdial: BillingDialer,
   leadids: LeadIds,
   qlinks: QuickLinks,
+  refrules: ReferralRules,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools }
