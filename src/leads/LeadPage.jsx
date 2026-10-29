@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { LeadFields, checkLead } from './LeadForm.jsx'
-import { DocLinkModal } from '../cases/DocLink.jsx'
+import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 import ProtectedPanel from './ProtectedPanel.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE } from './leadUtils'
@@ -31,12 +31,17 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   const [meta, setMeta] = useState(null)
   const [error, setError] = useState(null)
   const [dialog, setDialog] = useState(null) // 'edit' | 'notify' | 'lead_id' | 'second' | null
-  const [linkFor, setLinkFor] = useState(null) // the case id a new document link is being made for
+  const [linkFlow, setLinkFlow] = useState(null) // { generate } | { share: { caseId, link } } | { reshare: caseId }
+  const [linkInfo, setLinkInfo] = useState(null) // the live link's state, while documents are being collected
 
   const load = useCallback(() => apiGet(`/api/leads/${id}`).then(setLead, setError), [id])
   useEffect(() => { load(); apiGet('/api/leads/meta').then(setMeta, () => {}) }, [load])
   // The breadcrumb shows the lead's name, like the prototype.
   useEffect(() => { if (lead) onTitle?.(lead.name) }, [lead?.name])
+  useEffect(() => {
+    if (lead?.case?.collecting) apiGet(`/api/cases/${lead.case.id}/doc-link`).then(setLinkInfo, () => setLinkInfo(null))
+    else setLinkInfo(null)
+  }, [lead?.case?.id, lead?.case?.collecting, linkFlow])
 
   if (error) {
     return <>{head()}<Empty title={error.status === 404 ? 'Lead not found' : 'Couldn’t open this lead'}
@@ -51,15 +56,10 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   const contacted = lead.status !== 'new'
   const step = contacted ? 1 : 0
 
-  // Opens the case for this lead (if there isn't one), then makes the secure upload link and shows it.
-  const generateLink = async () => {
-    try {
-      const res = await apiPost(`/api/cases/from-lead/${lead.lead_id}`)
-      setLinkFor(res.id)
-    } catch (err) {
-      toast(err.message, 'alert')
-    }
-  }
+  // First time: choose the return type and documents, then share the link. Once documents are being collected: share a fresh link again.
+  const collecting = !!lead.case?.collecting
+  const generateLink = () => setLinkFlow(collecting ? { reshare: lead.case.id } : { generate: true })
+  const linkLabel = collecting ? 'Share link again' : 'Generate document link'
 
   const sendToProcess = async () => {
     try {
@@ -73,7 +73,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   }
 
   const callBtn = (label, kind = 'pri') => <button className={'btn ' + kind} onClick={later('Calling', 'H')}><Icon name="phone" />{label}</button>
-  const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={generateLink}><Icon name="link" />Generate document link</button>
+  const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={generateLink}><Icon name="link" />{linkLabel}</button>
   const notifyBtn = (kind = '') => <button className={'btn ' + kind} onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>
 
   const actions = <>
@@ -83,7 +83,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
     <button className="btn" onClick={later('Tickets', 'I')}><Icon name="alert" />Raise ticket</button>
     <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
     {can.call && <button className="btn" onClick={later('Calling', 'H')}><Icon name="phone" />Call</button>}
-    {can.link && <button className="btn" onClick={generateLink}><Icon name="link" />Generate document link</button>}
+    {(can.link || (collecting && can.reshare)) && (!lead.case || collecting) && <button className="btn" onClick={generateLink}><Icon name="link" />{linkLabel}</button>}
     {can.to_process && <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>}
     {can.notify && lead.owner && <button className="btn" onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>}
     {can.message && <button className="btn" onClick={() => onGo('conversation/' + lead.lead_id)}><Icon name="msg" />Message</button>}
@@ -100,6 +100,12 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
         <>{notifyBtn('pri')}{can.call && callBtn('Call', '')}</>]
     }
     if (!lead.mine) return [`Assigned to ${lead.owner.name}`, 'Only the assigned agent can work this lead.', null]
+    if (collecting) {
+      const c = lead.case
+      const opened = linkInfo?.exists ? (linkInfo.opens > 0 ? 'opened ' + ago(new Date(linkInfo.last_opened_at).getTime()) : 'not opened yet') : 'no live link'
+      return [`Waiting for ${first} to upload documents`, `${c.docs_uploaded} of ${c.docs_total} uploaded · link ${opened}`,
+        <>{can.to_process && toProcessBtn}{(can.reshare || can.link) && <button className="btn pri" onClick={generateLink}><Icon name="link" />Share link again</button>}{can.notify && notifyBtn('')}</>]
+    }
     if (lead.status === 'dnc') return ['Do not contact', 'This lead asked not to be contacted. Calls and messages are blocked.', null]
     if (lead.status === 'client') return [`${first} is a client`, 'Their case moves them on from here.', null]
     if (['not_interested', 'wrong'].includes(lead.status)) {
@@ -178,7 +184,9 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
         </div>
       </div>
 
-      {linkFor && <DocLinkModal caseId={linkFor} onClose={() => { const id = linkFor; setLinkFor(null); onGo('case/' + id) }} />}
+      {linkFlow?.generate && <GenerateLinkModal lead={lead} onClose={() => setLinkFlow(null)} onMade={made => { setLinkFlow({ share: made }); load() }} />}
+      {linkFlow?.share && <ShareLinkModal caseId={linkFlow.share.caseId} link={linkFlow.share.link} onClose={() => { setLinkFlow(null); load() }} />}
+      {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
       {dialog === 'edit' && (
         <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {
           const problem = checkLead(v)

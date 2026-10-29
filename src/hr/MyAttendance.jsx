@@ -1,36 +1,28 @@
-import { useCallback, useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
-import { Empty, Field, Modal, Note, Panel, Pill, toast } from '../ui'
+import { useEffect, useState } from 'react'
+import { apiPost } from '../api'
+import { DataTable } from '../demo/parts'
+import { Empty, Field, Modal, Panel, Pill, toast } from '../ui'
 import { BreakBar } from './Breaks'
+import { ClockOutModal, ftime, hm, hms, useClock, workedSeconds } from './clock.jsx'
 
-const ftime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-const clock = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':')
 const ST = { online: ['Online', 'green'], break: ['On break', 'amber'], late: ['Late', 'red'], absent: ['Absent', 'red'], off: ['Not clocked in', ''] }
 const monthLabel = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+const fdate = t => new Date(t.length === 10 ? t + 'T00:00:00' : t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const weekday = t => new Date(t + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' })
 
-// My attendance (every employee): clock in and out, take breaks, and see this month.
+// My attendance (every employee): clock in and out, take breaks, see recent days and this month.
 export default function MyAttendance({ head, onGo }) {
-  const [a, setA] = useState(null)
-  const [error, setError] = useState(null)
+  const { clock: a, act } = useClock()
   const [, tick] = useState(0)
-  const [punch, setPunch] = useState(false)
-  const put = s => setA({ ...s, fetched: Date.now() })
-  const load = useCallback(() => apiGet('/api/hr/me/attendance').then(s => setA({ ...s, fetched: Date.now() }), setError), [])
-  useEffect(() => { load() }, [load])
+  const [out, setOut] = useState(false)
+  const [fix, setFix] = useState(null)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t) }, [])
 
-  const act = async (path, body, msg) => {
-    try { put(await apiPost('/api/hr/me/' + path, body || {})); if (msg) toast(msg) } catch (e) { toast(e.message) }
-  }
-
-  if (error) return <>{head()}<Empty title="Attendance isn’t set up for you yet">{error.message}</Empty></>
+  if (a === false) return <>{head()}<Empty title="Attendance isn’t available for your role">Ask your Owner if you think this is a mistake.</Empty></>
   if (!a) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
 
   const onBreak = a.status === 'break'
   const clockedIn = a.clock_in && ['online', 'break', 'late'].includes(a.status)
-  // The server's minutes are as of the last load; keep the seconds ticking in between.
-  const sinceLoad = clockedIn && !onBreak ? Math.floor((Date.now() - a.fetched) / 1000) : 0
-  const worked = a.worked_minutes * 60 + sinceLoad
   const b = a.break
   const d = new Date()
   const first = new Date(d.getFullYear(), d.getMonth(), 1)
@@ -44,6 +36,7 @@ export default function MyAttendance({ head, onGo }) {
     return 'F'
   }
   const label = { P: 'Present', W: 'Week-off', L: 'Late', F: '' }
+  const week = a.recent.filter(r => Date.now() - new Date(r.in).getTime() < 7 * 86400000)
 
   return (
     <>
@@ -55,25 +48,26 @@ export default function MyAttendance({ head, onGo }) {
       </div></div>
       <div className="grid g12">
         <Panel title={'Today · ' + d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}>
-          <div className="row sb"><span className="muted" style={{ fontSize: 12.5 }}>{clockedIn ? 'Clocked in ' + ftime(a.clock_in) : a.status === 'off' && a.clock_in ? 'Clocked out' : 'Not clocked in'}</span><Pill tone={ST[a.status][1]}>{ST[a.status][0]}</Pill></div>
-          <div className="big mono" style={{ fontSize: 38, margin: '8px 0' }}>{clock(worked)}</div>
+          <div className="row sb"><span className="muted" style={{ fontSize: 12.5 }}>{clockedIn ? 'Clocked in ' + ftime(a.clock_in) : 'Not clocked in'}</span><Pill tone={ST[a.status][1]}>{ST[a.status][0]}</Pill></div>
+          <div className="big mono" style={{ fontSize: 38, margin: '8px 0' }}>{hms(workedSeconds(a))}</div>
           <div className="muted" style={{ fontSize: 12, marginBottom: 14 }}>worked today{a.break_minutes ? ` · ${a.break_minutes}m on break` : ''}</div>
           <div className="btns">
             {!clockedIn ? <button className="btn pri" onClick={() => act('clock-in', null, 'Clocked in')}>Clock in</button>
               : <>
-                <button className="btn pri" onClick={() => act('clock-out', null, 'Clocked out')}>Clock out</button>
-                {onBreak ? <button className="btn soft" onClick={() => act('break/end', null, 'Break ended')}>End break</button>
-                  : <select className="inp" style={{ width: 'auto' }} aria-label="Start break" value="" onChange={e => e.target.value && act('break/start', { kind: e.target.value }, e.target.value + ' break started')}>
+                <button className="btn pri" onClick={() => setOut(true)}>Clock out</button>
+                {onBreak ? <button className="btn soft" onClick={() => act('break/end', null, { text: 'Break ended · welcome back', icon: 'play' })}>End break</button>
+                  : <select className="inp" style={{ width: 'auto' }} aria-label="Start break" value="" onChange={e => e.target.value && act('break/start', { kind: e.target.value }, { text: e.target.value + ' break started', icon: 'pause' })}>
                     <option value="">Start break</option><option>Lunch</option><option>Tea</option><option>Other</option></select>}
               </>}
           </div>
           <div className="hr" />
           <div className="kv">
-            <div><div className="k">Shift starts</div><div className="v">{a.shift_start ? a.shift_start + ' IST' : 'Not set by HR'}</div></div>
+            <div><div className="k">Shift</div><div className="v">{a.shift ? a.shift + ' IST' : 'Not set by HR'}</div></div>
+            {a.late_minutes > 0 && <div><div className="k">Today</div><div className="v bad">{a.late_minutes} min late</div></div>}
           </div>
         </Panel>
         <div className="stack">
-          <div className="btns"><button className="btn soft" onClick={() => onGo('leave')}>Request leave</button><button className="btn soft" onClick={() => setPunch(true)}>Fix a missed clock-in or clock-out</button></div>
+          <div className="btns"><button className="btn soft" onClick={() => onGo('leave')}>Request leave</button></div>
           <Panel title={d.toLocaleDateString('en-US', { month: 'long' })}>
             <div className="tw"><div className="cal" style={{ minWidth: 520 }}>
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => <div className="dh" key={x}>{x}</div>)}
@@ -86,18 +80,33 @@ export default function MyAttendance({ head, onGo }) {
           </Panel>
         </div>
       </div>
-      {punch && (
-        <Modal title="Fix a missed punch" submit="Send to HR" onClose={() => setPunch(false)} onSubmit={async v => {
-          if (!v.date || !v.time) return 'Choose the day and the time.'
-          await apiPost('/api/hr/me/punch', { date: v.date, kind: v.kind, time: v.time, reason: v.reason.trim() })
-          toast('Request sent to HR')
+      <div style={{ height: 16 }} />
+      <DataTable title="Recent attendance" sub={`This week: ${hm(week.reduce((s, r) => s + r.worked, 0))} · ${week.filter(r => r.late).length} late`} rows={a.recent.map(r => ({ ...r, id: r.date }))}
+        empty="No attendance yet. Clock in from the button at the top of the screen." cols={[
+          { h: 'Date', cell: r => `${fdate(r.date)} · ${weekday(r.date)}` },
+          { h: 'Clock in', cell: r => ftime(r.in) },
+          { h: 'Clock out', cell: r => (r.out ? ftime(r.out) : <Pill tone="green" dot>Working</Pill>) },
+          { h: 'Breaks', cell: r => <span className="num">{r.break}m</span> },
+          { h: 'Worked', cell: r => <span className="num">{hm(r.worked)}</span> },
+          { h: 'Status', cell: r => (r.late ? <Pill tone="red">{r.late} min late</Pill> : r.short ? <Pill tone="amber">Short day</Pill> : r.out ? <Pill tone="green">On time</Pill> : '') },
+          { h: '', r: true, cell: r => (r.correction_pending ? <span className="muted" style={{ fontSize: 12 }}>Correction requested</span> : <button className="btn xs ghost" onClick={() => setFix(r)}>Request correction</button>) },
+        ]} />
+      {out && <ClockOutModal clock={a} onClose={() => setOut(false)} onConfirm={async why => {
+        const ok = await act('clock-out', { reason: why }, null)
+        if (ok) toast('Clocked out', 'clock')
+        return ok
+      }} />}
+      {fix && (
+        <Modal title={'Request a correction · ' + fdate(fix.date)} submit="Send to HR" onClose={() => setFix(null)} onSubmit={async v => {
+          if (!v.time) return 'Enter the correct time.'
+          if (v.why.trim().length < 5) return 'Add a reason.'
+          await apiPost('/api/hr/me/punch', { date: fix.date, kind: v.kind, time: v.time, reason: v.why.trim() })
+          toast('Correction sent to HR')
+          window.dispatchEvent(new Event('tx:attendance'))
         }}>
-          <div className="kv2">
-            <Field label="Day"><input className="inp" type="date" name="date" defaultValue={new Date(Date.now() - 86400000).toISOString().slice(0, 10)} /></Field>
-            <Field label="Which punch"><select className="inp" name="kind"><option value="in">Clock-in</option><option value="out">Clock-out</option></select></Field>
-          </div>
-          <Field label="Time (India time)"><input className="inp" type="time" name="time" /></Field>
-          <Field label="Why was it missed? *"><input className="inp" name="reason" placeholder="e.g. Forgot to clock out" /></Field>
+          <Field label="What should it say?"><select className="inp" name="kind"><option value="in">Clock-in time</option><option value="out">Clock-out time</option></select></Field>
+          <Field label="Correct time (India time)"><input className="inp" name="time" type="time" /></Field>
+          <Field label="Reason *"><textarea className="inp" name="why" placeholder="e.g. Forgot to clock out after the call ran late" /></Field>
         </Modal>
       )}
     </>

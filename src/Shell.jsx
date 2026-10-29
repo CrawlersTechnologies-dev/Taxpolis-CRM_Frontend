@@ -36,6 +36,7 @@ import Letters from './hr/Letters.jsx'
 import MyHr from './hr/MyHr.jsx'
 import HrOverview from './hr/Overview.jsx'
 import Security from './Security.jsx'
+import { ClockMenu } from './hr/clock.jsx'
 import ClientCase from './portal/ClientCase.jsx'
 import ClientDetails from './portal/ClientDetails.jsx'
 import ClientHelp from './portal/ClientHelp.jsx'
@@ -241,14 +242,7 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
         <button className="icon-btn hide-sm" aria-label="Toggle theme" onClick={toggleTheme}>
           <svg className="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
         </button>
-        {me.is_staff_member && (
-          <div id="ddClock">
-            <button className="btn pri clk-btn" title="Clock in"
-              onClick={() => toast('Clock in arrives with the HR phase.', 'clock')}>
-              <Icon name="clock" /><span className="lbl">Clock in</span>
-            </button>
-          </div>
-        )}
+        {me.is_staff_member && <ClockMenu onGo={onGo} canAttendance={me.sidebar.some(s => s.items.some(i => i.key === 'hrme'))} />}
         <Bell onGo={onGo} />
         <Dropdown id="ddMe" button={({ toggle }) => (
           <button className="me" aria-label="Account" onClick={toggle}>
