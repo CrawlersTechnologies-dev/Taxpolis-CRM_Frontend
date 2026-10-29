@@ -4,6 +4,7 @@ import { DataTable } from '../demo/parts'
 import { Empty, Icon, Note, Panel, Pill } from '../ui'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const usd = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const REFUND_LINE = { refund: 'You are getting a refund.', due_f: 'A federal balance is due.', due_s: 'A state balance is due.', due_b: 'Federal and state balances are due.', nil: 'Nothing to pay and no refund.' }
 const DONE_STATUSES = ['paid', 'verified', 'filed', 'closed']
 
@@ -46,6 +47,19 @@ export default function ClientCase({ head, onGo }) {
             { h: 'Document', cell: x => <><span className="nm">{x.name}</span>{x.remark && <div className="bad" style={{ fontSize: 12, whiteSpace: 'normal' }}>{x.remark}</div>}</> },
             { h: 'Status', cell: x => <Pill tone={x.status === 'missing' ? 'amber' : x.status === 'approved' ? 'green' : x.status === 'rejected' ? 'amber' : 'blue'}>{x.label}</Pill> },
           ]} />
+          {k.invoice && (
+            <Panel title="Your invoice" right={k.invoice.settled ? <Pill tone="green" dot>Paid</Pill> : <Pill tone="amber">Payment due</Pill>}>
+              <div className="row sb" style={{ fontSize: 12.5 }}><span className="mono">{k.invoice.number}</span><span className="muted">Sent {fdt(k.invoice.sent_at)}</span></div>
+              <div className="tw"><table className="t dense"><tbody>
+                {k.invoice.lines.map(l => <tr key={l.svc}><td>{l.svc}</td><td className="r"><span className="num">{usd(l.amt)}</span></td></tr>)}
+                {k.invoice.discount > 0 && <tr><td>Discount</td><td className="r"><span className="num ok">−{usd(k.invoice.discount)}</span></td></tr>}
+                <tr><td><b>Total</b></td><td className="r"><b className="num">{usd(k.invoice.total)}</b></td></tr>
+                {k.invoice.payments.map((p, i) => <tr key={i}><td className="ok">Paid · {p.method} · {fdt(p.at)}</td><td className="r"><span className="num ok">{usd(p.amount)}</span></td></tr>)}
+                {!k.invoice.settled && <tr><td><b>Balance due</b></td><td className="r"><b className="num">{usd(k.invoice.balance)}</b></td></tr>}
+              </tbody></table></div>
+              {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Our billing team will share the ways to pay. Your CPA starts your return once the payment is confirmed.</div>}
+            </Panel>
+          )}
           {k.refund && (
             <Panel title="Your refund">
               <div style={{ fontSize: 13 }}>{REFUND_LINE[k.refund]}</div>

@@ -65,7 +65,8 @@ export default function CasePage({ head, me, onGo, id }) {
       if (fnOrAction && fnOrAction.api) {
         const res = await fnOrAction.api()
         if (res) setCaseItem(res)
-        if (msg) toast(msg, icon)
+        if (res?.email_sent === false) toast('Saved, but the email to the client could not be sent. Contact them another way.', 'alert')
+        else if (msg) toast(msg, icon)
         return
       }
     } catch (err) {
