@@ -1,40 +1,44 @@
-import { useState } from 'react'
-import { useDemo } from '../demo/store'
-import { Field, Icon, Modal } from '../ui'
+import { useEffect, useState } from 'react'
+import { apiGet, apiPost, apiPut } from '../api'
 import { DataTable } from '../demo/parts'
-import { toast } from '../ui'
+import { Empty, Field, Icon, Modal, Note, toast } from '../ui'
 
-// Lead IDs (demo data): each lead gets an ID from its source, like MT-1000.
+// Lead IDs: each lead gets an ID from its source, like MT-1000. Owner only.
 export default function LeadIds({ head }) {
-  const [sources, setSources] = useDemo('srcIds')
-  const [, setAudit] = useDemo('audit')
-  const [edit, setEdit] = useState(null) // null = closed, -1 = new, index = edit
-  const s = edit != null && edit >= 0 ? sources[edit] : { label: '', px: '', next: 100 }
+  const [sources, setSources] = useState(null)
+  const [error, setError] = useState(null)
+  const [edit, setEdit] = useState(null) // null = closed, {} = new, source = edit
+  const load = () => apiGet('/api/admin/lead-sources').then(r => setSources(r.sources), setError)
+  useEffect(() => { load() }, [])
+
+  if (error) return <>{head()}<Empty title="Lead IDs aren’t available">{error.message}</Empty></>
+  if (!sources) return <>{head()}<div className="skel" style={{ height: 240 }} /></>
+  const s = edit || {}
+
   return (
     <>
-      {head(<button className="btn pri" onClick={() => setEdit(-1)}><Icon name="plus" />Add source</button>)}
-      <DataTable sub="Referral links and “Who referred you?” always give REF. Returning clients get EX. Admin can change any single lead ID from the lead page." rows={sources.map((x, i) => ({ ...x, id: x.px, i }))} cols={[
-        { h: 'Source', cell: x => <><span className="nm">{x.label}</span><div className="muted" style={{ fontSize: 11.5 }}>{x.src}</div></> },
-        { h: 'Prefix', cell: x => <b className="mono">{x.px}</b> },
-        { h: 'Next ID', cell: x => <span className="mono">{x.px}-{x.next}</span> },
+      {head(<button className="btn pri" onClick={() => setEdit({})}><Icon name="plus" />Add source</button>)}
+      <DataTable sub="Admin can also change any single lead ID from the lead page." rows={sources} cols={[
+        { h: 'Source', cell: x => <span className="nm">{x.name}</span> },
+        { h: 'Prefix', cell: x => <b className="mono">{x.prefix}</b> },
+        { h: 'Next ID', cell: x => <span className="mono">{x.next_id}</span> },
         { h: 'Leads', cell: x => <span className="num">{x.leads.toLocaleString()}</span> },
-        { h: '', r: true, cell: x => <button className="btn xs ghost" onClick={() => setEdit(x.i)}>Edit</button> },
+        { h: '', r: true, cell: x => <button className="btn xs ghost" onClick={() => setEdit(x)}>Edit</button> },
       ]} />
-      {edit != null && (
-        <Modal title={edit === -1 ? 'Add source' : 'Edit ' + s.label} onClose={() => setEdit(null)} onSubmit={v => {
-          const px = v.p.trim().toUpperCase()
-          if (!v.l.trim() || !/^[A-Z]{1,6}$/.test(px)) return 'Enter a name and a 1–6 letter prefix.'
-          if (sources.some((x, j) => j !== edit && x.px === px)) return px + ' is already used by another source.'
-          const next = +v.n || 100
-          setSources(l => (edit === -1 ? [...l, { label: v.l.trim(), src: v.l.trim(), px, next, leads: 0 }] : l.map((x, j) => (j === edit ? { ...x, label: v.l.trim(), px, next } : x))))
-          setAudit(a => [{ id: 'AU' + Date.now(), t: Date.now(), user: 'o1', ev: 'Lead ID source saved', rec: `${v.l.trim()} → ${px}`, res: 'ok', ip: '103.211.18.40' }, ...a])
-          toast(`Saved · new leads from this source get ${px}-${next}`)
+      {edit && (
+        <Modal title={s.id ? 'Edit ' + s.name : 'Add source'} onClose={() => setEdit(null)} onSubmit={async v => {
+          const body = { name: v.l.trim(), prefix: v.p.trim().toUpperCase(), next_number: v.n === '' ? 1000 : +v.n }
+          if (!body.name || !/^[A-Z]{1,6}$/.test(body.prefix)) return 'Enter a name and a 1–6 letter prefix.'
+          const r = s.id ? await apiPut(`/api/admin/lead-sources/${s.id}`, body) : await apiPost('/api/admin/lead-sources', body)
+          toast(`Saved · new leads from this source get ${r.next_id}`)
+          load()
         }}>
           <div className="kv2">
-            <Field label="Source name *"><input className="inp" name="l" defaultValue={s.label} placeholder="e.g. Instagram influencer" /></Field>
-            <Field label="Prefix *"><input className="inp mono" name="p" defaultValue={s.px} maxLength={6} placeholder="e.g. IG" /></Field>
+            <Field label="Source name *"><input className="inp" name="l" defaultValue={s.name || ''} placeholder="e.g. Instagram influencer" /></Field>
+            <Field label="Prefix *"><input className="inp mono" name="p" defaultValue={s.prefix || ''} maxLength={6} placeholder="e.g. IG" /></Field>
           </div>
-          <Field label="Next number"><input className="inp num" type="number" min="1" name="n" defaultValue={s.next} /></Field>
+          <Field label="Next number"><input className="inp num" type="number" min="1" name="n" defaultValue={s.next_number || 1000} /></Field>
+          {s.id && <Note icon="info">Changing the prefix affects new leads only. Existing leads keep the IDs they have.</Note>}
         </Modal>
       )}
     </>

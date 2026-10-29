@@ -52,6 +52,7 @@ import CaseTracker from './cases/CaseTracker.jsx'
 import Billing from './billing/Billing.jsx'
 import ReferralPayouts from './billing/ReferralPayouts.jsx'
 import BillingDialer from './billing/BillingDialer.jsx'
+import LeadIds from './admin/LeadIds.jsx'
 import Review from './cases/Review.jsx'
 import CpaDesk from './cases/CpaDesk.jsx'
 import CpaLeads from './cases/CpaLeads.jsx'
@@ -396,6 +397,7 @@ const BUILT = {
   billing: Billing,
   refpay: ReferralPayouts,
   billdial: BillingDialer,
+  leadids: LeadIds,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp }
