@@ -56,6 +56,8 @@ import LeadIds from './admin/LeadIds.jsx'
 import QuickLinks from './admin/QuickLinks.jsx'
 import ReferralRules from './admin/ReferralRules.jsx'
 import FiledReturns from './cases/FiledReturns.jsx'
+import FiledArchive from './admin/FiledArchive.jsx'
+import CpaMove from './admin/CpaMove.jsx'
 import TaxTools from './portal/TaxTools.jsx'
 import Review from './cases/Review.jsx'
 import CpaDesk from './cases/CpaDesk.jsx'
@@ -405,6 +407,8 @@ const BUILT = {
   qlinks: QuickLinks,
   refrules: ReferralRules,
   efiled: FiledReturns,
+  farchive: FiledArchive,
+  cpamove: CpaMove,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools }
