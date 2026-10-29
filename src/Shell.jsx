@@ -36,6 +36,7 @@ import Letters from './hr/Letters.jsx'
 import MyHr from './hr/MyHr.jsx'
 import HrOverview from './hr/Overview.jsx'
 import Security from './Security.jsx'
+import DevViewAs from './DevViewAs.jsx'
 import { ClockMenu } from './hr/clock.jsx'
 import ClientCase from './portal/ClientCase.jsx'
 import ClientDetails from './portal/ClientDetails.jsx'
@@ -257,6 +258,7 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
               <small className="muted">{me.email} · {me.role_label}</small></div>
             <div className="sep" />
             {me.is_staff_member && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}
+            <DevViewAs />
             <button onClick={onSignOut}><Icon name="x" />Sign out</button>
           </div>
         </Dropdown>
