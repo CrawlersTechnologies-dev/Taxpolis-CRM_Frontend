@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { apiGet } from '../api'
+import { apiGet, apiPost } from '../api'
 import { DataTable } from '../demo/parts'
-import { Empty, Icon, Note, Panel, Pill } from '../ui'
+import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const usd = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -16,12 +16,19 @@ function Steps({ list, cur }) {
   )
 }
 
+const pay = id => apiPost('/api/portal/invoice/pay', { case: id }).then(r => { window.location.href = r.url }, e => toast(e.message, 'alert'))
+
 // My case (client portal): where the return is, what is needed, and the emails Taxpolis sent. Shows only this client's own case.
 export default function ClientCase({ head, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [pick, setPick] = useState(0)
-  useEffect(() => { apiGet('/api/portal/case').then(setD, setError) }, [])
+  const back = new URLSearchParams(window.location.search).get('paid')
+  useEffect(() => {
+    apiGet('/api/portal/case').then(setD, setError)
+    if (back !== null) window.history.replaceState({}, '', window.location.pathname)
+    if (back === '1') { const t = setTimeout(() => apiGet('/api/portal/case').then(setD, () => {}), 6000); return () => clearTimeout(t) }
+  }, [])
 
   if (error) return <>{head()}<Empty title="Couldn’t load your case">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
@@ -37,6 +44,8 @@ export default function ClientCase({ head, onGo }) {
         <div className="filt"><select className="inp" aria-label="Which case" style={{ width: 'auto' }} value={pick} onChange={e => setPick(+e.target.value)}>
           {d.cases.map((c, i) => <option key={c.id} value={i}>{c.id} · Tax Year {c.tax_year}</option>)}</select></div>
       )}
+      {back === '1' && <Note icon="check" tone="ok">Thank you. Your payment is being confirmed; this page updates in a moment.</Note>}
+      {back === '0' && <Note icon="alert">The payment was not completed. You can try again below.</Note>}
       <Steps list={k.steps} cur={k.step} />
       <section className="panel" style={{ borderColor: ok ? 'transparent' : 'var(--brand-line)', background: `var(--${ok ? 'ok-soft' : 'brand-soft'})`, marginBottom: 16 }}>
         <div className="panel-b"><div className="b" style={{ fontSize: 16 }}>{k.headline}</div><div className="fg2" style={{ fontSize: 13 }}>{k.sub}</div></div>
@@ -57,7 +66,8 @@ export default function ClientCase({ head, onGo }) {
                 {k.invoice.payments.map((p, i) => <tr key={i}><td className="ok">Paid · {p.method} · {fdt(p.at)}</td><td className="r"><span className="num ok">{usd(p.amount)}</span></td></tr>)}
                 {!k.invoice.settled && <tr><td><b>Balance due</b></td><td className="r"><b className="num">{usd(k.invoice.balance)}</b></td></tr>}
               </tbody></table></div>
-              {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Our billing team will share the ways to pay. Your CPA starts your return once the payment is confirmed.</div>}
+              {k.invoice.can_pay && <button className="btn pri" style={{ marginTop: 10 }} onClick={() => pay(k.id)}><Icon name="receipt" />Pay {usd(k.invoice.balance)} by card</button>}
+              {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{k.invoice.can_pay ? 'You pay on a secure Stripe page. ' : 'Our billing team will share the ways to pay. '}Your CPA starts your return once the payment is confirmed.</div>}
             </Panel>
           )}
           {k.refund && (
