@@ -10,6 +10,7 @@ import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { StPill, useCases, usePhone } from './parts'
 import { DocLinkPanel } from './DocLink.jsx'
 import QuestionnairePanel from './QuestionnairePanel.jsx'
+import IrsPanel from './IrsPanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
@@ -102,6 +103,7 @@ export default function CasePage({ head, me, onGo, id }) {
         <div className="stack">
           <DocLinkPanel k={k} />
           <QuestionnairePanel k={k} />
+          {k.filing && <IrsPanel k={k} me={me} run={run} />}
           <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
             <div className="tw"><table className="t">
               <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Remarks</th><th className="r">{procAct ? 'Review' : ''}</th></tr></thead>
@@ -229,7 +231,7 @@ function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog 
       <Panel title="Inform the client">
         <Note icon="check" tone="ok">Filed {k.filing?.on} · {k.filing?.by}. Refund status: <b>{k.refundSt ? REFUND_ST.find(r => r[0] === k.refundSt)?.[1] : '—'}</b>.</Note>
         <div className="muted" style={{ fontSize: 12.5, margin: '10px 0' }}>Tell {first} the return is filed and what to expect from the IRS, then close the case.</div>
-        <button className="btn pri" onClick={() => run(x => flow.informClient(x, by), 'Client informed · case closed')}>Client informed · close case</button>
+        <button className="btn pri" onClick={() => run({ api: () => apiPost(`/api/filing/${k.id}/inform`), fn: x => flow.informClient(x, by) }, 'Client informed · case closed')}>Client informed · close case</button>
       </Panel>
     )
   }
@@ -500,7 +502,7 @@ function FileReturn({ k, run, by }) {
       <label className="cb" style={{ padding: '7px 0' }}><input type="checkbox" className="chk" checked={c1} onChange={e => setC1(e.target.checked)} /> E-file submitted and accepted</label>
       <label className="cb" style={{ padding: '7px 0' }}><input type="checkbox" className="chk" checked={c2} onChange={e => setC2(e.target.checked)} /> Copy of the return shared in the portal</label>
       {err && <span className="err" role="alert">Confirm both items to mark filed.</span>}
-      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => (c1 && c2 ? run(x => flow.markFiled(x, rs, paper === '1', by), 'Marked filed · support will inform the client') : setErr(true))}>Mark filed</button>
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => (c1 && c2 ? run({ api: () => apiPost(`/api/filing/${k.id}/file`, { refund_status: rs, paper: paper === '1', e_filed: c1, copy_shared: c2 }), fn: x => flow.markFiled(x, rs, paper === '1', by) }, 'Marked filed · support will inform the client') : setErr(true))}>Mark filed</button>
     </Panel>
   )
 }
