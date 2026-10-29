@@ -9,6 +9,7 @@ import { DataTable } from '../demo/parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { StPill, useCases, usePhone } from './parts'
 import { DocLinkPanel } from './DocLink.jsx'
+import QuestionnairePanel from './QuestionnairePanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
@@ -100,6 +101,7 @@ export default function CasePage({ head, me, onGo, id }) {
       <div className="grid g31">
         <div className="stack">
           <DocLinkPanel k={k} />
+          <QuestionnairePanel k={k} />
           <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
             <div className="tw"><table className="t">
               <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Remarks</th><th className="r">{procAct ? 'Review' : ''}</th></tr></thead>

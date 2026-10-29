@@ -1,27 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from './api'
 import AuthLayout from './AuthLayout.jsx'
+import UploadQuestionnaire from './UploadQuestionnaire.jsx'
+import { call, uploadToken } from './uploadApi'
 import { Icon, Pill } from './ui'
 
-const API_URL = import.meta.env.VITE_API_URL
-const PARAM = 'upload'
-
-export const uploadToken = () => new URLSearchParams(window.location.search).get(PARAM)
-
-// No sign-in on this page: the secret link is the key, and every call carries it.
-async function call(method, token, path, body, json) {
-  let res
-  try {
-    res = await fetch(`${API_URL}/api/upload/${encodeURIComponent(token)}${path}`, {
-      method, body: json ? JSON.stringify(json) : body, headers: json ? { 'Content-Type': 'application/json' } : undefined,
-    })
-  } catch {
-    throw new ApiError(0, 'Can’t reach Taxpolis right now. Check your internet and try again.')
-  }
-  const out = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, out.detail || Object.values(out).flat().find(v => typeof v === 'string') || `Something went wrong (${res.status}).`)
-  return out
-}
+export { uploadToken }
 
 const TONE = { missing: 'amber', uploaded: 'blue', approved: 'green', rejected: 'amber' }
 const okType = f => /\.(pdf|jpe?g|png)$/i.test(f.name)
@@ -37,6 +20,7 @@ export default function UploadPage() {
   const [done, setDone] = useState(false)
   const [extra, setExtra] = useState('')
   const [over, setOver] = useState(false)
+  const onComplete = useCallback(done => setD(x => (x ? { ...x, questionnaire_complete: done } : x)), [])
   const picker = useRef(null)
   const multi = useRef(null)
   const target = useRef(null)
@@ -162,10 +146,11 @@ export default function UploadPage() {
           </div>
         </>
       )}
+      <UploadQuestionnaire call={call} token={token} locked={!d.can_upload} onComplete={onComplete} />
       {msg && <span className="err" role="alert" style={{ display: 'block', marginTop: 10 }}>{msg}</span>}
       {d.can_upload && (
-        <button className="btn pri au-btn" style={{ marginTop: 16 }} disabled={busy !== null || d.needed > 0} onClick={submit}>
-          <Icon name="send" />{busy === 'submit' ? 'Submitting…' : d.needed > 0 ? `Upload ${d.needed} more to submit` : 'Submit my documents'}
+        <button className="btn pri au-btn" style={{ marginTop: 16 }} disabled={busy !== null || d.needed > 0 || !d.questionnaire_complete} onClick={submit}>
+          <Icon name="send" />{busy === 'submit' ? 'Submitting…' : d.needed > 0 ? `Upload ${d.needed} more to submit` : !d.questionnaire_complete ? 'Finish the questions to submit' : 'Submit my documents'}
         </button>
       )}
       <p className="muted" style={{ fontSize: 12.5, marginTop: 14, textAlign: 'center' }}><Icon name="lock" style={{ width: 13, height: 13 }} /> Your files are encrypted. Never send your SSN by email or chat. Link works until {new Date(d.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.</p>
