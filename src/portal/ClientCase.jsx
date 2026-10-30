@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { DataTable } from '../demo/parts'
 import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
+import { Banner } from '../admin/PortalControl.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const usd = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -23,6 +24,8 @@ export default function ClientCase({ head, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [pick, setPick] = useState(0)
+  const [gone, setGone] = useState(() => { try { return JSON.parse(localStorage.getItem('tx-banners-dismissed') || '[]') } catch { return [] } })
+  const dismiss = id => setGone(g => { const n = [...g, id]; try { localStorage.setItem('tx-banners-dismissed', JSON.stringify(n)) } catch { /* storage blocked */ } return n })
   const back = new URLSearchParams(window.location.search).get('paid')
   useEffect(() => {
     apiGet('/api/portal/case').then(setD, setError)
@@ -46,16 +49,22 @@ export default function ClientCase({ head, onGo }) {
       )}
       {back === '1' && <Note icon="check" tone="ok">Thank you. Your payment is being confirmed; this page updates in a moment.</Note>}
       {back === '0' && <Note icon="alert">The payment was not completed. You can try again below.</Note>}
+      {d.banners.filter(b => !gone.includes(b.id)).map(b => (
+        <div key={b.id} style={{ position: 'relative' }}>
+          <Banner b={b} />
+          <button type="button" aria-label="Dismiss" style={{ position: 'absolute', right: 12, top: 8, background: 'none', border: 0, fontSize: 16, cursor: 'pointer', opacity: 0.6 }} onClick={() => dismiss(b.id)}>×</button>
+        </div>
+      ))}
       <Steps list={k.steps} cur={k.step} />
       <section className="panel" style={{ borderColor: ok ? 'transparent' : 'var(--brand-line)', background: `var(--${ok ? 'ok-soft' : 'brand-soft'})`, marginBottom: 16 }}>
         <div className="panel-b"><div className="b" style={{ fontSize: 16 }}>{k.headline}</div><div className="fg2" style={{ fontSize: 13 }}>{k.sub}</div></div>
       </section>
       <div className="grid g31">
         <div className="stack">
-          <DataTable title="Your documents" sub="Never send your SSN by email, chat or in a ticket. Your agent takes it on a secure call." rows={k.docs} empty="Your document list will appear here." cols={[
+          {d.sections.docs && <DataTable title="Your documents" sub="Never send your SSN by email, chat or in a ticket. Your agent takes it on a secure call." rows={k.docs} empty="Your document list will appear here." cols={[
             { h: 'Document', cell: x => <><span className="nm">{x.name}</span>{x.remark && <div className="bad" style={{ fontSize: 12, whiteSpace: 'normal' }}>{x.remark}</div>}</> },
             { h: 'Status', cell: x => <Pill tone={x.status === 'missing' ? 'amber' : x.status === 'approved' ? 'green' : x.status === 'rejected' ? 'amber' : 'blue'}>{x.label}</Pill> },
-          ]} />
+          ]} />}
           {k.invoice && (
             <Panel title="Your invoice" right={k.invoice.settled ? <Pill tone="green" dot>Paid</Pill> : <Pill tone="amber">Payment due</Pill>}>
               <div className="row sb" style={{ fontSize: 12.5 }}><span className="mono">{k.invoice.number}</span><span className="muted">Sent {fdt(k.invoice.sent_at)}</span></div>
@@ -79,7 +88,7 @@ export default function ClientCase({ head, onGo }) {
           <Note>Uploading documents, paying your invoice and signing online are coming to this page soon. For now your agent sends a secure link, and our billing and support teams contact you directly.</Note>
         </div>
         <div className="stack">
-          <Panel title="Emails from Taxpolis">
+          {d.sections.emails && <Panel title="Emails from Taxpolis">
             {d.emails.length ? (
               <div className="list">{d.emails.map((m, i) => (
                 <div className="li" key={i} style={{ alignItems: 'flex-start' }}>
@@ -88,8 +97,8 @@ export default function ClientCase({ head, onGo }) {
                 </div>
               ))}</div>
             ) : <div className="muted" style={{ fontSize: 13 }}>No emails yet</div>}
-          </Panel>
-          <Panel title="Help & requests"><div className="fg2" style={{ fontSize: 13 }}>Problem with documents, payment or your refund? Raise a request and our support team will contact you.</div><div style={{ marginTop: 10 }}><button className="btn sm" onClick={() => onGo('phelp')}>Open Help & requests</button></div></Panel>
+          </Panel>}
+          {d.pages.phelp && <Panel title="Help & requests"><div className="fg2" style={{ fontSize: 13 }}>Problem with documents, payment or your refund? Raise a request and our support team will contact you.</div><div style={{ marginTop: 10 }}><button className="btn sm" onClick={() => onGo('phelp')}>Open Help & requests</button></div></Panel>}
         </div>
       </div>
     </>
