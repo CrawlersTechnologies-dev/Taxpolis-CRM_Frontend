@@ -61,6 +61,7 @@ import CpaMove from './admin/CpaMove.jsx'
 import CpaFirms from './admin/CpaFirms.jsx'
 import DocFields from './admin/DocFields.jsx'
 import DocLinks from './admin/DocLinks.jsx'
+import MobileNumbers from './admin/MobileNumbers.jsx'
 import TaxTools from './portal/TaxTools.jsx'
 import Review from './cases/Review.jsx'
 import CpaDesk from './cases/CpaDesk.jsx'
@@ -415,6 +416,7 @@ const BUILT = {
   cpafirms: CpaFirms,
   docfields: DocFields,
   doclinks: DocLinks,
+  phvis: MobileNumbers,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools }

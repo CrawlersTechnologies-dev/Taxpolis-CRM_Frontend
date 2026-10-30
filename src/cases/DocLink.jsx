@@ -111,7 +111,8 @@ export function ShareLinkModal({ caseId, link, replaced, onClose }) {
       <div className="field"><label>Message</label><textarea className="inp" readOnly style={{ minHeight: 70 }} value={message} /></div>
       <div className="sub-h">Send to {first}</div>
       <div className="btns">
-        <a className="btn" href={wa} target="_blank" rel="noopener noreferrer" onClick={() => note('WhatsApp')}><Icon name="wa" />WhatsApp</a>
+        {digits.length >= 10 ? <a className="btn" href={wa} target="_blank" rel="noopener noreferrer" onClick={() => note('WhatsApp')}><Icon name="wa" />WhatsApp</a>
+          : <button type="button" className="btn" disabled title="This number is hidden for your team"><Icon name="wa" />WhatsApp</button>}
         <button type="button" className="btn" disabled={!link.client_email} title={link.client_email ? '' : 'No email on file'} onClick={email}><Icon name="mail" />Email</button>
         <button type="button" className="btn" disabled title="SMS sending isn’t connected yet"><Icon name="sms" />SMS</button>
       </div>

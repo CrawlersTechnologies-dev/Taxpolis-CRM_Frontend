@@ -6,7 +6,9 @@ import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const SETS = [['all', 'All'], ['est', 'Discuss estimate'], ['pay', 'Payment pending'], ['bank', 'Bank details']]
 const usd = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const telHref = phone => { const d = (phone || '').replace(/\D/g, ''); return 'tel:' + (d.length === 10 ? '+1' : '+') + d }
+const digitsOf = phone => (phone || '').replace(/\D/g, '')
+const canDial = phone => digitsOf(phone).length >= 10 // a masked number has too few digits
+const telHref = phone => 'tel:' + (digitsOf(phone).length === 10 ? '+1' : '+') + digitsOf(phone)
 
 // Billing → Call list: clients to ring about an estimate, an unpaid invoice or missing bank details.
 // Calls are made from Billing's own phone (tap-to-call); the outcome is logged here. Real dialing arrives with a phone system.
@@ -68,7 +70,7 @@ export default function BillingDialer({ head, onGo }) {
               )}
               {k.last_call && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>Last call: {k.last_call.outcome} · {ago(k.last_call.at)} · {k.last_call.by}{k.last_call.notes ? ' · ' + k.last_call.notes : ''}</div>}
               <div className="btns" style={{ marginTop: 16 }}>
-                <a className="btn pri" href={telHref(k.phone)}><Icon name="phone" />Call now</a>
+                {canDial(k.phone) ? <a className="btn pri" href={telHref(k.phone)}><Icon name="phone" />Call now</a> : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
                 <button className="btn" onClick={() => { setSel(k.case_id); setLogging(k) }}>Log the call</button>
                 <button className="btn ghost" onClick={() => setDone(x => [...x, k.case_id])}>Skip</button>
                 <button className="btn ghost" onClick={() => onGo('case/' + k.case_id)}>Open case</button>

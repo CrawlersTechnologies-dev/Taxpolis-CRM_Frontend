@@ -3,7 +3,6 @@ import { apiGet } from '../api'
 import { DataTable } from '../demo/parts'
 import { ST } from '../demo/people'
 import { OWNER_LBL, inStage, isLate, isOpen } from '../demo/cases'
-import { maskPhone, phoneModeFor } from '../demo/admin2'
 import { Pill } from '../ui'
 
 export const StPill = ({ k }) => (
@@ -79,8 +78,6 @@ export function CaseTable({ rows, onGo, extra, title, sub, empty = 'No cases her
 }
 
 // Shows a phone number the way the Admin allowed for this role (full, last 4 digits, or hidden).
-export function usePhone(me) {
-  const [cfg] = useState({ mode: 'full' })
-  const mode = phoneModeFor(cfg, me.role)
-  return phone => maskPhone(phone, mode)
+export function usePhone() {
+  return phone => phone // the server hides the number before it is sent
 }
