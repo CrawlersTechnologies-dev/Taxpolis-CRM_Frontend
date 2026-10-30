@@ -63,6 +63,7 @@ import DocFields from './admin/DocFields.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
 import PortalControl from './admin/PortalControl.jsx'
+import SheetImport from './admin/SheetImport.jsx'
 import TaxTools from './portal/TaxTools.jsx'
 import Review from './cases/Review.jsx'
 import CpaDesk from './cases/CpaDesk.jsx'
@@ -419,6 +420,7 @@ const BUILT = {
   doclinks: DocLinks,
   phvis: MobileNumbers,
   pcontrol: PortalControl,
+  sheetimp: SheetImport,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools }
