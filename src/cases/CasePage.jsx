@@ -291,6 +291,7 @@ function ProcessReview({ k, all, run, by }) {
   const [cpaList, setCpaList] = useState(CPAS)
   const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
   const [fileNo, setFileNo] = useState(k.fileNo || nextFileNo(all))
+  const [touched, setTouched] = useState(false) // true once Process types their own file number
   const [remarks, setRemarks] = useState(rej ? 'Please get corrected ' + k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ') + ' from the client.' : '')
   const got = k.docs.filter(d => d.file).length
 
@@ -299,6 +300,7 @@ function ProcessReview({ k, all, run, by }) {
       if (res?.cpas?.length) {
         setCpaList(res.cpas)
         if (!k.reviewCpa) setCpa(res.cpas[0].id)
+        if (!k.fileNo && res.cpas[0].next_file_no) setFileNo(res.cpas[0].next_file_no) // the chosen CPA's firm numbers the file
       }
     }, () => {})
   }, [])
@@ -317,10 +319,10 @@ function ProcessReview({ k, all, run, by }) {
           <label><input type="checkbox" checked={pi} onChange={e => setPi(e.target.checked)} /><span>Personal information verified<small>Name, SSN, date of birth and address on the documents match the client record ({k.clientName} · SSN …{k.ssn4}).</small></span></label>
           <label><input type="checkbox" checked={tally} onChange={e => setTally(e.target.checked)} /><span>Documents count tallied<small>{got} of {k.docs.length} requested documents received.</small></span></label>
         </div>
-        <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => setFileNo(e.target.value)} /></Field>
+        <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => { setFileNo(e.target.value); setTouched(true) }} /></Field>
         <Field label="Forward to CPA">
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <select className="inp" value={cpa} onChange={e => setCpa(e.target.value)}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select className="inp" value={cpa} onChange={e => { setCpa(e.target.value); if (!k.fileNo && !touched) setFileNo(cpaList.find(c => String(c.id) === e.target.value)?.next_file_no || fileNo) }}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <button className="btn pri" disabled={pend > 0} onClick={() => {
               if (!pi || !tally) return toast('Tick both checks: personal information verified and documents tallied', 'alert')
               if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')

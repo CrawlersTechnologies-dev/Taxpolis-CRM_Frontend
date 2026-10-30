@@ -58,6 +58,7 @@ import ReferralRules from './admin/ReferralRules.jsx'
 import FiledReturns from './cases/FiledReturns.jsx'
 import FiledArchive from './admin/FiledArchive.jsx'
 import CpaMove from './admin/CpaMove.jsx'
+import CpaFirms from './admin/CpaFirms.jsx'
 import TaxTools from './portal/TaxTools.jsx'
 import Review from './cases/Review.jsx'
 import CpaDesk from './cases/CpaDesk.jsx'
@@ -409,6 +410,7 @@ const BUILT = {
   efiled: FiledReturns,
   farchive: FiledArchive,
   cpamove: CpaMove,
+  cpafirms: CpaFirms,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools }
