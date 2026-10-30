@@ -535,13 +535,15 @@ function ViewDoc({ doc, k, onClose }) {
 }
 
 function AddDoc({ k, onClose, onAdd }) {
+  const [library, setLibrary] = useState(DOC_LIBRARY)
+  useEffect(() => { apiGet('/api/cases/meta').then(m => m.doc_library?.length && setLibrary(m.doc_library), () => {}) }, [])
   return (
     <Modal title="Request another document" submit="Add to checklist" onClose={onClose} onSubmit={v => {
       const n = v.d === 'Other' ? v.o.trim() : v.d
       if (!n) return 'Name the document.'
       onAdd(n)
     }}>
-      <Field label="Document"><select className="inp" name="d">{DOC_LIBRARY.filter(d => !k.docs.some(x => x.name === d)).concat(['Other']).map(d => <option key={d}>{d}</option>)}</select></Field>
+      <Field label="Document"><select className="inp" name="d">{library.filter(d => !k.docs.some(x => x.name === d)).concat(['Other']).map(d => <option key={d}>{d}</option>)}</select></Field>
       <Field label="If other, name it"><input className="inp" name="o" /></Field>
     </Modal>
   )

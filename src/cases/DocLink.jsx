@@ -9,13 +9,15 @@ const NO_TAX = ['Texas', 'Florida', 'Washington', 'Nevada', 'Tennessee', 'Wyomin
 const FALLBACK_LIBRARY = ['W-2', 'Passport / visa (I-797)', '1098 mortgage', '1099-INT / 1099-DIV', 'India bank balances (FBAR)', 'India rental income statement', 'Prior-year return', 'Business P&L', '1099-NEC']
 
 // The documents usually needed for this return and what the agent noted about the client (the prototype's docsFor).
-export function docsFor(ret, notes = '') {
-  const a = ['W-2', 'Passport / visa (I-797)']
-  if (/fbar|nre|nro|india|foreign/i.test(ret + ' ' + notes)) a.push('India bank balances (FBAR)')
-  if (/rental/i.test(notes)) a.push('India rental income statement')
-  if (/interest|1099/i.test(notes)) a.push('1099-INT / 1099-DIV')
-  if (/business/i.test(ret + ' ' + notes)) a.push('Business P&L', '1099-NEC')
-  a.push('Prior-year return')
+export function docsFor(ret, notes = '', fields = null) {
+  // With the saved document fields: the ones added to every link, or to this kind of return.
+  const a = fields ? fields.filter(f => f.auto === 'all' || (f.auto === 'tags' && f.tags.some(t => new RegExp(t, 'i').test(ret)))).map(f => f.name) : ['W-2', 'Passport / visa (I-797)', 'Prior-year return']
+  const has = n => !fields || fields.some(f => f.name === n)
+  // ...plus what the agent noted about this client.
+  if (/fbar|nre|nro|india|foreign/i.test(ret + ' ' + notes) && has('India bank balances (FBAR)')) a.push('India bank balances (FBAR)')
+  if (/rental/i.test(notes) && has('India rental income statement')) a.push('India rental income statement')
+  if (/interest|1099/i.test(notes) && has('1099-INT / 1099-DIV')) a.push('1099-INT / 1099-DIV')
+  if (/business/i.test(ret + ' ' + notes) && has('Business P&L')) a.push('Business P&L', '1099-NEC')
   return [...new Set(a)]
 }
 export const suggestedReturn = lead => (/fbar|nre|nro|india/i.test(lead.notes || '') ? '1040 + FBAR' : NO_TAX.includes(lead.state) ? '1040' : '1040 + State')
@@ -24,10 +26,16 @@ export const suggestedReturn = lead => (/fbar|nre|nro|india/i.test(lead.notes ||
 export function GenerateLinkModal({ lead, onClose, onMade }) {
   const ret0 = suggestedReturn(lead)
   const [library, setLibrary] = useState(FALLBACK_LIBRARY)
+  const [rules, setRules] = useState(null)
   const [checked, setChecked] = useState(() => new Set(docsFor(ret0, lead.notes)))
   const [added, setAdded] = useState([])
   const [extra, setExtra] = useState('')
-  useEffect(() => { apiGet('/api/cases/meta').then(m => m.doc_library?.length && setLibrary(m.doc_library), () => {}) }, [])
+  useEffect(() => {
+    apiGet('/api/cases/meta').then(m => {
+      if (m.doc_library?.length) setLibrary(m.doc_library)
+      if (m.doc_fields?.length) { setRules(m.doc_fields); setChecked(new Set(docsFor(ret0, lead.notes, m.doc_fields))) }
+    }, () => {})
+  }, [])
 
   const flip = name => setChecked(s => { const n = new Set(s); n.has(name) ? n.delete(name) : n.add(name); return n })
   const add = () => {
@@ -54,7 +62,7 @@ export function GenerateLinkModal({ lead, onClose, onMade }) {
       toast('Document link generated', 'link')
       onMade({ caseId: made.id, link })
     }}>
-      <Field label="Return type"><select className="inp" name="ret" defaultValue={ret0}>{RETURNS.map(r => <option key={r}>{r}</option>)}</select></Field>
+      <Field label="Return type"><select className="inp" name="ret" defaultValue={ret0} onChange={e => setChecked(new Set(docsFor(e.target.value, lead.notes, rules)))}>{RETURNS.map(r => <option key={r}>{r}</option>)}</select></Field>
       <div className="field"><label>Documents the client must upload</label>
         <div className="kv2" style={{ gap: '6px 12px' }}>
           {[...library, ...added].map(d => (
