@@ -200,7 +200,7 @@ function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog 
     const o = ST[s].owner
     const wait = o === 'client' ? (s === 'invoiced' ? `Waiting for ${c} to pay the invoice.` : `Waiting for ${c}.`)
       : `Waiting on the ${OWNER_LBL[o]} team${s === 'cpa_review' ? ` (${staffName(k.reviewCpa)})` : ['in_progress', 'verified'].includes(s) ? ` (${staffName(k.execCpa)})` : s === 'returned' ? ` (${staffName(k.agent)})` : ''}.`
-    return <Panel title="Next step"><Note icon="clock">{wait}</Note><div className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>Demo tip: the Owner can act on every stage.</div></Panel>
+    return <Panel title="Next step"><Note icon="clock">{wait}</Note></Panel>
   }
 
   if (s === 'link_shared' || s === 'resubmission') return <TrackSubmission k={k} run={run} by={by} setDialog={setDialog} />

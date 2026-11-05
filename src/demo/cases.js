@@ -5,7 +5,9 @@ import { AGENTS, DAY, HOUR, ST, agentName, myAgentId } from './people'
 
 export const CPAS = [{ id: 'c1', name: 'Meera Rao' }, { id: 'c2', name: 'Suresh Iyer' }]
 const OTHERS = { p1: 'Nandini P.', b1: 'Kiran B.', s1: 'Farah S.', o1: 'Upaad', k1: 'Sana R.', h1: 'Asha T.' }
-export const staffName = id => agentName(id) !== '—' ? agentName(id) : CPAS.find(c => c.id === id)?.name || OTHERS[id] || 'System'
+// A sample-data id (like c1 or p2) becomes a name; a real person's name from the server is shown as it is.
+const isSampleId = id => /^[a-z]{1,2}\d*$/.test(id)
+export const staffName = id => (!id ? '—' : !isSampleId(id) ? id : agentName(id) !== '—' ? agentName(id) : CPAS.find(c => c.id === id)?.name || OTHERS[id] || 'System')
 
 export const OWNER_LBL = { agent: 'Agent', process: 'Process', cpa: 'CPA', billing: 'Billing', support: 'Support', client: 'Client' }
 const ROLE_OF = { agent: 'caller', process: 'process', cpa: 'cpa', billing: 'billing', support: 'support' }
@@ -48,8 +50,12 @@ export function canAct(k, me) {
   if (!o || o === 'client') return false
   if (me.role === 'owner') return true
   if (me.role !== ROLE_OF[o]) return false
-  if (me.role === 'caller') return k.agent === actor(me)
-  if (me.role === 'cpa') return (k.status === 'cpa_review' ? k.reviewCpa : k.execCpa) === actor(me)
+  // Real cases say who the agent and CPAs are by id; the sample cases still use their old ids.
+  if (me.role === 'caller') return k.agentId != null ? k.agentId === me.profile_id : k.agent === actor(me)
+  if (me.role === 'cpa') {
+    const id = k.status === 'cpa_review' ? k.reviewCpaId : k.execCpaId
+    return id != null ? id === me.profile_id : (k.status === 'cpa_review' ? k.reviewCpa : k.execCpa) === actor(me)
+  }
   return true
 }
 
