@@ -333,8 +333,10 @@ function ProcessReview({ k, all, run, by }) {
     }, () => {})
   }, [])
 
+  const cb = k.cpaBack
   return (
     <Panel title={'Review documents' + (k.round > 1 ? ' · round ' + k.round : '')}>
+      {cb && <Note icon="alert" tone="warn"><b>Sent back by {cb.by} (CPA)</b><br />{cb.why}: {cb.remarks}{cb.docs.length > 0 && <><br />Documents: <b>{cb.docs.join(', ')}</b></>}{cb.other && <><br />Also needs: <b>{cb.other}</b></>}<div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{cb.want === 'agent' ? 'The CPA asks you to return it to the agent to collect from the client.' : 'The CPA asks you to check it and send it back.'}</div></Note>}
       <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Approve or flag each document on the left. {pend ? pend + ' still to check.' : ''}</div>
       <div className="grid g3" style={{ margin: '0 0 12px' }}>
         {[['Approved', docsOk(k), 'ok'], ['Flagged', rej, 'bad'], ['To check', pend, 'muted']].map(([l, v, t]) => (
@@ -377,7 +379,29 @@ function ProcessReview({ k, all, run, by }) {
   )
 }
 
+const BACK_WHY = ['Document missing', 'Document unclear or wrong', 'Document is for the wrong tax year', 'Need more information from the client', 'File type or filing is wrong', 'Other']
+
+// The CPA found something missing or wrong before quoting: the file goes back to Process with remarks.
+function SendBack({ k, run, onClose }) {
+  return (
+    <Modal title={'Send back to Process · ' + k.clientName} submit="Send back to Process" danger onClose={onClose} onSubmit={async v => {
+      const remarks = v.rm.trim()
+      if (remarks.length < 5) return 'Add remarks so Process knows what to fix.'
+      const docs = k.docs.filter(d => v['d_' + d.id] === true).map(d => d.id)
+      await run({ api: () => apiPost(`/api/cases/${k.id}/cpa-back`, { why: v.why, remarks, docs, other: v.other.trim(), want: v.want }) }, 'Sent back to Process · they’ve been notified')
+    }}>
+      <div className="fg2" style={{ fontSize: 13, marginBottom: 8 }}>Process gets the file with your remarks. They fix it or return it to the agent to collect from the client, then it comes back to you.</div>
+      <Field label="Reason *"><select className="inp" name="why">{BACK_WHY.map(w => <option key={w}>{w}</option>)}</select></Field>
+      <Field label="Which documents? (optional)"><div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>{k.docs.map(d => <label key={d.id} style={{ fontSize: 13 }}><input type="checkbox" name={'d_' + d.id} /> {d.name}</label>)}</div></Field>
+      <Field label="Another document needed"><input className="inp" name="other" placeholder="e.g. 1099-B from Robinhood" /></Field>
+      <Field label="Remarks for Process *"><textarea className="inp" name="rm" placeholder="e.g. W-2 uploaded is 2024. Need the 2025 W-2 before I can prepare the estimate." /></Field>
+      <Field label="What should Process do?"><select className="inp" name="want"><option value="agent">Return it to the agent to get it from the client</option><option value="fix">Check it and send it back to me</option></select></Field>
+    </Modal>
+  )
+}
+
 function Quote({ k, run, by }) {
+  const [back, setBack] = useState(false)
   const base = [['Federal 1040', 220], ...(/State/.test(k.ret) ? [[k.state + ' state return', 90]] : []), ...(/FBAR/.test(k.ret) ? [['FBAR (FinCEN 114)', 120]] : []),
     ...(/FATCA/.test(k.ret) ? [['FATCA 8938', 150]] : []), ...(/Business/.test(k.ret) ? [['Schedule C business', 190]] : [])]
   const [lines, setLines] = useState(base.map(([svc, amt]) => ({ svc, amt })))
@@ -385,8 +409,9 @@ function Quote({ k, run, by }) {
   const [range, setRange] = useState({ min: '', max: '', last: '' }) // the fee range for negotiating, and last year's fee if known
   const set = (i, p) => setLines(l => l.map((x, n) => (n === i ? { ...x, ...p } : x)))
   return (
-    <Panel title="Prepare quotation">
-      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Review the approved documents, then price the work. Billing sends the invoice.</div>
+    <Panel title="Prepare quotation" right={<button className="btn xs" onClick={() => setBack(true)}>Send back to Process</button>}>
+      {back && <SendBack k={k} run={run} onClose={() => setBack(false)} />}
+      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Review the approved documents, then price the work. Billing sends the invoice. Something missing or wrong? Send it back to Process.</div>
       <div className="kv">
         {lines.map((l, i) => (
           <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
