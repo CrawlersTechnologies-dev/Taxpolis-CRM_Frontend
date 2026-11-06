@@ -502,6 +502,7 @@ function Billing({ k, run, by }) {
   const [ch, setCh] = useState('Email + portal')
   const fee = quoteTotal(k)
   const d = Math.min(fee, Math.max(0, discount))
+  const friend = k.friendOff ? Math.max(0, Math.min(k.friendOff, fee - d - 1)) : 0 // a referred friend's automatic discount, on top of Billing's
   const min = k.quote.feeMin, max = k.quote.feeMax
   const floorMsg = min != null && fee - d < min - 0.005 ? `Discount too big: the client would pay ${money(fee - d, 1)}, below the minimum fee ${money(min)}. The most you can take off is ${money(Math.max(0, fee - min), 1)}.` : ''
   return (
@@ -514,7 +515,8 @@ function Billing({ k, run, by }) {
           <input className="inp num" type="number" min="0" step="1" value={discount} onChange={e => setDiscount(+e.target.value || 0)} style={{ width: 100, height: 32, textAlign: 'right' }} /></div>
         {(min != null || max != null) && <div className={'fr-hint ' + (floorMsg ? 'bad' : 'muted')} style={{ fontSize: 12 }}>{floorMsg || `Fee range ${rangeText(min, max)}${min != null ? ' · most you can take off ' + money(Math.max(0, fee - min), 1) : ''}`}</div>}
         <div className="row sb"><span className="fg2">Discount</span><b className="num">{d ? '−' + money(d, 1) : money(0, 1)}</b></div>
-        <div className="row sb" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><b>Client pays</b><b className="num" style={{ fontSize: 20 }}>{money(fee - d, 1)}</b></div>
+        {friend > 0 && <div className="row sb"><span className="fg2">Referral discount <span className="muted" style={{ fontWeight: 400 }}>· added automatically</span></span><b className="num ok">−{money(friend, 1)}</b></div>}
+        <div className="row sb" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><b>Client pays</b><b className="num" style={{ fontSize: 20 }}>{money(fee - d - friend, 1)}</b></div>
       </div>
       {editing && <ClientCopy k={k} run={run} onClose={() => setEditing(false)} />}
       <div className="row sb" style={{ marginTop: 10 }}>

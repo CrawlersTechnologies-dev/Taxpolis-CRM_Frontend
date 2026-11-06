@@ -6,7 +6,7 @@ import { Empty, Field, Modal, Note, Pill, toast } from '../ui'
 const REF_ST = { pending: ['Pending', 'amber'], earned: ['Earned · unpaid', 'blue'], paid: ['Paid', 'green'], not_eligible: ['Not eligible', ''] }
 const money = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
 
-// Referral payouts: a reward is earned once the referred client's payment is confirmed; Billing marks it paid after paying the person.
+// Referral payouts: the first referrals refund the client's fee (no cash); after that each friend earns cash by type. Billing marks cash paid after paying the person.
 export default function ReferralPayouts({ head, me }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -29,13 +29,13 @@ export default function ReferralPayouts({ head, me }) {
   return (
     <>
       {head(actions)}
-      <Kpis items={[{ l: 'Reward per referral', v: money(d.rule.amount), d: 'paid when the referred client’s payment is confirmed' }, { l: 'Earned · unpaid', v: money(d.totals.earned) },
+      <Kpis items={[{ l: 'Fee refunded after', v: d.rule.fee_back_at + ' friends', d: `then ${money(d.rule.rates.student)} / ${money(d.rule.rates.pro)} / ${money(d.rule.rates.biz)} by friend type` }, { l: 'Earned · unpaid', v: money(d.totals.earned) },
         { l: 'Pending', v: money(d.totals.pending), d: 'referred client hasn’t paid yet' }, { l: 'Paid out', v: money(d.totals.paid) }]} />
       <DataTable title="By referrer" rows={d.by_referrer} empty="No referrals yet. Agents add a referral code on the lead page." cols={[
         { h: 'Client', cell: b => <span className="nm">{b.name}</span> },
         { h: 'Code', cell: b => <span className="mono">{b.code}</span> },
         { h: 'Referred', r: true, cell: b => <span className="num">{b.referred}</span> },
-        { h: 'Successful', r: true, cell: b => <span className="num">{b.successful}</span> },
+        { h: 'Successful', r: true, cell: b => <><span className="num">{b.successful}</span>{b.fee_back && <div className="muted" style={{ fontSize: 11 }}>fee refund reached</div>}</> },
         { h: 'Pending', r: true, cell: b => <span className="num">{money(b.pending)}</span> },
         { h: 'Earned (unpaid)', r: true, cell: b => <span className="num b">{money(b.earned)}</span> },
         { h: 'Paid', r: true, cell: b => <span className="num">{money(b.paid)}</span> },
@@ -45,21 +45,21 @@ export default function ReferralPayouts({ head, me }) {
       <DataTable title="All referred leads" rows={d.rows.map(r => ({ ...r, id: r.lead_id }))} empty="No referred leads" cols={[
         { h: 'Referred person', cell: r => <span className="nm">{r.name}</span> },
         { h: 'Referred by', cell: r => r.referrer },
+        { h: 'Friend type', cell: r => r.ftype_label },
+        { h: 'Reward', r: true, cell: r => (r.fee_count ? <span className="muted">Fee refund{r.pos ? ` #${r.pos}` : ''}</span> : <span className="num">{money(r.amount)}</span>) },
         { h: 'Lead status', cell: r => <Pill>{r.status_label}</Pill> },
-        { h: 'Reward', cell: r => <Pill tone={REF_ST[r.state][1]}>{REF_ST[r.state][0]}</Pill> },
+        { h: 'Status', cell: r => <Pill tone={REF_ST[r.state][1]}>{REF_ST[r.state][0]}</Pill> },
       ]} />
       {editing && (
-        <Modal title="Referral rule" onClose={() => setEditing(false)} onSubmit={async v => {
-          if (v.a === '' || !(+v.a >= 0)) return 'Enter a reward amount.'
-          await apiPut('/api/billing/referrals', { amount: +v.a, commission: +v.c })
+        <Modal title="Referral commission" onClose={() => setEditing(false)} onSubmit={async v => {
+          await apiPut('/api/billing/referrals', { commission: +v.c })
           toast('Referral rule saved')
           load()
         }}>
           <div className="kv2">
-            <Field label="Reward per successful referral ($)"><input className="inp" type="number" min="0" name="a" defaultValue={d.rule.amount} /></Field>
             <Field label="Default company commission %"><input className="inp" type="number" min="0" max="100" name="c" defaultValue={d.rule.commission} /></Field>
           </div>
-          <Note icon="info">A referral counts as successful when the referred client’s payment is confirmed by billing. Rewards already paid keep the amount they were paid at.</Note>
+          <Note icon="info">The rewards themselves are set by the Owner in Admin → Referral rules. Cash rewards already paid keep the amount they were paid at.</Note>
         </Modal>
       )}
     </>
