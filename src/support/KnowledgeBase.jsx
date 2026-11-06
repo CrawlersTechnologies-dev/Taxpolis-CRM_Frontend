@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useDemo } from '../demo/store'
 import { apiDelete, apiGet, apiPost, apiPut } from '../api'
-import { Empty, Field, Icon, Modal, Note, Panel, Pill, toast } from '../ui'
-
-const SLOTS = [['9:00 AM CT', '7:30 PM IST'], ['10:30 AM CT', '9:00 PM IST'], ['12:00 PM CT', '10:30 PM IST'], ['2:00 PM CT', '12:30 AM IST']]
+import { Empty, Field, Icon, Modal, Panel, Pill, toast } from '../ui'
+import CpaCalls from './CpaCalls.jsx'
 
 // Knowledge base and booking (Support): searchable answers in English and Hindi, and CPA call booking.
-// The answers are real. Booking still uses sample data in the browser until Calendar is built.
+// The answers and the CPA call booking are real.
 export default function KnowledgeBase({ head }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [cases] = useDemo('cases')
-  const [bookings, setBookings] = useDemo('bookings')
   const [q, setQ] = useState('')
-  const [slot, setSlot] = useState(1)
-  const [client, setClient] = useState(cases[0]?.id)
   const [dialog, setDialog] = useState(null) // { edit: article | {} } | { del: article }
 
   const load = useCallback(() => apiGet('/api/articles').then(setData, setError), [])
@@ -45,22 +39,7 @@ export default function KnowledgeBase({ head }) {
             </Panel>
           )) : <Empty title={data.articles.length ? 'No articles match' : 'No articles yet'} />}
         </div>
-        <Panel title="Book a CPA call">
-          <Note icon="info">Sample data: bookings are not saved yet.</Note>
-          <Field label="Client"><select className="inp" value={client} onChange={e => setClient(e.target.value)}>{cases.map(c => <option key={c.id} value={c.id}>{c.clientName}</option>)}</select></Field>
-          <div className="sub-h" style={{ marginTop: 12 }}>Thu slot (Central time)</div>
-          <div className="btns">{SLOTS.map((s, i) => <button key={s[0]} className={'slot' + (i === slot ? ' on' : '')} onClick={() => setSlot(i)}>{s[0]}</button>)}</div>
-          <div style={{ marginTop: 12 }}><Note icon="clock">Same slot in India: <b>{SLOTS[slot][1]}</b></Note></div>
-          <div style={{ marginTop: 12 }}>
-            <button className="btn pri" onClick={() => {
-              const c = cases.find(x => x.id === client)
-              setBookings(b => [{ client: c.clientName, slot: SLOTS[slot][0], t: Date.now() }, ...b])
-              toast('Booked (sample) · invites are not sent yet')
-            }}>Confirm booking</button>
-          </div>
-          {bookings.length > 0 && <><div className="hr" /><div className="sub-h">Booked this session</div>
-            {bookings.map((b, i) => <div className="li" key={i} style={{ padding: '6px 0' }}><span className="grow">{b.client} · Thu {b.slot}</span></div>)}</>}
-        </Panel>
+        <CpaCalls />
       </div>
       {dialog?.edit && (
         <Modal title={dialog.edit.id ? 'Edit article' : 'Add article'} submit={dialog.edit.id ? 'Save' : 'Add article'} onClose={() => setDialog(null)} onSubmit={async v => {

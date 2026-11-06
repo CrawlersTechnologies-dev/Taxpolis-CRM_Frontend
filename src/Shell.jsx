@@ -68,6 +68,7 @@ import ClientInbox from './portal/ClientInbox.jsx'
 import ClientReferrals from './portal/ClientReferrals.jsx'
 import ReferralLeads from './admin/ReferralLeads.jsx'
 import InhouseTickets from './inhouse/InhouseTickets.jsx'
+import { TicketDialer, TicketLeads } from './support/TicketLeads.jsx'
 import PreviousYears from './portal/PreviousYears.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
@@ -353,7 +354,7 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
   const head = (actions, title) => (
     <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} onGo={onGo} actions={actions} badges={badges} />
   )
-  const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : BUILT[screen])
+  const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : (me.role === 'support' && SUPPORT_BUILT[screen]) || BUILT[screen])
   // Demo screens show sample data in the browser until their backend is built.
   const Demo = !Built ? (detailId ? DEMO_DETAIL[base] : DEMO[screen]) : null
   const demoHead = (actions, title) => <>{head(actions, title)}<DemoBanner /></>
@@ -440,6 +441,8 @@ const BUILT = {
   cmpcomms: CommsMonitor,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
+// Support works tickets, not a lead list: its Leads and Dialer screens are the ticket versions.
+const SUPPORT_BUILT = { leads: TicketLeads, dialer: TicketDialer }
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools, pprev: PreviousYears, myrefs: ClientReferrals }
 // Detail pages, by the list screen they belong to.
 const DETAIL = {
