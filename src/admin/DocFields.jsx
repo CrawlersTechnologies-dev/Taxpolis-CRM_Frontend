@@ -9,8 +9,10 @@ export default function DocFields({ head }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [dialog, setDialog] = useState(null)
+  const [review, setReview] = useState(null)
   const load = () => apiGet('/api/admin/doc-fields').then(setD, setError)
-  useEffect(() => { load() }, [])
+  useEffect(() => { load(); apiGet('/api/admin/doc-flow').then(r => setReview(r.link_review), () => {}) }, [])
+  const setFlow = async on => { try { const r = await apiPut('/api/admin/doc-flow', { link_review: on }); setReview(r.link_review); toast(on ? 'Link documents now wait for the agent' : 'Link documents now go straight to Process', 'lock') } catch (e) { toast(e.message, 'alert') } }
 
   if (error) return <>{head()}<Empty title="Document fields aren’t available">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 280 }} /></>
@@ -24,6 +26,15 @@ export default function DocFields({ head }) {
       {head(<button className="btn pri" onClick={() => setDialog({ edit: {} })}><Icon name="plus" />New document</button>)}
       <Kpis items={[{ l: 'Documents', v: F.filter(x => x.active).length, d: 'active' }, { l: 'Added to every link', v: F.filter(x => x.active && x.auto === 'all').length },
         { l: 'Optional', v: F.filter(x => x.active && !x.required).length }, { l: 'Hidden', v: F.filter(x => !x.active).length }]} />
+      {review !== null && (
+        <Panel title="After the client submits from the link">
+          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={review} onChange={e => setFlow(e.target.checked)} />
+            <span><b>Agent reviews first</b><div className="muted" style={{ fontSize: 12.5 }}>On: documents sent from the link wait for the agent (task and notification), who sends the file to Process in one step. Process only sees files moved to it. Off: submissions go straight to Process.</div></span>
+          </label>
+        </Panel>
+      )}
+      <div style={{ height: 12 }} />
       <div className="muted" style={{ fontSize: 12.5, margin: '0 0 10px' }}>New documents appear in Generate document link. Existing links and cases keep the documents they were already given.</div>
       <Panel title="Documents to upload" flush right={<span className="muted num">{F.length}</span>}>
         {F.length ? (

@@ -7,9 +7,9 @@ import { Pill } from '../ui'
 import { FileTypeTags } from './FileInfo.jsx'
 
 export const StPill = ({ k }) => (
-  <Pill tone={ST[k.status]?.tone || 'blue'} dot={k.status !== 'closed'}>
-    {ST[k.status]?.label || k.status}
-  </Pill>
+  k.docsIn && ['link_shared', 'resubmission'].includes(k.status)
+    ? <Pill tone="violet" dot>Documents in · review</Pill>
+    : <Pill tone={ST[k.status]?.tone || 'blue'} dot={k.status !== 'closed'}>{ST[k.status]?.label || k.status}</Pill>
 )
 
 // The shared case list connected to the real backend API (/api/cases).

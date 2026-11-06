@@ -195,11 +195,32 @@ export default function CasePage({ head, me, onGo, id }) {
   )
 }
 
+// The client submitted from the link. Nothing goes to Process until the agent checks the documents and sends the file on.
+function DocsInReview({ k, run, acts }) {
+  const first = k.clientName.split(' ')[0]
+  return (
+    <Panel title="Documents in · review">
+      <Note icon="file" tone="blue"><b>{first} submitted {k.docsIn.n} document{k.docsIn.n === 1 ? '' : 's'} from the link {ago(k.docsIn.t)}.</b> Check them, then send the file to Process. Nothing goes to Process until you do.</Note>
+      {acts ? (
+        <div className="btns" style={{ marginTop: 12 }}>
+          <button className="btn pri" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/send-to-process`) }, 'Sent to Process')}>Send to Process</button>
+          <button className="btn" onClick={() => {
+            const note = window.prompt('What should ' + first + ' send again? (optional)')
+            if (note !== null) run({ api: () => apiPost(`/api/cases/${k.id}/reopen-upload`, { note }) }, first + ' can send the documents again')
+          }}>Ask {first} to send again</button>
+        </div>
+      ) : <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>Waiting for the agent to review.</div>}
+    </Panel>
+  )
+}
+
 function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog }) {
   const s = k.status
   const c = k.clientName
   const first = c.split(' ')[0]
   if (s === 'closed') return <Panel title="Case closed"><Note icon="check" tone="ok">Closed {fdt(k.closedAt)}. Confirmation and a copy of the return were sent to {c}.</Note></Panel>
+
+  if (k.docsIn && (s === 'link_shared' || s === 'resubmission')) return <DocsInReview k={k} run={run} acts={me.role === 'owner' || (me.role === 'caller' && k.agentId === me.profile_id)} />
 
   if (!acts && !extOk && !billingActs) {
     const o = ST[s].owner
