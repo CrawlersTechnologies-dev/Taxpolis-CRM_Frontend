@@ -5,3 +5,6 @@
 .splash .logo { width: 40px; height: 40px; font-size: 18px; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
 img.qr { object-fit: contain; }
+
+.ft-tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);background:var(--brand-soft,#eef6ff);color:var(--fg)}
+.ft-tag.none{border-style:dashed;color:#b45309;border-color:#f59e0b;background:#fffbeb}

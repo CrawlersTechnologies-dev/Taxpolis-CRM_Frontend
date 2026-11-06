@@ -3,6 +3,7 @@ import { docsOk, inStage, isLate, staffName } from '../demo/cases'
 import { DataTable, FilterBar, Kpis } from '../demo/parts'
 import { Icon } from '../ui'
 import { useCases } from './parts'
+import { FileTypeTags } from './FileInfo.jsx'
 
 const SETS = [['est', 'To estimate', k => k.status === 'cpa_review'], ['wait', 'Estimate sent', k => ['billing', 'invoiced', 'paid'].includes(k.status)],
   ['file', 'Filing work', k => k.status === 'in_progress'], ['close', 'Ready to file', k => k.status === 'verified'], ['done', 'Closed', k => k.status === 'closed']]
@@ -21,7 +22,7 @@ export default function CpaLeads({ head, me, onGo }) {
       <DataTable rows={rows} onRow={k => onGo('case/' + k.id)} empty={set === 'est' ? 'No estimates to prepare' : 'Nothing here'} cols={[
         { h: 'Lead ID', cell: k => <span className="mono muted" style={{ fontSize: 12 }}>{k.leadId}</span> },
         { h: 'Case ID', cell: k => <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo || k.id}</span> },
-        { h: 'Client', cell: k => <><span className="nm">{k.clientName}</span><div className="muted" style={{ fontSize: 12 }}>{k.visa} · {k.state}</div></> },
+        { h: 'Client', cell: k => <><span className="nm">{k.clientName}</span><div className="muted" style={{ fontSize: 12 }}>{k.visa} · <FileTypeTags k={k} /></div></> },
         { h: 'Return', cell: k => k.ret },
         { h: 'Documents', cell: k => <><span className="num">{docsOk(k)}/{k.docs.length}</span> <span className="muted" style={{ fontSize: 12 }}>approved</span></> },
         { h: 'Verified by Process', cell: k => { const r = k.reviews.filter(x => x.result === 'approved').pop(); return r ? <><span style={{ fontSize: 12.5 }}>{staffName(r.by)}</span><div className="muted" style={{ fontSize: 11.5 }}>{fdate(r.t)}</div></> : <span className="muted">—</span> } },

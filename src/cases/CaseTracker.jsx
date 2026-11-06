@@ -21,7 +21,7 @@ export default function CaseTracker({ head, me, onGo }) {
     billing: k => ST[k.status].owner === 'billing', support: k => ['esign', 'filed'].includes(k.status), closed: k => k.status === 'closed',
   }
   const text = q.trim().toLowerCase()
-  const rows = K.filter(test[filter]).filter(k => !text || `${k.clientName} ${k.email} ${k.phone} ${k.id} ${k.fileNo || ''} ${k.leadId}`.toLowerCase().includes(text))
+  const rows = K.filter(test[filter]).filter(k => !text || `${k.clientName} ${k.email} ${k.phone} ${k.id} ${k.fileNo || ''} ${(k.oldFileNos || []).join(' ')} ${k.leadId}`.toLowerCase().includes(text))
     .sort((a, b) => a.statusSince - b.statusSince)
   const counts = STEPS.slice(2, 10).map((s, i) => [s, K.filter(k => ST[k.status].step === i + 2).length])
 
@@ -38,7 +38,7 @@ export default function CaseTracker({ head, me, onGo }) {
           <div className="f" key={s} style={{ flexBasis: 110 }}><em>{String(i + 3).padStart(2, '0')}</em><b>{s}</b><span className="num" style={{ fontSize: 18, fontWeight: 700, color: 'var(--fg)' }}>{n}</span></div>
         ))}
       </div>
-      <FilterBar q={q} onQ={setQ} placeholder="Search name, email, phone, file no or lead ID" value={filter} onValue={setFilter}
+      <FilterBar q={q} onQ={setQ} placeholder="Search name, email, phone, file no, old file no or lead ID" value={filter} onValue={setFilter}
         chips={FILTERS.map(([k, l]) => [k, l, K.filter(test[k]).length])} />
       <CaseTable rows={rows} onGo={onGo} empty={filter === 'mine' ? 'Nothing needs your action right now.' : 'No cases here'}
         extra={[
