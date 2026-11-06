@@ -3,6 +3,7 @@ import { apiPost } from './api'
 import { setKeepSignedIn, setToken } from './authToken'
 import AuthLayout from './AuthLayout.jsx'
 import OtpInput from './OtpInput.jsx'
+import ClientSignUp from './ClientSignUp.jsx'
 import { Icon, toast } from './ui'
 
 const PARAM = 'portal_token'
@@ -30,6 +31,7 @@ export default function ClientSignIn({ initialError = '', onStaff }) {
   const [shake, setShake] = useState(false)
   const [locked, setLocked] = useState(false)
   const [wait, setWait] = useState(0)
+  const [signup, setSignup] = useState(() => new URLSearchParams(window.location.search).has('ref') || window.location.pathname === '/signup')
 
   useEffect(() => {
     if (wait <= 0) return
@@ -74,6 +76,7 @@ export default function ClientSignIn({ initialError = '', onStaff }) {
     }
   }
 
+  if (signup) return <ClientSignUp onBack={() => setSignup(false)} />
   if (step === 'code') {
     return (
       <AuthLayout>
@@ -102,7 +105,8 @@ export default function ClientSignIn({ initialError = '', onStaff }) {
         <button className="btn pri au-btn" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
       </form>
       <div className="dev" style={{ marginTop: 14 }}><Icon name="shield" /><span>We never ask for a password or your SSN here.</span></div>
-      <p className="muted" style={{ fontSize: 13, marginTop: 18, textAlign: 'center' }}>Taxpolis team member? <a className="au-link" onClick={onStaff}>Staff sign-in</a></p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 18, textAlign: 'center' }}>New to Taxpolis? <a className="au-link" onClick={() => setSignup(true)}>Create an account</a></p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 6, textAlign: 'center' }}>Taxpolis team member? <a className="au-link" onClick={onStaff}>Staff sign-in</a></p>
     </AuthLayout>
   )
 }

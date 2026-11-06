@@ -62,6 +62,7 @@ import CpaFirms from './admin/CpaFirms.jsx'
 import DocFields from './admin/DocFields.jsx'
 import Visibility from './admin/Visibility.jsx'
 import IrsDues from './support/IrsDues.jsx'
+import NewSignups from './admin/NewSignups.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
 import PortalControl from './admin/PortalControl.jsx'
@@ -422,6 +423,7 @@ const BUILT = {
   docfields: DocFields,
   visibility: Visibility,
   irsdues: IrsDues,
+  signups: NewSignups,
   doclinks: DocLinks,
   phvis: MobileNumbers,
   pcontrol: PortalControl,
