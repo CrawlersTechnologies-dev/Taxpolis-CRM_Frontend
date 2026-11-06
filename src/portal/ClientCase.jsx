@@ -3,6 +3,7 @@ import { apiGet, apiPost } from '../api'
 import { DataTable } from '../demo/parts'
 import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 import { Banner } from '../admin/PortalControl.jsx'
+import SignForm from './SignForm.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const usd = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -61,6 +62,7 @@ export default function ClientCase({ head, onGo }) {
       </section>
       <div className="grid g31">
         <div className="stack">
+          {k.sign?.waiting && <SignForm k={k} onSigned={() => apiGet('/api/portal/case').then(setD, () => {})} />}
           {d.sections.docs && <DataTable title="Your documents" sub="Never send your SSN by email, chat or in a ticket. Your agent takes it on a secure call." rows={k.docs} empty="Your document list will appear here." cols={[
             { h: 'Document', cell: x => <><span className="nm">{x.name}</span>{x.remark && <div className="bad" style={{ fontSize: 12, whiteSpace: 'normal' }}>{x.remark}</div>}</> },
             { h: 'Status', cell: x => <Pill tone={x.status === 'missing' ? 'amber' : x.status === 'approved' ? 'green' : x.status === 'rejected' ? 'amber' : 'blue'}>{x.label}</Pill> },

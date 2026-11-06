@@ -592,6 +592,15 @@ function Esign({ k, run, by }) {
       <div className="row sb"><span className="fg2">Signature status</span>
         <Pill tone={signed ? 'green' : 'amber'} dot={!signed}>{signed ? 'Signed ' + ago(k.esign.signedAt) : 'Sent ' + ago(k.esign.sentAt) + ' · not signed'}</Pill></div>
       {k.supportNote && <div style={{ marginTop: 10 }}><Note icon="brief" tone="blue"><b>CPA instructions:</b> {k.supportNote}</Note></div>}
+      {k.esign.locked && (
+        <div style={{ marginTop: 10 }}>
+          <Note icon="lock" tone="warn"><b>Signing is locked.</b> The client typed the wrong name {k.esign.wrongNames} times on Form 8879. Confirm who they are (for example on a call to their registered number), then unlock.</Note>
+          <button className="btn pri" style={{ marginTop: 8 }} onClick={() => {
+            const how = window.prompt('How did you confirm who they are? Type one: Call to registered mobile / Video call / Email from registered address / In person', 'Call to registered mobile')
+            if (how) run({ api: post('unlock', { how: how.trim() }) }, 'Signing unlocked · the client can sign again')
+          }}>Unlock signing</button>
+        </div>
+      )}
       {signed ? (
         <div className="kv" style={{ marginTop: 12 }}>
           <div><div className="k">Signed as</div><div className="sig">{k.esign.sig}</div></div>
