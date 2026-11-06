@@ -67,6 +67,7 @@ import ClientActivity from './owner/ClientActivity.jsx'
 import ClientInbox from './portal/ClientInbox.jsx'
 import ClientReferrals from './portal/ClientReferrals.jsx'
 import ReferralLeads from './admin/ReferralLeads.jsx'
+import InhouseTickets from './inhouse/InhouseTickets.jsx'
 import PreviousYears from './portal/PreviousYears.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
@@ -423,6 +424,7 @@ const BUILT = {
   qlinks: QuickLinks,
   refrules: ReferralRules,
   reflds: ReferralLeads,
+  inhouse: InhouseTickets,
   efiled: FiledReturns,
   farchive: FiledArchive,
   cpamove: CpaMove,

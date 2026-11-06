@@ -165,6 +165,9 @@ export function TicketPage({ head, onGo, id }) {
                   <select className="inp" style={{ width: 'auto' }} aria-label="Convert to task" value="" onChange={e => e.target.value && run(() => apiPost(base + '/convert', { team: e.target.value }), 'Task sent to ' + e.target.value)}>
                     <option value="">Convert to task</option>{meta.teams.map(o => <option key={o}>{o}</option>)}
                   </select>
+                  <select className="inp" style={{ width: 'auto' }} aria-label="Send to a team" value="" onChange={e => { const team = e.target.value; if (!team) return; const note = window.prompt('Anything to add for ' + team + '? (optional)', ''); if (note === null) return; run(() => apiPost(base + '/send-to-team', { team, body: note }), 'Sent to ' + team + ' · their answer comes back here') }}>
+                    <option value="">Send to a team</option><option value="billing">Billing</option><option value="process">Process</option><option value="cpa">CPA</option><option value="caller">Agent on the file</option>
+                  </select>
                   <button className="btn" disabled={busy} onClick={() => run(() => apiPost(base + '/close', {}), 'Ticket closed')}>Close ticket</button>
                 </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Replies are saved on the ticket. Sending them to the client by email, WhatsApp or SMS comes with Conversations.</div>

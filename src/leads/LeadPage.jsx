@@ -7,6 +7,8 @@ import ReferredBy from '../billing/ReferredBy.jsx'
 import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 import ProtectedPanel from './ProtectedPanel.jsx'
 import ActivityPanel from '../cases/ActivityPanel.jsx'
+import RaiseTicket from '../inhouse/RaiseTicket.jsx'
+import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE } from './leadUtils'
 
@@ -34,6 +36,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
   const [meta, setMeta] = useState(null)
   const [error, setError] = useState(null)
   const [dialog, setDialog] = useState(null) // 'edit' | 'notify' | 'lead_id' | 'second' | null
+  const [raiseMeta, setRaiseMeta] = useState(null)
   const [linkFlow, setLinkFlow] = useState(null) // { generate } | { share: { caseId, link } } | { reshare: caseId }
   const [linkInfo, setLinkInfo] = useState(null) // the live link's state, while documents are being collected
 
@@ -178,6 +181,9 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
           <RemarksPanel lead={lead} remarks={remarks} onSaved={setLead} />
           <ProtectedPanel leadId={lead.lead_id} />
           <ActivityPanel path={`/api/leads/${lead.lead_id}/activity`} />
+          <CaseTickets kind="lead" refId={lead.lead_id} onGo={onGo} />
+          {!['compliance', 'hr'].includes(me?.role) && <button className="btn" onClick={() => apiGet('/api/inhouse/meta').then(m => setRaiseMeta(m), e => toast(e.message, 'alert'))}>Raise ticket to another team</button>}
+          {raiseMeta && <RaiseTicket about={{ lead_id: lead.lead_id }} name={`${lead.name} · ${lead.lead_id}`} meta={raiseMeta} onClose={() => setRaiseMeta(null)} onRaised={() => setRaiseMeta(null)} />}
           <Panel title="Calls & messages" flush>
             <Empty title="No calls yet">Calls are made from the Dialer and logged here automatically.</Empty>
           </Panel>

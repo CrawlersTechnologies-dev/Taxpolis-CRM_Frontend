@@ -14,6 +14,8 @@ import { CaseAlt } from '../leads/AltContact.jsx'
 import FileInfoPanel, { oldNos } from './FileInfo.jsx'
 import DuesPanel from './DuesPanel.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
+import RaiseTicket from '../inhouse/RaiseTicket.jsx'
+import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import IrsPanel from './IrsPanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -28,6 +30,7 @@ export default function CasePage({ head, me, onGo, id }) {
   const [caseItem, setCaseItem] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState(null)
+  const [raise, setRaise] = useState(null) // the Raise ticket form (needs the team list)
   const [askDues, setAskDues] = useState(false) // right after Billing records a payment: any dues?
   const phone = usePhone(me)
 
@@ -188,6 +191,9 @@ export default function CasePage({ head, me, onGo, id }) {
             </div>
           </Panel>
           {me.role !== 'compliance' && <ActivityPanel path={`/api/cases/${k.id}/activity`} />}
+          {!['compliance', 'hr'].includes(me.role) && <CaseTickets kind="case" refId={k.id} onGo={onGo} />}
+          {!['compliance', 'hr', 'client'].includes(me.role) && <button className="btn" onClick={() => apiGet('/api/inhouse/meta').then(m => setRaise(m), e => toast(e.message, 'alert'))}>Raise ticket to another team</button>}
+          {raise && <RaiseTicket about={{ case_id: k.id }} name={`${k.clientName} · ${k.fileNo || k.id}`} meta={raise} onClose={() => setRaise(null)} onRaised={() => setRaise(null)} />}
           <Panel title="Case history">
             <div className="timeline">
               {k.history.slice().reverse().map((h, i) => <div className="tl" key={i}><b>{h.text}</b><span>{fdt(h.t)} · {h.by === 'client' ? 'Client' : staffName(h.by)}</span></div>)}

@@ -4,6 +4,7 @@ import { Empty, Note, Panel, Pill, toast } from '../ui'
 
 const CLOSED = { all: 'All closed cases', own: 'Only cases they worked on', none: 'Hidden' }
 const GRACE = { 0: 'Hide as soon as the case closes', 3: 'Keep visible for 3 days', 7: 'Keep visible for 7 days', 30: 'Keep visible for 30 days' }
+const INHOUSE = { mine: 'Raised by or to them', team: 'Also everything sent to their team', all: 'All internal tickets' }
 const IRS = { edit: 'Can update', view: 'View only', none: 'Hidden' }
 
 // Admin → Who sees what: clients' fees, closed cases and the IRS status. Owner only; the server removes hidden items before sending.
@@ -85,6 +86,17 @@ export default function Visibility({ head }) {
             <select className="inp" aria-label="Grace period" value={C.grace} onChange={e => putClosed({ grace: +e.target.value }, GRACE[e.target.value])}>
               {C.graces.map(g => <option key={g} value={g}>{GRACE[g]}</option>)}
             </select>
+          </Panel>
+          <Panel title="Internal tickets">
+            <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Everyone always sees tickets they raised and tickets raised to them. Choose if a team should see more.</div>
+            {d.inhouse.roles.map(r => (
+              <div className="row sb" key={r.role} style={{ padding: '6px 0' }}>
+                <b style={{ fontSize: 13 }}>{r.label}</b>
+                <select className="inp" style={{ width: 200 }} aria-label={r.label + ' internal tickets'} value={d.inhouse.settings[r.role]} onChange={e => save('inhouse', { ...d.inhouse.settings, [r.role]: e.target.value }, r.label + ': ' + INHOUSE[e.target.value])}>
+                  {d.inhouse.modes.map(m => <option key={m} value={m}>{INHOUSE[m]}</option>)}
+                </select>
+              </div>
+            ))}
           </Panel>
           <Panel title="IRS status access">
             <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Who can change a filed return’s IRS and refund status and inform the client. Compliance is read-only.</div>
