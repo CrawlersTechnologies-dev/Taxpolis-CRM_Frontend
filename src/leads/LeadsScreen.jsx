@@ -3,6 +3,7 @@ import { apiGet, apiPost, qs } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import LeadFilters from './LeadFilters.jsx'
 import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
+import ReferredLead from './ReferredLead.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE, emptyFilters, filterCount, filterParams, filterTags } from './leadUtils'
 
@@ -29,6 +30,7 @@ export default function LeadsScreen({ head, me, onGo }) {
   const [allIds, setAllIds] = useState(null) // "Select all N matching leads"
   const [showFx, setShowFx] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [referring, setReferring] = useState(false)
   const topRef = useRef(null)
 
   useEffect(() => { apiGet('/api/leads/meta').then(setMeta, setError) }, [])
@@ -77,11 +79,14 @@ export default function LeadsScreen({ head, me, onGo }) {
   const goPage = p => { setPage(p); topRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
   const from = data.total ? (data.page - 1) * data.page_size + 1 : 0
 
-  const actions = can.add && <>
+  const actions = (can.add || can.ref_add) && <>
+    {can.ref_add && <button className="btn" onClick={() => setReferring(true)}><Icon name="plus" />Add referred lead</button>}
+    {can.add && <>
     {me.role === 'owner' && <button className="btn" onClick={later('Exporting filed and closed leads', 'D')}>
       <Icon name="down" />Filed &amp; closed leads (Excel)</button>}
     <button className="btn" onClick={() => onGo('import')}><Icon name="upload" />Upload CSV</button>
     <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />Add lead</button>
+    </>}
   </>
 
   return (
@@ -99,7 +104,7 @@ export default function LeadsScreen({ head, me, onGo }) {
 
       <div className="filt fx-bar" ref={topRef}>
         <div className="search-in"><Icon name="search" />
-          <input placeholder="Search name, phone or email" value={q} onChange={e => setQ(e.target.value)} aria-label="Search leads" />
+          <input placeholder="Search name, phone, email or lead IDs (MT-1024, WEB-355)" value={q} onChange={e => setQ(e.target.value)} aria-label="Search leads" />
         </div>
         <button className={'btn fx-btn' + (nFx ? ' on' : '')} aria-haspopup="dialog" onClick={() => setShowFx(true)}>
           <Icon name="filter" />Filters{nFx > 0 && <span className="fx-n">{nFx}</span>}
@@ -179,6 +184,7 @@ export default function LeadsScreen({ head, me, onGo }) {
         size={size} onPage={goPage} onSize={s => { setSize(s); try { localStorage.setItem('tp-lead-size', s) } catch { /* storage blocked */ } }} />
 
       {showFx && <LeadFilters initial={fx} q={query} meta={meta} onApply={setFx} onClose={() => setShowFx(false)} />}
+      {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => { setReferring(false); load() }} />}
       {adding && <AddLeadModal meta={meta} onClose={() => setAdding(false)} onAdded={lead => {
         toast(`Lead added · ${lead.lead_id}`)
         load()
