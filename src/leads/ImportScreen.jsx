@@ -32,8 +32,8 @@ export default function ImportScreen({ head, onGo }) {
 
   async function check(f) {
     if (!f) return
-    if (!/\.csv$/i.test(f.name) && f.type !== 'text/csv') {
-      setError(`“${f.name}” is not a CSV file. Save the sheet as CSV and try again.`)
+    if (!/\.(csv|xlsx)$/i.test(f.name) && f.type !== 'text/csv') {
+      setError(`“${f.name}” is not an Excel (.xlsx) or CSV file. Save the sheet as Excel or CSV and try again.`)
       return
     }
     setBusy(true)
@@ -53,8 +53,8 @@ export default function ImportScreen({ head, onGo }) {
 
   async function useSample() {
     try {
-      const blob = await apiBlob('/api/leads/import/sample')
-      check(new File([blob], 'taxpolis_leads_sample.csv', { type: 'text/csv' }))
+      const blob = await apiBlob('/api/leads/import/sample?type=xlsx')
+      check(new File([blob], 'taxpolis_leads_sample.xlsx', { type: blob.type }))
     } catch {
       toast('Couldn’t load the sample file', 'alert')
     }
@@ -88,9 +88,9 @@ export default function ImportScreen({ head, onGo }) {
           onDragLeave={e => { e.preventDefault(); setOver(false) }}
           onDrop={e => { e.preventDefault(); setOver(false); check(e.dataTransfer.files[0]) }}>
           <Icon name="upload" style={{ width: 26, height: 26 }} />
-          <div className="b" style={{ marginTop: 8, fontSize: 15 }}>{busy ? 'Checking the file…' : 'Drop a CSV here or click to choose'}</div>
+          <div className="b" style={{ marginTop: 8, fontSize: 15 }}>{busy ? 'Checking the file…' : 'Drop an Excel or CSV file here or click to choose'}</div>
           <div style={{ fontSize: '12.5px', marginTop: 4 }}>Columns: name, mobile, email, alternate mobile, alternate email, visa, state</div>
-          <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={e => { check(e.target.files[0]); e.target.value = '' }} />
+          <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={e => { check(e.target.files[0]); e.target.value = '' }} />
         </label>
         <div style={{ textAlign: 'center', marginTop: 14 }}>
           <button className="btn soft" disabled={busy} onClick={useSample}>Use a sample file</button>

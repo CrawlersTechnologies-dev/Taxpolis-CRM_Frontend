@@ -39,6 +39,7 @@ export default function FiledArchive({ head }) {
   return (
     <>
       {head(<>
+        <button className="btn" onClick={() => exportAs('xlsx')}><Icon name="down" />Export list (Excel)</button>
         <button className="btn" onClick={() => exportAs('csv')}><Icon name="down" />Export list (CSV)</button>
         <button className="btn pri" onClick={() => exportAs('json')}><Icon name="down" />Download all (JSON)</button>
       </>)}

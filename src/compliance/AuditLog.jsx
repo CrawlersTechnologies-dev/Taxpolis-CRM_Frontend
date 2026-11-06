@@ -25,9 +25,9 @@ export default function AuditLog({ head }) {
       else toast(`The log does NOT match its fingerprints${r.first_bad_id ? ' at entry ' + r.first_bad_id : ''}. Tell the Owner now.`, 'alert')
     } catch (err) { toast(err.message, 'alert') }
   }
-  const exportLog = async () => {
+  const exportLog = async (type = 'xlsx') => {
     try {
-      await apiDownload('/api/audit/export', 'taxpolis_audit_log.csv')
+      await apiDownload('/api/audit/export?type=' + type, 'taxpolis_audit_log.' + type)
       toast('Audit log exported · the Owner is alerted', 'file')
       load()
     } catch (err) { toast(err.message, 'alert') }
@@ -35,7 +35,8 @@ export default function AuditLog({ head }) {
 
   const actions = <>
     <button className="btn" onClick={verify}><Icon name="shield" />Verify log</button>
-    <button className="btn" onClick={exportLog}>Export log</button>
+    <button className="btn" onClick={() => exportLog('xlsx')}>Export log (Excel)</button>
+    <button className="btn ghost" onClick={() => exportLog('csv')}>CSV</button>
   </>
   if (error) return <>{head()}<Empty title="Couldn’t load the audit log">{error.message}</Empty></>
   if (!data) return <>{head(actions)}<div className="skel" style={{ height: 300 }} /></>
