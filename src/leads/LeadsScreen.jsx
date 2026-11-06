@@ -4,6 +4,7 @@ import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import LeadFilters from './LeadFilters.jsx'
 import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
 import ReferredLead from './ReferredLead.jsx'
+import MessageAll from './MessageAll.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE, emptyFilters, filterCount, filterParams, filterTags } from './leadUtils'
 
@@ -31,6 +32,7 @@ export default function LeadsScreen({ head, me, onGo }) {
   const [showFx, setShowFx] = useState(false)
   const [adding, setAdding] = useState(false)
   const [referring, setReferring] = useState(false)
+  const [messaging, setMessaging] = useState(false)
   const topRef = useRef(null)
 
   useEffect(() => { apiGet('/api/leads/meta').then(setMeta, setError) }, [])
@@ -124,8 +126,9 @@ export default function LeadsScreen({ head, me, onGo }) {
       {meta.access_text && me.role !== 'caller' && (
         <div style={{ marginBottom: 14 }}><Note icon="shield"><b>{me.role_label} access.</b> {meta.access_text}</Note></div>
       )}
+      {can.message_all && !can.assign && (picked.size > 0 || allIds) && <div className="filt"><span className="b">{allIds ? allIds.length : picked.size} selected</span><button className="btn sm pri" onClick={() => setMessaging(true)}>Message selected</button></div>}
       {can.assign && (picked.size > 0 || allIds) && (
-        <BulkBar count={allIds ? allIds.length : picked.size} all={!!allIds} agents={meta.agents}
+        <BulkBar canMessage={!!can.message_all} onMessage={() => setMessaging(true)} count={allIds ? allIds.length : picked.size} all={!!allIds} agents={meta.agents}
           canSelectAll={allOnPage && data.total > rows.length}
           total={data.total} onAssign={assign}
           onSelectAll={async () => {
@@ -184,6 +187,7 @@ export default function LeadsScreen({ head, me, onGo }) {
         size={size} onPage={goPage} onSize={s => { setSize(s); try { localStorage.setItem('tp-lead-size', s) } catch { /* storage blocked */ } }} />
 
       {showFx && <LeadFilters initial={fx} q={query} meta={meta} onApply={setFx} onClose={() => setShowFx(false)} />}
+      {messaging && <MessageAll ids={allIds || [...picked]} onClose={() => setMessaging(false)} />}
       {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => { setReferring(false); load() }} />}
       {adding && <AddLeadModal meta={meta} onClose={() => setAdding(false)} onAdded={lead => {
         toast(`Lead added · ${lead.lead_id}`)
@@ -193,7 +197,7 @@ export default function LeadsScreen({ head, me, onGo }) {
   )
 }
 
-function BulkBar({ count, all, agents, canSelectAll, total, onAssign, onSelectAll, onClear }) {
+function BulkBar({ canMessage, onMessage, count, all, agents, canSelectAll, total, onAssign, onSelectAll, onClear }) {
   const [agent, setAgent] = useState(agents[0] ? String(agents[0].id) : '')
   return (
     <div className="filt" id="bulk">
@@ -209,6 +213,7 @@ function BulkBar({ count, all, agents, canSelectAll, total, onAssign, onSelectAl
           <button className="btn sm pri" onClick={() => onAssign(agent)}>Assign</button>
         </>
         : <span className="muted">No agents yet · add one in Admin</span>}
+      {canMessage && <button className="btn sm" onClick={onMessage}>Message selected</button>}
     </div>
   )
 }

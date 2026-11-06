@@ -16,7 +16,7 @@ export default function Billing({ head, me, onGo }) {
   const by = s => K.filter(k => k.status === s)
   const paidInvoices = K.filter(k => k.invoice && CONFIRMED.includes(k.status))
   const sec = (title, list, col, empty) => (
-    <CaseTable title={title} sub={`${list.length} case${list.length === 1 ? '' : 's'}`} rows={list} onGo={onGo} empty={empty}
+    <CaseTable me={me} title={title} sub={`${list.length} case${list.length === 1 ? '' : 's'}`} rows={list} onGo={onGo} empty={empty}
       extra={[{ h: col[0], r: true, cell: col[1] }]} />
   )
   return (

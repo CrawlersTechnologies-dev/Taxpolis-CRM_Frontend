@@ -3,7 +3,7 @@ import { canAct, docsOk, docsUp, invTotal, isLate, isOpen, money, quoteTotal, ST
 import { ST } from '../demo/people'
 import { FilterBar } from '../demo/parts'
 import { Note, Panel } from '../ui'
-import { CaseTable, useCases } from './parts'
+import { CaseTable, PagerBar, useCases, usePaged } from './parts'
 
 const FILTERS = [['open', 'Open'], ['mine', 'Needs my action'], ['late', 'Overdue'], ['agent', 'With agent'], ['client', 'With client'], ['process', 'Process'],
   ['cpa', 'CPA'], ['billing', 'Billing'], ['support', 'E-signature'], ['closed', 'Closed']]
@@ -23,6 +23,7 @@ export default function CaseTracker({ head, me, onGo }) {
   const text = q.trim().toLowerCase()
   const rows = K.filter(test[filter]).filter(k => !text || `${k.clientName} ${k.email} ${k.phone} ${k.id} ${k.fileNo || ''} ${(k.oldFileNos || []).join(' ')} ${k.leadId}`.toLowerCase().includes(text))
     .sort((a, b) => a.statusSince - b.statusSince)
+  const pg = usePaged(rows, [filter, q])
   const counts = STEPS.slice(2, 10).map((s, i) => [s, K.filter(k => ST[k.status].step === i + 2).length])
 
   return (
@@ -40,12 +41,13 @@ export default function CaseTracker({ head, me, onGo }) {
       </div>
       <FilterBar q={q} onQ={setQ} placeholder="Search name, email, phone, file no, old file no or lead ID" value={filter} onValue={setFilter}
         chips={FILTERS.map(([k, l]) => [k, l, K.filter(test[k]).length])} />
-      <CaseTable rows={rows} onGo={onGo} empty={filter === 'mine' ? 'Nothing needs your action right now.' : 'No cases here'}
+      <CaseTable me={me} rows={pg.rows} onGo={onGo} empty={filter === 'mine' ? 'Nothing needs your action right now.' : 'No cases here'}
         extra={[
           { h: 'Documents', cell: k => <span className="num">{docsOk(k) || docsUp(k)}/{k.docs.length}</span> },
           ...(rows.some(k => k.prevFee) ? [{ h: 'Previous fee', r: true, cell: k => (k.prevFee ? <><span className="num">{money(k.prevFee.amt)}</span><div className="muted" style={{ fontSize: 11 }}>{k.prevFee.src}</div></> : <span className="muted">—</span>) }] : []),
           { h: 'Amount', r: true, cell: k => <span className="num">{k.invoice ? money(invTotal(k)) : k.quote ? <>{money(quoteTotal(k))} <span className="muted" style={{ fontSize: 11 }}>CPA</span></> : '—'}</span> },
         ]} />
+      <PagerBar pg={pg} />
     </>
   )
 }
