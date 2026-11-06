@@ -4,6 +4,7 @@ import { DataTable } from '../demo/parts'
 import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 import { Banner } from '../admin/PortalControl.jsx'
 import SignForm from './SignForm.jsx'
+import AddDocument from './AddDocument.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const usd = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -45,8 +46,14 @@ export default function ClientCase({ head, onGo }) {
       {head(null, `Hi ${k.client_name.split(' ')[0]}`)}
       <div className="muted" style={{ margin: '-8px 0 14px' }}>Tax Year {k.tax_year} · {k.return_type} · Case {k.id} <Pill tone="green" dot>Secure portal</Pill></div>
       {d.cases.length > 1 && (
-        <div className="filt"><select className="inp" aria-label="Which case" style={{ width: 'auto' }} value={pick} onChange={e => setPick(+e.target.value)}>
-          {d.cases.map((c, i) => <option key={c.id} value={i}>{c.id} · Tax Year {c.tax_year}</option>)}</select></div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '-4px 0 14px' }} role="tablist" aria-label="Your filings">
+          {d.cases.map((c, i) => (
+            <button key={c.id} type="button" role="tab" aria-selected={i === pick} className={'chip' + (i === pick ? ' on' : '')} onClick={() => setPick(i)}>
+              {c.needs_action && i !== pick && <span title="Needs your action" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--bad, #d92d20)', display: 'inline-block', marginRight: 6 }} />}
+              Tax Year {c.tax_year} · <span className="mono">{c.file_no || c.id}</span>
+            </button>
+          ))}
+        </div>
       )}
       {back === '1' && <Note icon="check" tone="ok">Thank you. Your payment is being confirmed; this page updates in a moment.</Note>}
       {back === '0' && <Note icon="alert">The payment was not completed. You can try again below.</Note>}
@@ -63,6 +70,7 @@ export default function ClientCase({ head, onGo }) {
       <div className="grid g31">
         <div className="stack">
           {k.sign?.waiting && <SignForm k={k} onSigned={() => apiGet('/api/portal/case').then(setD, () => {})} />}
+          {d.sections.docs && !['filed', 'closed'].includes(k.status) && <AddDocument k={k} onAdded={() => apiGet('/api/portal/case').then(setD, () => {})} />}
           {d.sections.docs && <DataTable title="Your documents" sub="Never send your SSN by email, chat or in a ticket. Your agent takes it on a secure call." rows={k.docs} empty="Your document list will appear here." cols={[
             { h: 'Document', cell: x => <><span className="nm">{x.name}</span>{x.remark && <div className="bad" style={{ fontSize: 12, whiteSpace: 'normal' }}>{x.remark}</div>}</> },
             { h: 'Status', cell: x => <Pill tone={x.status === 'missing' ? 'amber' : x.status === 'approved' ? 'green' : x.status === 'rejected' ? 'amber' : 'blue'}>{x.label}</Pill> },

@@ -63,6 +63,8 @@ import DocFields from './admin/DocFields.jsx'
 import Visibility from './admin/Visibility.jsx'
 import IrsDues from './support/IrsDues.jsx'
 import NewSignups from './admin/NewSignups.jsx'
+import ClientInbox from './portal/ClientInbox.jsx'
+import PreviousYears from './portal/PreviousYears.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
 import PortalControl from './admin/PortalControl.jsx'
@@ -264,7 +266,7 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
           <svg className="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
         </button>
         {me.is_staff_member && <ClockMenu onGo={onGo} canAttendance={me.sidebar.some(s => s.items.some(i => i.key === 'hrme'))} />}
-        <Bell onGo={onGo} />
+        {me.role === 'client' ? <ClientInbox onGo={onGo} /> : <Bell onGo={onGo} />}
         <Dropdown id="ddMe" button={({ toggle }) => (
           <button className="me" aria-label="Account" onClick={toggle}>
             <Avatar name={me.full_name} />
@@ -431,7 +433,7 @@ const BUILT = {
   cmpcomms: CommsMonitor,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
-const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools }
+const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools, pprev: PreviousYears }
 // Detail pages, by the list screen they belong to.
 const DETAIL = {
   leads: LeadPage,
