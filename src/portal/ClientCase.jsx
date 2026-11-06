@@ -75,6 +75,7 @@ export default function ClientCase({ head, onGo }) {
                 {k.invoice.payments.map((p, i) => <tr key={i}><td className="ok">Paid · {p.method} · {fdt(p.at)}</td><td className="r"><span className="num ok">{usd(p.amount)}</span></td></tr>)}
                 {!k.invoice.settled && <tr><td><b>Balance due</b></td><td className="r"><b className="num">{usd(k.invoice.balance)}</b></td></tr>}
               </tbody></table></div>
+              {k.invoice.note && <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{k.invoice.note}</div>}
               {k.invoice.can_pay && <button className="btn pri" style={{ marginTop: 10 }} onClick={() => pay(k.id)}><Icon name="receipt" />Pay {usd(k.invoice.balance)} by card</button>}
               {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{k.invoice.can_pay ? 'You pay on a secure Stripe page. ' : 'Our billing team will share the ways to pay. '}Your CPA starts your return once the payment is confirmed.</div>}
             </Panel>

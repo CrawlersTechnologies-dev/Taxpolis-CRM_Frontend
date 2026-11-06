@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiDownload, apiGet, apiPost } from '../api'
+import { apiDelete, apiDownload, apiGet, apiPost } from '../api'
 import {
   CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docLink, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
   actor,
@@ -448,7 +448,38 @@ function Quote({ k, run, by }) {
   )
 }
 
+// Billing words the fee lines the client sees. The total can't change; the CPA's own lines are kept.
+function ClientCopy({ k, run, onClose }) {
+  const cur = k.quote.client
+  const [lines, setLines] = useState((cur?.lines || k.quote.lines).map(l => ({ ...l })))
+  const [fromRefund, setFromRefund] = useState(!!cur?.fromRefund)
+  const total = k.quote.lines.reduce((a, l) => a + l.amt, 0)
+  const sum = lines.reduce((a, l) => a + (+l.amt || 0), 0)
+  const set = (i, p) => setLines(ls => ls.map((x, n) => (n === i ? { ...x, ...p } : x)))
+  const taxpolis = 'Taxpolis fee (deducted from refund)'
+  return (
+    <Modal title={'Edit fee for the client · ' + k.clientName} wide submit="Save client version" onClose={onClose} onSubmit={async v => {
+      if (Math.abs(sum - total) > 0.005) return `The lines add up to ${money(sum, 1)} but the CPA’s fee is ${money(total, 1)}.`
+      await run({ api: () => apiPost(`/api/cases/${k.id}/client-copy`, { lines: lines.map(l => ({ svc: l.svc, amt: +l.amt })), note: v.note, from_refund: fromRefund }) }, 'Client version saved')
+    }}>
+      <div className="fg2" style={{ fontSize: 12.5, marginBottom: 8 }}>This is the version the client sees on their invoice. The CPA’s fee ({money(total, 1)}) stays as it is and is shown on the case beside yours, with what you changed. You can reword and split it; the total must match.</div>
+      <label style={{ display: 'block', marginBottom: 8 }}><input type="checkbox" checked={fromRefund} onChange={e => { setFromRefund(e.target.checked); if (e.target.checked && !lines.some(l => l.svc === taxpolis)) set(0, { svc: taxpolis }) }} /> The Taxpolis fee is taken from the client’s refund</label>
+      {lines.map((l, i) => (
+        <div className="row" key={i} style={{ flexWrap: 'nowrap', marginBottom: 6 }}>
+          <input className="inp" value={l.svc} onChange={e => set(i, { svc: e.target.value })} aria-label="Description" />
+          <input className="inp num" type="number" step="0.01" min="0" value={l.amt} onChange={e => set(i, { amt: e.target.value })} style={{ width: 110, textAlign: 'right' }} aria-label="Amount" />
+          <button type="button" className="icon-btn" aria-label="Remove line" onClick={() => (lines.length < 2 ? toast('Keep at least one line', 'alert') : setLines(lines.filter((_, n) => n !== i)))}><Icon name="x" /></button>
+        </div>
+      ))}
+      <div className="row sb"><button type="button" className="btn xs ghost" onClick={() => setLines([...lines, { svc: '', amt: '' }])}><Icon name="plus" />Add line</button>
+        <b className={'num' + (Math.abs(sum - total) > 0.005 ? ' bad' : '')}>Total {money(sum, 1)} {Math.abs(sum - total) > 0.005 ? `· must be ${money(total, 1)}` : ''}</b></div>
+      <Field label="Note for the client (optional)"><textarea className="inp" name="note" defaultValue={cur?.note || ''} placeholder="e.g. Our fee will be deducted from your refund; you receive the rest." /></Field>
+    </Modal>
+  )
+}
+
 function Billing({ k, run, by }) {
+  const [editing, setEditing] = useState(false)
   const [discount, setDiscount] = useState(0)
   const [ch, setCh] = useState('Email + portal')
   const fee = quoteTotal(k)
@@ -467,6 +498,22 @@ function Billing({ k, run, by }) {
         <div className="row sb"><span className="fg2">Discount</span><b className="num">{d ? '−' + money(d, 1) : money(0, 1)}</b></div>
         <div className="row sb" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><b>Client pays</b><b className="num" style={{ fontSize: 20 }}>{money(fee - d, 1)}</b></div>
       </div>
+      {editing && <ClientCopy k={k} run={run} onClose={() => setEditing(false)} />}
+      <div className="row sb" style={{ marginTop: 10 }}>
+        <span className="muted" style={{ fontSize: 12.5 }}>{k.quote.client?.lines ? 'The client sees your edited version.' : 'The client sees the CPA’s lines.'}</span>
+        <span className="btns">
+          <button className="btn xs" onClick={() => setEditing(true)}><Icon name="file" />{k.quote.client?.lines ? 'Edit for client' : 'Edit for client'}</button>
+          {k.quote.client?.lines && <button className="btn xs ghost" onClick={() => run({ api: () => apiDelete(`/api/cases/${k.id}/client-copy`) }, 'The client sees the CPA version')}>Use CPA version</button>}
+        </span>
+      </div>
+      {k.quote.client?.lines && (
+        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+          {k.quote.client.stale && <div className="bad">The CPA changed the fee after this was edited. Check the client version before sending.</div>}
+          {k.quote.client.lines.map(l => <div key={l.svc}>Client sees: {l.svc} · {money(l.amt, 1)}</div>)}
+          {k.quote.client.note && <div>Note: {k.quote.client.note}</div>}
+          {k.quote.client.log.slice(0, 3).map((x, i) => <div key={i}>{fdt(Date.parse(x.at))} · {x.by}: {x.changes.join('; ')}</div>)}
+        </div>
+      )}
       {k.quote.note && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>CPA note: {k.quote.note}</div>}
       <Field label="Send by"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Email + portal', 'WhatsApp + portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
