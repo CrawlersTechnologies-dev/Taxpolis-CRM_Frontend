@@ -96,6 +96,7 @@ function Main({ d, onSent }) {
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
+  const [to, setTo] = useState('main') // which of the client's addresses: main, alt or both
   const fill = fillWith(d.variables)
   const usable = d.templates.filter(t => t.channel === ch)
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [d.messages.length])
@@ -104,7 +105,7 @@ function Main({ d, onSent }) {
     e.preventDefault()
     setBusy(true)
     try {
-      await apiPost(`/api/conversations/${d.lead.lead_id}/send`, { channel: ch, subject, body, template_id: tid || null })
+      await apiPost(`/api/conversations/${d.lead.lead_id}/send`, { channel: ch, subject, body, template_id: tid || null, to })
       setBody(''); setSubject(''); setTid('')
       toast(CH[ch][0] + ' sent to ' + d.lead.name.split(' ')[0])
     } catch (err) {
@@ -147,6 +148,14 @@ function Main({ d, onSent }) {
           </div>
           {ch === 'email' && <input className="inp" placeholder="Subject" style={{ height: 34 }} value={subject} onChange={e => setSubject(e.target.value)} />}
           <textarea className="inp" placeholder="Write a message…" value={body} onChange={e => setBody(e.target.value)} />
+          {(ch === 'email' ? d.lead.alt_email : d.lead.alt_phone) && (
+            <div className="row" style={{ gap: 8 }}><label className="muted" style={{ fontSize: 12 }} htmlFor="sendTo">Send to</label>
+              <select className="inp" id="sendTo" style={{ height: 32, width: 'auto' }} value={to} onChange={e => setTo(e.target.value)}>
+                <option value="main">Main · {ch === 'email' ? d.lead.email || 'no email' : d.lead.phone}</option>
+                <option value="alt">Alternate · {ch === 'email' ? d.lead.alt_email : d.lead.alt_phone}</option>
+                <option value="both">Both</option>
+              </select></div>
+          )}
           <div className="row sb"><span className="muted" style={{ fontSize: 12 }}>Saved on {d.lead.name.split(' ')[0]}’s timeline · reviewed by Compliance</span><button className="btn sm pri" type="submit" disabled={busy}><Icon name="send" />Send</button></div>
         </form>
       ) : <div className="cm-ro"><Icon name="lock" style={{ width: 13, height: 13, verticalAlign: -2 }} /> {d.read_only_reason || 'No channel is available for this client.'}</div>}

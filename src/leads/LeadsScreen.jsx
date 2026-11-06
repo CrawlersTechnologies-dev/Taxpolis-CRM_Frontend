@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost, qs } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import LeadFilters from './LeadFilters.jsx'
-import { LeadFields, checkLead } from './LeadForm.jsx'
+import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE, emptyFilters, filterCount, filterParams, filterTags } from './leadUtils'
 
@@ -244,7 +244,7 @@ function AddLeadModal({ meta, onClose, onAdded }) {
       if (problem) return problem
       const lead = await apiPost('/api/leads', {
         name: v.name, phone: v.phone, email: v.email, visa: v.visa, state: v.state, source: v.source,
-        notes: v.notes, owner: v.owner ? +v.owner : null,
+        notes: v.notes, owner: v.owner ? +v.owner : null, ...altPart(v),
       })
       onAdded(lead)
     }}>

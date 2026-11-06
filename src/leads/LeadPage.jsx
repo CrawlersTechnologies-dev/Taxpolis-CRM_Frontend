@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
-import { LeadFields, checkLead } from './LeadForm.jsx'
+import { AltContactModal } from './AltContact.jsx'
+import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
 import ReferredBy from '../billing/ReferredBy.jsx'
 import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 import ProtectedPanel from './ProtectedPanel.jsx'
@@ -149,6 +150,8 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
           <div className="kv">
             <div><div className="k">Phone</div><div className="v"><span className="mono nocopy">{lead.phone}</span></div></div>
             <div><div className="k">Email</div><div className="v"><span className="nocopy">{lead.email || '—'}</span></div></div>
+            <div><div className="k">Alt mobile</div><div className="v"><span className="mono nocopy">{lead.alt_phone || '—'}</span>{can.alt_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('alt')}>{lead.alt_phone || lead.alt_email ? 'Edit' : 'Add'}</a></>}</div></div>
+            <div><div className="k">Alt email</div><div className="v"><span className="nocopy">{lead.alt_email || '—'}</span></div></div>
             <div><div className="k">State</div><div className="v">{lead.state}</div></div>
             <div><div className="k">Source</div><div className="v">{lead.source.name}</div></div>
             <div><div className="k">Agent</div><div className="v">
@@ -189,16 +192,17 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
       {linkFlow?.generate && <GenerateLinkModal lead={lead} onClose={() => setLinkFlow(null)} onMade={made => { setLinkFlow({ share: made }); load() }} />}
       {linkFlow?.share && <ShareLinkModal caseId={linkFlow.share.caseId} link={linkFlow.share.link} onClose={() => { setLinkFlow(null); load() }} />}
       {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
+      {dialog === 'alt' && <AltContactModal lead={lead} onClose={() => setDialog(null)} onSaved={r => setLead(l => ({ ...l, alt_phone: r.alt_phone, alt_email: r.alt_email }))} />}
       {dialog === 'edit' && (
         <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {
           const problem = checkLead(v)
           if (problem) return problem
           setLead(await apiPatch(`/api/leads/${lead.lead_id}`, {
-            name: v.name, phone: v.phone, email: v.email, visa: v.visa, state: v.state, source: v.source, notes: v.notes,
+            name: v.name, phone: v.phone, email: v.email, visa: v.visa, state: v.state, source: v.source, notes: v.notes, ...(can.alt_edit ? altPart(v, lead) : {}),
           }))
           toast('Lead updated')
         }}>
-          <LeadFields meta={meta} lead={lead} />
+          <LeadFields meta={meta} lead={lead} showAlt={!!can.alt_edit} />
         </Modal>
       )}
       {dialog === 'lead_id' && (

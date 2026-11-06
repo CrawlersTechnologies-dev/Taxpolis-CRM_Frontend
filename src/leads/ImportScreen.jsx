@@ -89,7 +89,7 @@ export default function ImportScreen({ head, onGo }) {
           onDrop={e => { e.preventDefault(); setOver(false); check(e.dataTransfer.files[0]) }}>
           <Icon name="upload" style={{ width: 26, height: 26 }} />
           <div className="b" style={{ marginTop: 8, fontSize: 15 }}>{busy ? 'Checking the file…' : 'Drop a CSV here or click to choose'}</div>
-          <div style={{ fontSize: '12.5px', marginTop: 4 }}>Columns: name, mobile, email, visa, state</div>
+          <div style={{ fontSize: '12.5px', marginTop: 4 }}>Columns: name, mobile, email, alternate mobile, alternate email, visa, state</div>
           <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={e => { check(e.target.files[0]); e.target.value = '' }} />
         </label>
         <div style={{ textAlign: 'center', marginTop: 14 }}>

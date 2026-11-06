@@ -10,6 +10,7 @@ import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { StPill, useCases, usePhone } from './parts'
 import { DocLinkPanel } from './DocLink.jsx'
 import QuestionnairePanel from './QuestionnairePanel.jsx'
+import { CaseAlt } from '../leads/AltContact.jsx'
 import IrsPanel from './IrsPanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -170,6 +171,7 @@ export default function CasePage({ head, me, onGo, id }) {
               <div className="row sb"><span className="muted">Return</span><span>{k.ret}</span></div>
               <div className="row sb"><span className="muted">SSN</span><span className="mono">•••-••-{k.ssn4}</span></div>
               <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(k.phone)}</span></div>
+              <CaseAlt k={k} />
               <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>
               {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}</span></div>}
               {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}
