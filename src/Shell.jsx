@@ -65,6 +65,8 @@ import IrsDues from './support/IrsDues.jsx'
 import NewSignups from './admin/NewSignups.jsx'
 import ClientActivity from './owner/ClientActivity.jsx'
 import ClientInbox from './portal/ClientInbox.jsx'
+import ClientReferrals from './portal/ClientReferrals.jsx'
+import ReferralLeads from './admin/ReferralLeads.jsx'
 import PreviousYears from './portal/PreviousYears.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
@@ -420,6 +422,7 @@ const BUILT = {
   leadids: LeadIds,
   qlinks: QuickLinks,
   refrules: ReferralRules,
+  reflds: ReferralLeads,
   efiled: FiledReturns,
   farchive: FiledArchive,
   cpamove: CpaMove,
@@ -435,7 +438,7 @@ const BUILT = {
   cmpcomms: CommsMonitor,
 }
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
-const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools, pprev: PreviousYears }
+const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools, pprev: PreviousYears, myrefs: ClientReferrals }
 // Detail pages, by the list screen they belong to.
 const DETAIL = {
   leads: LeadPage,
