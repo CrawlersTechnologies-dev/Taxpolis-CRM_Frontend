@@ -17,6 +17,7 @@ export default function TeamAccounts({ head, me }) {
   const [adding, setAdding] = useState(false)
   const [policy, setPolicy] = useState(null)
   const [resetting, setResetting] = useState(null)
+  const [lead, setLead] = useState(null) // the person we are making (or un-making) a team lead
 
   const load = useCallback(() => {
     apiGet('/api/staff').then(setData, setError)
@@ -46,7 +47,7 @@ export default function TeamAccounts({ head, me }) {
         <div className="kpi"><div className="l">Invites pending</div><div className="v">{count('invited')}</div>
           {count('invited') > 0 && <div className="d n">until their first Google sign-in</div>}</div>
         <div className="kpi"><div className="l">Deactivated</div><div className="v">{count('deactivated')}</div></div>
-        <div className="kpi"><div className="l">Custom roles</div><div className="v">0</div><div className="d n">set in Roles &amp; permissions</div></div>
+        <div className="kpi"><div className="l">Team leads</div><div className="v">{all.filter(p => p.team_lead).length}</div><div className="d n">extra access, set in Roles &amp; permissions</div></div>
       </div>
       <div className="filt">
         <div className="search-in" style={{ maxWidth: 340 }}><Icon name="search" />
@@ -89,13 +90,14 @@ export default function TeamAccounts({ head, me }) {
                         <span className="muted" style={{ fontSize: 12 }}>{p.email}</span>
                       </span>
                     </span></td>
-                    <td>{p.role_label}</td>
+                    <td>{p.role_label}{p.team_lead && <> <Pill tone="blue">Team lead</Pill></>}</td>
                     <td><Pill tone={STATUS_PILL[p.status][1]}>{STATUS_PILL[p.status][0]}</Pill></td>
                     <td>{signIn ? <Pill tone={signIn[1]}>{signIn[0]}</Pill> : <Pill>Not set up</Pill>}{p.authenticator && <> <Pill tone="blue">+ Authenticator</Pill></>}</td>
                     <td><span className="muted">{p.last_sign_in && p.status === 'active' ? ago(p.last_sign_in) : '—'}</span></td>
                     <td className="r">
                       {self ? <span className="muted" style={{ fontSize: 12 }}>You</span> : (
                         <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                          {p.can_lead && p.status !== 'deactivated' && <button className="btn xs" onClick={() => setLead(p)}>{p.team_lead ? 'Remove team lead' : 'Make team lead'}</button>}
                           {p.authenticator && <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>}
                           <button className="btn xs" onClick={later('Editing staff')}>Edit</button>
                           {p.status !== 'deactivated' && <button className="btn xs ghost" onClick={later('Deactivating staff')}>Deactivate</button>}
@@ -109,6 +111,19 @@ export default function TeamAccounts({ head, me }) {
           </table></div>
         ) : <Empty title={query || status ? 'No accounts match' : 'No team accounts yet'} />}
       </Panel>
+      {lead && (
+        <Modal title={(lead.team_lead ? 'Remove team lead · ' : 'Make team lead · ') + lead.full_name} submit={lead.team_lead ? 'Remove' : 'Make team lead'} danger={lead.team_lead} onClose={() => setLead(null)} onSubmit={async () => {
+          await apiPost(`/api/staff/${lead.id}/team-lead`, { on: !lead.team_lead })
+          toast(lead.team_lead ? `${lead.full_name} is no longer a team lead` : `${lead.full_name} is now a team lead`, 'shield')
+          load()
+        }}>
+          <div className="fg2" style={{ fontSize: 13 }}>
+            {lead.team_lead
+              ? 'They go back to the normal access of their team. They are told, and it is recorded in the audit log.'
+              : 'A team lead keeps everything their team has and also sees all of the team’s leads and can assign and edit them, message all clients and make group chats. You can change what team leads get in Roles & permissions. They are told, and it is recorded in the audit log.'}
+          </div>
+        </Modal>
+      )}
       {resetting && (
         <Modal title={'Reset authenticator · ' + resetting.full_name} submit="Reset" danger onClose={() => setResetting(null)} onSubmit={async () => {
           await apiPost(`/api/staff/${resetting.id}/reset-totp`, {})

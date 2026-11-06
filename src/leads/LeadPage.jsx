@@ -152,7 +152,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
             <div><div className="k">State</div><div className="v">{lead.state}</div></div>
             <div><div className="k">Source</div><div className="v">{lead.source.name}</div></div>
             <div><div className="k">Agent</div><div className="v">
-              {can.edit ? <AgentPicker lead={lead} agents={meta.agents} onChanged={load} /> : lead.owner?.name || 'Unassigned'}
+              {can.assign && meta.agents.length ? <AgentPicker lead={lead} agents={meta.agents} onChanged={load} /> : lead.owner?.name || 'Unassigned'}
             </div></div>
             <div><div className="k">Status</div><div className="v">
               {can.status
