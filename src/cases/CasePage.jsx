@@ -12,6 +12,7 @@ import { DocLinkPanel } from './DocLink.jsx'
 import QuestionnairePanel from './QuestionnairePanel.jsx'
 import { CaseAlt } from '../leads/AltContact.jsx'
 import FileInfoPanel, { oldNos } from './FileInfo.jsx'
+import DuesPanel from './DuesPanel.jsx'
 import IrsPanel from './IrsPanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -26,6 +27,7 @@ export default function CasePage({ head, me, onGo, id }) {
   const [caseItem, setCaseItem] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState(null)
+  const [askDues, setAskDues] = useState(false) // right after Billing records a payment: any dues?
   const phone = usePhone(me)
 
   useEffect(() => {
@@ -168,6 +170,7 @@ export default function CasePage({ head, me, onGo, id }) {
         </div>
         <div className="stack">
           <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} all={all} run={run} setDialog={setDialog} />
+          {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
             <div className="kv">
               <div className="row sb"><span>{k.clientName}</span><Pill tone="blue">{k.visa}</Pill></div>
@@ -192,7 +195,7 @@ export default function CasePage({ head, me, onGo, id }) {
       {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run({ api: () => apiPost(`/api/cases/${k.id}/docs/${dialog.flag.id}/review`, { ok: false, remark: r }), fn: x => flow.reviewDoc(x, dialog.flag.id, false, r) }, dialog.flag.name + ' flagged')} />}
       {dialog?.view && <ViewDoc doc={dialog.view} k={k} onClose={() => setDialog(null)} />}
       {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run({ api: () => apiPost(`/api/cases/${k.id}/docs`, { name: n }), fn: x => flow.addDoc(x, n, by) }, n + ' added · client notified')} />}
-      {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run({ api: () => apiPost(`/api/cases/${k.id}/payments`, { amount: a, method: m }), fn: x => flow.pay(x, a, m, by) }, 'Payment recorded')} />}
+      {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run({ api: () => apiPost(`/api/cases/${k.id}/payments`, { amount: a, method: m }), fn: x => flow.pay(x, a, m, by) }, 'Payment recorded').then(() => { if (me.role === 'billing' || me.role === 'owner') setAskDues(true) })} />}
     </>
   )
 }
