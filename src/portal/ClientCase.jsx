@@ -93,7 +93,7 @@ export default function ClientCase({ head, onGo }) {
           {k.refund && (
             <Panel title="Your refund">
               <div style={{ fontSize: 13 }}>{REFUND_LINE[k.refund]}</div>
-              <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>You can also check on the <a href="https://www.irs.gov/wheres-my-refund" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)' }}>IRS “Where’s My Refund?”</a> page.</div>
+              <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>You can also check on the <a href="https://www.irs.gov/wheres-my-refund" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)' }} onClick={() => apiPost('/api/portal/activity', { event: 'refund', detail: 'IRS' }).catch(() => {})}>IRS “Where’s My Refund?”</a> page.</div>
             </Panel>
           )}
           <Note>Uploading documents, paying your invoice and signing online are coming to this page soon. For now your agent sends a secure link, and our billing and support teams contact you directly.</Note>

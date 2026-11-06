@@ -63,6 +63,7 @@ import DocFields from './admin/DocFields.jsx'
 import Visibility from './admin/Visibility.jsx'
 import IrsDues from './support/IrsDues.jsx'
 import NewSignups from './admin/NewSignups.jsx'
+import ClientActivity from './owner/ClientActivity.jsx'
 import ClientInbox from './portal/ClientInbox.jsx'
 import PreviousYears from './portal/PreviousYears.jsx'
 import DocLinks from './admin/DocLinks.jsx'
@@ -396,6 +397,7 @@ const BUILT = {
   owner: OwnerDashboard,
   daily: DailyReport,
   scorecards: Scorecards,
+  cact: ClientActivity,
   hremp: Employees,
   hrme: MyAttendance,
   hrbreak: Breaks,

@@ -13,6 +13,7 @@ import QuestionnairePanel from './QuestionnairePanel.jsx'
 import { CaseAlt } from '../leads/AltContact.jsx'
 import FileInfoPanel, { oldNos } from './FileInfo.jsx'
 import DuesPanel from './DuesPanel.jsx'
+import ActivityPanel from './ActivityPanel.jsx'
 import IrsPanel from './IrsPanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -186,6 +187,7 @@ export default function CasePage({ head, me, onGo, id }) {
               {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}
             </div>
           </Panel>
+          {me.role !== 'compliance' && <ActivityPanel path={`/api/cases/${k.id}/activity`} />}
           <Panel title="Case history">
             <div className="timeline">
               {k.history.slice().reverse().map((h, i) => <div className="tl" key={i}><b>{h.text}</b><span>{fdt(h.t)} · {h.by === 'client' ? 'Client' : staffName(h.by)}</span></div>)}

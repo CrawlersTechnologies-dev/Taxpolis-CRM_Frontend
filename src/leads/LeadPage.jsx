@@ -6,6 +6,7 @@ import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
 import ReferredBy from '../billing/ReferredBy.jsx'
 import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 import ProtectedPanel from './ProtectedPanel.jsx'
+import ActivityPanel from '../cases/ActivityPanel.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE } from './leadUtils'
 
@@ -176,6 +177,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
         <div className="stack">
           <RemarksPanel lead={lead} remarks={remarks} onSaved={setLead} />
           <ProtectedPanel leadId={lead.lead_id} />
+          <ActivityPanel path={`/api/leads/${lead.lead_id}/activity`} />
           <Panel title="Calls & messages" flush>
             <Empty title="No calls yet">Calls are made from the Dialer and logged here automatically.</Empty>
           </Panel>
