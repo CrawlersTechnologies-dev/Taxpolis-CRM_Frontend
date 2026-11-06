@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '../api'
 import { Empty, Note, Panel } from '../ui'
+import TaxNotes from './TaxNotes.jsx'
 
 // My details (client portal): the contact details Taxpolis has on file. The SSN and bank account show only their last four digits.
 export default function ClientDetails({ head, onGo }) {
@@ -27,6 +28,8 @@ export default function ClientDetails({ head, onGo }) {
           </Panel>
         </div>
       ))}
+      <TaxNotes />
+      <div style={{ height: 14 }} />
       <Note icon="lock">Your SSN and bank details are stored encrypted and never shown in full here. Something out of date? <a className="au-link" onClick={() => onGo('phelp')}>Tell our support team</a> and we will update it.</Note>
     </>
   )

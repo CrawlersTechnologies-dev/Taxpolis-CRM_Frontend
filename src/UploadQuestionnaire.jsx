@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon, Pill } from './ui'
 
-const applies = (item, vals) => !item.show_if || vals[item.show_if[0]] === item.show_if[1]
+// show_if is [field, value] (applies when equal) or [field, 'not', value] (applies unless equal)
+const applies = (item, vals) => !item.show_if || (item.show_if.length === 3 ? vals[item.show_if[0]] !== item.show_if[2] : vals[item.show_if[0]] === item.show_if[1])
 const empty = v => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 const required = (sections, vals) => sections.filter(s => applies(s, vals)).flatMap(s => s.fields.filter(f => f.required && applies(f, vals)))
 

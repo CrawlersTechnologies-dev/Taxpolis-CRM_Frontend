@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiGet } from '../api'
+import { apiDownload, apiGet } from '../api'
 import { Empty, Icon, Modal, Note, Panel, Pill, toast } from '../ui'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -26,7 +26,7 @@ export default function QuestionnairePanel({ k }) {
         {q ? (
           <>
             <div className="fg2" style={{ fontSize: 13 }}>{q.sections.reduce((n, s) => n + s.rows.length, 0)} answers · last saved {fdt(q.updated_at)}</div>
-            <div className="btns" style={{ marginTop: 10 }}><button className="btn sm" onClick={() => setOpen(true)}><Icon name="file" />View answers</button></div>
+            <div className="btns" style={{ marginTop: 10 }}><button className="btn sm" onClick={() => setOpen(true)}><Icon name="file" />View answers</button><button className="btn sm" title="SSN numbers are masked. The download is logged." onClick={() => apiDownload(`/api/cases/${k.id}/questionnaire/export`, `${k.id}_tax_notes.xlsx`).catch(e => toast(e.message, 'alert'))}><Icon name="down" />Excel</button></div>
           </>
         ) : <div className="fg2" style={{ fontSize: 13 }}>The client hasn’t started the questionnaire yet. It is on their upload page.</div>}
       </Panel>
