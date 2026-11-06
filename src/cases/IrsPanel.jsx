@@ -9,7 +9,7 @@ const when = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day:
 // After filing: how and when it was filed, the IRS and state status (the assigned CPA, Support or the Owner can update them), and when the client was told.
 export default function IrsPanel({ k, me, run }) {
   const f = k.filing
-  const canEdit = ['owner', 'cpa', 'support'].includes(me.role)
+  const canEdit = ['owner', 'cpa', 'support'].includes(me.role) && k.irsMode === 'edit' // the Owner decides which teams may update (Admin → Who sees what)
   const rows = [['fed', 'Federal', k.irs.fed], ...(k.irs.state ? [['state', 'State', k.irs.state]] : [])]
   const set = (part, status) => run({ api: () => apiPost(`/api/filing/${k.id}/irs`, { part, status }) }, (part === 'fed' ? 'Federal' : 'State') + ' status saved')
 

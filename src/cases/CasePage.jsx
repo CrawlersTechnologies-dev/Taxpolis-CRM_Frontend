@@ -106,7 +106,7 @@ export default function CasePage({ head, me, onGo, id }) {
         <div className="stack">
           <DocLinkPanel k={k} />
           <QuestionnairePanel k={k} />
-          {k.filing && <IrsPanel k={k} me={me} run={run} />}
+          {k.filing && k.irs && <IrsPanel k={k} me={me} run={run} />}
           <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
             <div className="tw"><table className="t">
               <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Remarks</th><th className="r">{procAct ? 'Review' : ''}</th></tr></thead>

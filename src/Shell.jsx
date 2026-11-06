@@ -60,6 +60,7 @@ import FiledArchive from './admin/FiledArchive.jsx'
 import CpaMove from './admin/CpaMove.jsx'
 import CpaFirms from './admin/CpaFirms.jsx'
 import DocFields from './admin/DocFields.jsx'
+import Visibility from './admin/Visibility.jsx'
 import DocLinks from './admin/DocLinks.jsx'
 import MobileNumbers from './admin/MobileNumbers.jsx'
 import PortalControl from './admin/PortalControl.jsx'
@@ -418,6 +419,7 @@ const BUILT = {
   cpamove: CpaMove,
   cpafirms: CpaFirms,
   docfields: DocFields,
+  visibility: Visibility,
   doclinks: DocLinks,
   phvis: MobileNumbers,
   pcontrol: PortalControl,

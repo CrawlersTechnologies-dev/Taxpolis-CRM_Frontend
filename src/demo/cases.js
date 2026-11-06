@@ -18,11 +18,12 @@ export const REFUND_ST = [['refund', 'Refund'], ['due_f', 'Due · Federal'], ['d
 export const rsLabel = v => (REFUND_ST.find(x => x[0] === v) || [, '—'])[1]
 export const IRS_STEPS = [['filed', 'Filed'], ['received', 'Received'], ['accepted', 'Accepted'], ['done', 'Refund issued / paid']]
 
-export const money = (v, dp) => '$' + (dp ? Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('en-US'))
+export const money = (v, dp) => (v == null || Number.isNaN(v)) ? '—' : '$' + (dp ? Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('en-US'))
 export const kmoney = v => (v >= 1000 ? '$' + (v / 1000).toFixed(1) + 'k' : '$' + Math.round(v))
-export const quoteTotal = k => (k.quote ? k.quote.lines.reduce((a, l) => a + l.amt, 0) : 0)
-export const invTotal = k => quoteTotal(k) - (k.invoice?.discount || 0)
-export const invPaid = k => (k.invoice ? k.invoice.payments.reduce((a, p) => a + p.amt, 0) : 0)
+// When the Owner hides fees from this person the server sends no amounts (feeHidden), and these give null, which shows as a dash.
+export const quoteTotal = k => (k.feeHidden ? null : k.quote ? k.quote.lines.reduce((a, l) => a + l.amt, 0) : 0)
+export const invTotal = k => (k.feeHidden ? null : quoteTotal(k) - (k.invoice?.discount || 0))
+export const invPaid = k => (k.feeHidden ? null : k.invoice ? k.invoice.payments.reduce((a, p) => a + p.amt, 0) : 0)
 export const docsOk = k => k.docs.filter(d => d.status === 'approved').length
 export const docsUp = k => k.docs.filter(d => d.file).length
 export const isOpen = k => k.status !== 'closed'
