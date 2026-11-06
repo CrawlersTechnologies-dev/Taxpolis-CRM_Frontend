@@ -17,6 +17,7 @@ import IrsPanel from './IrsPanel.jsx'
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
   'ID has expired. Upload a valid one.', 'Document is unsigned.', 'Wrong document.']
+export const rangeText = (min, max) => (min != null && max != null ? money(min) + ' – ' + money(max) : min != null ? 'from ' + money(min) : 'up to ' + money(max))
 const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo || '').replace(/\D/g, '') || 0)) + 1).padStart(4, '0')
 
 // Case page (demo data): the documents, the next step for whoever the case is with, and its history.
@@ -174,6 +175,7 @@ export default function CasePage({ head, me, onGo, id }) {
               <div className="row sb"><span className="muted">SSN</span><span className="mono">•••-••-{k.ssn4}</span></div>
               <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(k.phone)}</span></div>
               <CaseAlt k={k} />
+              {(k.quote?.feeMin != null || k.quote?.feeMax != null) && <div className="row sb"><span className="muted">Fee range</span><b className="num" title="The CPA’s range for discounts. Never go below the minimum.">{rangeText(k.quote.feeMin, k.quote.feeMax)}</b></div>}
               <FileInfoPanel k={k} onGo={onGo} onChanged={r => update(k.id, x => ({ ...x, fileTypes: r.file_types, oldFileNos: r.old_file_nos }))} />
               <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>
               {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}</span></div>}
@@ -380,6 +382,7 @@ function Quote({ k, run, by }) {
     ...(/FATCA/.test(k.ret) ? [['FATCA 8938', 150]] : []), ...(/Business/.test(k.ret) ? [['Schedule C business', 190]] : [])]
   const [lines, setLines] = useState(base.map(([svc, amt]) => ({ svc, amt })))
   const [note, setNote] = useState('Based on the approved documents. No amendments needed.')
+  const [range, setRange] = useState({ min: '', max: '', last: '' }) // the fee range for negotiating, and last year's fee if known
   const set = (i, p) => setLines(l => l.map((x, n) => (n === i ? { ...x, ...p } : x)))
   return (
     <Panel title="Prepare quotation">
@@ -397,12 +400,22 @@ function Quote({ k, run, by }) {
         <button className="btn xs ghost" onClick={() => setLines([...lines, { svc: '', amt: 0 }])}><Icon name="plus" />Add line</button>
         <b className="num">Total {money(lines.reduce((a, l) => a + l.amt, 0), 1)}</b>
       </div>
+      <div className="kv2" style={{ marginTop: 8 }}>
+        <Field label="Minimum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.min} onChange={e => setRange({ ...range, min: e.target.value })} placeholder="Lowest we accept" /></Field>
+        <Field label="Maximum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.max} onChange={e => setRange({ ...range, max: e.target.value })} placeholder="Start the pitch here" /></Field>
+      </div>
+      <Field label="Last year’s fee ($, if you know it)"><input className="inp num" type="number" min="0" step="1" value={range.last} onChange={e => setRange({ ...range, last: e.target.value })} /></Field>
       <Field label="Note for billing"><textarea className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
         const ok = lines.filter(l => l.svc.trim())
         if (!ok.length || ok.some(l => !(l.amt > 0))) return toast('Every line needs a service name and an amount', 'alert')
+        const total = ok.reduce((a, l) => a + l.amt, 0)
+        const mn = range.min === '' ? null : +range.min, mx = range.max === '' ? null : +range.max
+        if (mn != null && mx != null && mn > mx) return toast('The minimum fee can’t be more than the maximum fee', 'alert')
+        if (mn != null && total < mn) return toast('The estimation fee is below the minimum fee', 'alert')
+        if (mx != null && total > mx) return toast('The estimation fee is above the maximum fee', 'alert')
         run({
-          api: () => apiPost(`/api/cases/${k.id}/quote`, { lines: ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note: note.trim() }),
+          api: () => apiPost(`/api/cases/${k.id}/quote`, { lines: ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note: note.trim(), fee_min: mn, fee_max: mx, last_fee: range.last === '' ? null : +range.last }),
           fn: x => flow.submitQuote(x, ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note.trim(), by)
         }, 'Invoice submitted to billing')
       }}>Submit invoice to billing</button>
@@ -415,6 +428,8 @@ function Billing({ k, run, by }) {
   const [ch, setCh] = useState('Email + portal')
   const fee = quoteTotal(k)
   const d = Math.min(fee, Math.max(0, discount))
+  const min = k.quote.feeMin, max = k.quote.feeMax
+  const floorMsg = min != null && fee - d < min - 0.005 ? `Discount too big: the client would pay ${money(fee - d, 1)}, below the minimum fee ${money(min)}. The most you can take off is ${money(Math.max(0, fee - min), 1)}.` : ''
   return (
     <Panel title="Review invoice and send payment link">
       <div className="tw"><table className="t dense"><thead><tr><th>Fee</th><th className="r">Amount</th></tr></thead>
@@ -423,6 +438,7 @@ function Billing({ k, run, by }) {
         <div className="row sb"><span className="fg2">Filing fee (from CPA)</span><b className="num">{money(fee, 1)}</b></div>
         <div className="row sb" style={{ flexWrap: 'nowrap' }}><label className="fg2">Discount ($) <span className="muted" style={{ fontWeight: 400 }}>optional</span></label>
           <input className="inp num" type="number" min="0" step="1" value={discount} onChange={e => setDiscount(+e.target.value || 0)} style={{ width: 100, height: 32, textAlign: 'right' }} /></div>
+        {(min != null || max != null) && <div className={'fr-hint ' + (floorMsg ? 'bad' : 'muted')} style={{ fontSize: 12 }}>{floorMsg || `Fee range ${rangeText(min, max)}${min != null ? ' · most you can take off ' + money(Math.max(0, fee - min), 1) : ''}`}</div>}
         <div className="row sb"><span className="fg2">Discount</span><b className="num">{d ? '−' + money(d, 1) : money(0, 1)}</b></div>
         <div className="row sb" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><b>Client pays</b><b className="num" style={{ fontSize: 20 }}>{money(fee - d, 1)}</b></div>
       </div>
@@ -430,6 +446,7 @@ function Billing({ k, run, by }) {
       <Field label="Send by"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Email + portal', 'WhatsApp + portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
         if (!(discount >= 0 && discount < fee)) return toast('Discount must be less than the fee', 'alert')
+        if (floorMsg) return toast(floorMsg, 'alert')
         run({ api: () => apiPost(`/api/cases/${k.id}/invoice`, { discount, channel: ch }), fn: x => flow.shareInvoice(x, discount, ch, by) }, 'Invoice shared with ' + k.clientName)
       }}>Send payment link</button>
     </Panel>
