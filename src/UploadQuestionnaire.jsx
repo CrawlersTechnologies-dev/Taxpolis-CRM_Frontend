@@ -75,7 +75,7 @@ function Field({ f, value, onChange, error, vals, setVals, disabled, marked }) {
 }
 
 // "A few questions": the tax questionnaire. Saves a draft on its own a moment after each change, so the client can leave and come back.
-export default function UploadQuestionnaire({ call, token, locked, onComplete }) {
+export default function UploadQuestionnaire({ call, token, locked, onComplete, onData }) {
   const [q, setQ] = useState(null)
   const [vals, setVals] = useState({})
   const [errors, setErrors] = useState({})
@@ -87,7 +87,7 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete })
   const latest = useRef(vals)
   latest.current = vals
 
-  useEffect(() => { call('GET', token, '/questionnaire').then(r => { setQ(r); setVals(r.answers) }, e => setMessage(e.message)) }, [call, token])
+  useEffect(() => { call('GET', token, '/questionnaire').then(r => { setQ(r); setVals(r.answers); onData?.(r) }, e => setMessage(e.message)) }, [call, token])
 
   const save = useCallback(async () => {
     if (!dirty.current) return true
@@ -97,6 +97,7 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete })
       const r = await call('PUT', token, '/questionnaire', null, { answers: latest.current })
       setErrors({})
       setQ(r)
+      onData?.(r)
       setState('saved')
       setMessage('')
       onComplete(r.complete)

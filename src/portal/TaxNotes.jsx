@@ -6,6 +6,18 @@ import UploadQuestionnaire from '../UploadQuestionnaire.jsx'
 // The questionnaire component talks to the upload link; here it talks to the signed-in client's own sheet.
 const portalCall = async (method, _token, _path, _body, json) => (method === 'GET' ? apiGet('/api/portal/sheet') : apiPut('/api/portal/sheet', json))
 
+function FamilyProgress({ f }) {
+  const tick = (ok, yes, no) => <span className={ok ? 'ok' : 'muted'}>{ok ? '✓ ' + yes : no}</span>
+  return (
+    <Note icon="lock" tone={f.complete ? 'ok' : 'blue'}>
+      <b>Family SSN / ITIN: {f.have} of {f.need} on file</b>
+      {f.missing > 0 && <> · we still need {f.missing === 1 ? 'one number' : f.missing + ' numbers'}{f.spouse ? ' (you, your spouse' + (f.dependants ? ' and dependants' : '') + ')' : f.dependants ? ' (you and your dependants)' : ''}</>}
+      <div style={{ fontSize: 12.5, marginTop: 3 }}>{tick(f.us_address, 'US address', 'US address needed')} · {tick(f.india_address, 'India address', 'India address (if you have one)')}</div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>Numbers are stored encrypted and only the last 4 digits are shown after saving. Add them in the sections below.</div>
+    </Note>
+  )
+}
+
 // My details → tax notes sheet: the client fills it in the portal (saved as they go), or downloads the Excel sheet, fills it and uploads it again.
 export default function TaxNotes() {
   const [info, setInfo] = useState(null)
@@ -13,6 +25,7 @@ export default function TaxNotes() {
   const [version, setVersion] = useState(0)
   const [problems, setProblems] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [family, setFamily] = useState(null)
   const file = useRef(null)
   useEffect(() => { apiGet('/api/portal/sheet').then(setInfo, setError) }, [])
   const noop = useCallback(() => {}, [])
@@ -49,7 +62,8 @@ export default function TaxNotes() {
       {problems && (
         <Note icon="alert" tone="warn"><b>{problems.message}</b>{problems.list.length > 0 && <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>{problems.list.map((p, i) => <li key={i}>{p}</li>)}</ul>}</Note>
       )}
-      <UploadQuestionnaire key={version} call={portalCall} token="me" locked={!info.editable} onComplete={noop} />
+      {(family || info.family) && <FamilyProgress f={family || info.family} />}
+      <UploadQuestionnaire key={version} call={portalCall} token="me" locked={!info.editable} onComplete={noop} onData={r => setFamily(r.family)} />
     </Panel>
   )
 }

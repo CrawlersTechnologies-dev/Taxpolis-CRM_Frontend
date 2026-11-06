@@ -169,6 +169,7 @@ export default function CasePage({ head, me, onGo, id }) {
           )}
         </div>
         <div className="stack">
+          <FamilyNote k={k} me={me} />
           <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} all={all} run={run} setDialog={setDialog} />
           {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
@@ -216,6 +217,18 @@ function DocsInReview({ k, run, acts }) {
         </div>
       ) : <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>Waiting for the agent to review.</div>}
     </Panel>
+  )
+}
+
+// The family's SSN / ITIN numbers and addresses: counts only. Billing asks for them after payment; the CPA is warned while filing.
+function FamilyNote({ k, me }) {
+  const f = k.family
+  if (!f || !['paid', 'in_progress', 'esign', 'verified'].includes(k.status) || !['billing', 'cpa', 'owner'].includes(me.role) || f.complete) return null
+  return (
+    <Note icon="alert" tone="warn">
+      <b>SSN / ITIN: {f.have} of {f.need} on file{f.us_address ? '' : ' · US address missing'}.</b>
+      {me.role === 'cpa' || me.role === 'owner' ? ' Get the missing numbers before filing.' : ' Call the client to collect the missing numbers. They add them in My details.'}
+    </Note>
   )
 }
 
