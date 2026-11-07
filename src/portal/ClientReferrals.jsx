@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '../api'
-import { DataTable, Kpis } from '../demo/parts'
+import { DataTable, Kpis } from '../parts'
 import { Empty, Icon, Panel, Pill, ago, toast } from '../ui'
 
 const money = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })

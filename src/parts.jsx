@@ -1,14 +1,4 @@
-import { Empty, Icon, Note, Panel } from '../ui'
-
-// The small "Demo data" notice shown above every screen that isn't connected
-// to the backend yet.
-export function DemoBanner() {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <Note icon="info"><b>Demo data.</b> This screen uses sample data in your browser. Buttons work, but nothing is saved and a reload resets it.</Note>
-    </div>
-  )
-}
+import { Empty, Icon, Panel } from './ui'
 
 // Summary cards: items = [{ l: 'Label', v: 12, d: 'small note' }]
 export function Kpis({ items }) {

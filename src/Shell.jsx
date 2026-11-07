@@ -43,8 +43,9 @@ import { ClockMenu, useSignOut } from './hr/clock.jsx'
 import ClientCase from './portal/ClientCase.jsx'
 import ClientDetails from './portal/ClientDetails.jsx'
 import ClientHelp from './portal/ClientHelp.jsx'
-import { DemoBanner } from './demo/parts.jsx'
-import { DEMO, DEMO_DETAIL } from './demo/screens.js'
+import Dialer from './leads/Dialer.jsx'
+import Analytics from './leads/Analytics.jsx'
+import AgentReferrals from './leads/Referrals.jsx'
 import HomeScreen from './HomeScreen.jsx'
 import ImportScreen from './leads/ImportScreen.jsx'
 import LeadPage from './leads/LeadPage.jsx'
@@ -360,12 +361,9 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
     <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} onGo={onGo} actions={actions} badges={badges} />
   )
   const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : (me.role === 'support' && SUPPORT_BUILT[screen]) || BUILT[screen])
-  // Demo screens show sample data in the browser until their backend is built.
-  const Demo = !Built ? (detailId ? DEMO_DETAIL[base] : DEMO[screen]) : null
-  const demoHead = (actions, title) => <>{head(actions, title)}<DemoBanner /></>
   return (
     <div className="view">
-      {Demo ? <Demo head={demoHead} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
+      {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
         {head()}
         <div className="panel">
           <div className="empty">
@@ -407,6 +405,9 @@ const BUILT = {
   daily: DailyReport,
   scorecards: Scorecards,
   teamrep: TeamReport,
+  dialer: Dialer,
+  analytics: Analytics,
+  agrefs: AgentReferrals,
   health: Health,
   lbag: Leaderboard,
   lbbil: Leaderboard,
@@ -497,15 +498,28 @@ function PageHeader({ info, screen, onGo, actions, badges }) {
 function Palette({ open, onClose, screens, onGo }) {
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
+  const [found, setFound] = useState({ leads: [], cases: [], tickets: [] })
   const input = useRef(null)
 
   useEffect(() => {
     // Focus at once so the first letters typed after Ctrl+K are not lost.
-    if (open) { setQ(''); setSel(0); input.current?.focus() }
+    if (open) { setQ(''); setSel(0); setFound({ leads: [], cases: [], tickets: [] }); input.current?.focus() }
   }, [open])
 
-  const items = screens.filter(s => !q || (s.label + ' ' + s.section.label).toLowerCase().includes(q.toLowerCase().trim()))
-  const pick = s => { onClose(); onGo(s.key) }
+  // Records (leads, cases, tickets) the person may open, looked up on the server a moment after they stop typing.
+  useEffect(() => {
+    const term = q.trim()
+    if (term.length < 2) { setFound({ leads: [], cases: [], tickets: [] }); return }
+    let live = true
+    const t = setTimeout(() => apiGet('/api/search?q=' + encodeURIComponent(term)).then(r => { if (live) setFound(r) }, () => {}), 250)
+    return () => { live = false; clearTimeout(t) }
+  }, [q])
+
+  const screenItems = screens.filter(s => !q || (s.label + ' ' + s.section.label).toLowerCase().includes(q.toLowerCase().trim())).map(s => ({ kind: 'screen', key: s.key, route: s.key, s }))
+  const rec = (list, kind) => list.map(r => ({ kind, key: kind + r.id, route: r.route, r }))
+  const records = [...rec(found.leads, 'Leads'), ...rec(found.cases, 'Cases'), ...rec(found.tickets, 'Tickets')]
+  const items = [...records, ...screenItems]
+  const pick = it => { onClose(); onGo(it.route) }
 
   const onKey = e => {
     if (e.key === 'ArrowDown') { setSel(i => Math.min(i + 1, items.length - 1)); e.preventDefault() }
@@ -514,20 +528,29 @@ function Palette({ open, onClose, screens, onGo }) {
     else if (e.key === 'Escape') onClose()
   }
 
+  let last = ''
   return (
     <>
       <div className={'scrim' + (open ? ' on' : '')} id="palScrim" onClick={onClose} />
       <div className={'palette' + (open ? ' on' : '')} id="palette" role="dialog" aria-label="Search" aria-hidden={!open}>
-        <input ref={input} placeholder="Search screens, clients, tickets…" autoComplete="off" value={q}
+        <input ref={input} placeholder="Search clients, leads, tickets, screens…" autoComplete="off" value={q}
           onChange={e => { setQ(e.target.value); setSel(0) }} onKeyDown={onKey} />
         <div className="pal-list">
-          {items.length > 0 && <div className="pal-sec">Screens</div>}
-          {items.map((s, i) => (
-            <button key={s.key} className={'pal-it' + (i === sel ? ' on' : '')} onClick={() => pick(s)}>
-              <Icon name={s.section.icon} /><span>{s.label}</span><small>{s.section.label}</small>
-            </button>
-          ))}
-          {!items.length && <div className="muted" style={{ padding: 18 }}>No matches. Records search (clients, leads, tickets) arrives with their phases.</div>}
+          {items.map((it, i) => {
+            const head = it.kind === 'screen' ? 'Screens' : it.kind
+            const sec = head !== last ? <div className="pal-sec">{head}</div> : null
+            last = head
+            return (
+              <div key={it.key}>
+                {sec}
+                <button className={'pal-it' + (i === sel ? ' on' : '')} onClick={() => pick(it)}>
+                  {it.kind === 'screen' ? <><Icon name={it.s.section.icon} /><span>{it.s.label}</span><small>{it.s.section.label}</small></>
+                    : <><Icon name={it.kind === 'Leads' ? 'phone' : it.kind === 'Cases' ? 'folder' : 'head'} /><span>{it.r.title}</span><small>{it.r.sub}</small></>}
+                </button>
+              </div>
+            )
+          })}
+          {!items.length && <div className="muted" style={{ padding: 18 }}>No matches.</div>}
         </div>
       </div>
     </>

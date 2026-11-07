@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, qs } from '../api'
-import { DataTable, FilterBar, Kpis } from '../demo/parts'
+import { DataTable, FilterBar, Kpis } from '../parts'
 import { Empty, Field, Modal, Note, Panel, Pill, toast } from '../ui'
 
 const FILTERS = [['sus', 'Suspicious'], ['fail', 'Failed'], ['rev', 'Reviewed'], ['all', 'All sign-ins']]

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, qs } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Avatar, Empty, Icon, Panel } from '../ui'
 import IssueWarning, { duration } from './IssueWarning.jsx'
 

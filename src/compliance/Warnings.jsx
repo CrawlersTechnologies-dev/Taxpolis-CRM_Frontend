@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable, FilterBar, Kpis } from '../demo/parts'
+import { DataTable, FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Pill, toast } from '../ui'
 
 const SEV_TONE = { Notice: 'blue', Warning: 'amber', 'Final warning': 'red' }

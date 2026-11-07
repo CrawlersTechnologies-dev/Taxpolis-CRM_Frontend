@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, Pill, toast } from '../ui'
 
 // CPA firms: each firm has its own file number series. Owner only.

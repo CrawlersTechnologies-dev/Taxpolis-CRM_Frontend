@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Modal, Note, Panel, Pill, toast } from '../ui'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })

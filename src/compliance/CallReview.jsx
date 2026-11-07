@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable, Kpis } from '../demo/parts'
+import { DataTable, Kpis } from '../parts'
 import { Empty, Note, Panel, Pill, ago, toast } from '../ui'
 
 const STATE_PILL = { open: ['Open', 'amber'], violation: ['violation', 'red'], clean: ['reviewed', 'green'] }

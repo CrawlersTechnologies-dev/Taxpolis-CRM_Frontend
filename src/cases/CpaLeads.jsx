@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { docsOk, inStage, isLate, staffName } from '../demo/cases'
-import { DataTable, FilterBar, Kpis } from '../demo/parts'
+import { docsOk, inStage, isLate, staffName } from '../caseutil'
+import { DataTable, FilterBar, Kpis } from '../parts'
 import { Icon } from '../ui'
 import { PagerBar, useCases, usePaged } from './parts'
 import { nextStep } from './nextstep.js'

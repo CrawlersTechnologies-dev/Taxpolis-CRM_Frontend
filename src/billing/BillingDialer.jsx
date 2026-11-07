@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { localInfo } from '../demo/people'
-import { FilterBar } from '../demo/parts'
+import { localInfo } from '../util'
+import { FilterBar } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const SETS = [['all', 'All'], ['est', 'Discuss estimate'], ['pay', 'Payment pending'], ['bank', 'Bank details']]

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, toast } from '../ui'
 
 const RETENTION = [['Tax returns', '7 years', 'Logged'], ['Consent forms', '7 years', 'Logged'], ['Call recordings', '24 months', 'Logged'], ['Chat archive', '3 years', 'Logged']]

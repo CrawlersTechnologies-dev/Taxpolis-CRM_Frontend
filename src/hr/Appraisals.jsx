@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable, Kpis } from '../demo/parts'
+import { DataTable, Kpis } from '../parts'
 import { Empty, Pill, toast } from '../ui'
 import { inr } from './Advances.jsx'
 import { LetterForm } from './Letters.jsx'

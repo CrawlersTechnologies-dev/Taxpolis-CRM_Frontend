@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable, Kpis } from '../demo/parts'
+import { DataTable, Kpis } from '../parts'
 import { Empty, Icon, Modal, Pill, ago, toast } from '../ui'
 
 // Reassign CPA files: move open files from one CPA to another. Each file's history, both CPAs and the audit log are told. Owner only.

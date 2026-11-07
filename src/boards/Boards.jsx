@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiDownload, apiGet } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Panel, Pill, toast } from '../ui'
 
 const TEAM_OF = { lbag: 'agents', lbbil: 'billing', lbproc: 'process', lbcpa: 'cpa', lbsup: 'support' }

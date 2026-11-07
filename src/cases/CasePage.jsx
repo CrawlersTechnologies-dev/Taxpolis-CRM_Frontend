@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { apiDelete, apiDownload, apiGet, apiPost } from '../api'
 import {
-  CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docLink, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
-  actor,
-} from '../demo/cases'
-import { ST } from '../demo/people'
-import { DataTable } from '../demo/parts'
+  CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
+} from '../caseutil'
+import { ST } from '../caseutil'
+import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { StPill, useCases, usePhone } from './parts'
 import { DocLinkPanel } from './DocLink.jsx'
@@ -24,7 +23,7 @@ const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or 
 export const rangeText = (min, max) => (min != null && max != null ? money(min) + ' – ' + money(max) : min != null ? 'from ' + money(min) : 'up to ' + money(max))
 const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo || '').replace(/\D/g, '') || 0)) + 1).padStart(4, '0')
 
-// Case page (demo data): the documents, the next step for whoever the case is with, and its history.
+// Case page: the documents, the next step for whoever the case is with, and its history.
 export default function CasePage({ head, me, onGo, id }) {
   const { all, update } = useCases(me)
   const [caseItem, setCaseItem] = useState(null)
@@ -70,7 +69,7 @@ export default function CasePage({ head, me, onGo, id }) {
 
   if (!k) return <>{head(back, 'Case')}<Empty title="Case not found">It may have been closed or you don’t have access.</Empty></>
 
-  const by = actor(me)
+  const by = me.full_name
   const run = async (fnOrAction, msg, icon) => {
     try {
       if (fnOrAction && fnOrAction.api) {
@@ -299,18 +298,10 @@ function TrackSubmission({ k, run, by, setDialog }) {
         <div className="row sb"><span className="fg2">Uploaded</span><b className="num">{up} of {k.docs.length}</b></div>
         <div className="bar"><i style={{ width: up / k.docs.length * 100 + '%' }} /></div>
       </div>
-      <Field label="Secure link">
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input className="inp mono" readOnly value={docLink(k)} style={{ fontSize: 12, height: 34 }} />
-          <button className="btn sm" onClick={() => navigator.clipboard?.writeText(docLink(k)).then(() => toast('Link copied'))}>Copy</button>
-        </div>
-      </Field>
       <div className="btns" style={{ marginTop: 12 }}>
-        <button className="btn sm" onClick={() => toast('Link shared with ' + k.clientName.split(' ')[0] + ' (demo)')}><Icon name="link" />Share link</button>
         <button className="btn sm ghost" onClick={() => setDialog({ addDoc: true })}><Icon name="plus" />Request another document</button>
-        <button className="btn sm soft" title="Demo: the client presses Submit on the upload page" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/submit`), fn: x => flow.externalDocs(x, 'client') }, 'Client submitted · moved to Process review')}><Icon name="eye" />Simulate client submit</button>
       </div>
-      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The case moves to Process when the client presses Submit, or when you confirm documents received from external sources.</div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The case moves to Process when the client presses Submit on the upload link above, or when you confirm documents received from external sources.</div>
     </Panel>
   )
 }
@@ -341,7 +332,7 @@ function ProcessReview({ k, all, run, by }) {
   const [pi, setPi] = useState(false)
   const [tally, setTally] = useState(false)
   const [cpaList, setCpaList] = useState(CPAS)
-  const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
+  const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0]?.id || '')
   const [fileNo, setFileNo] = useState(k.fileNo || nextFileNo(all))
   const [touched, setTouched] = useState(false) // true once Process types their own file number
   const [remarks, setRemarks] = useState(rej ? 'Please get corrected ' + k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ') + ' from the client.' : '')
@@ -553,7 +544,7 @@ function Billing({ k, run, by }) {
 
 function ConfirmPayment({ k, run, by }) {
   const [cpaList, setCpaList] = useState(CPAS)
-  const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0].id)
+  const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0]?.id || '')
   useEffect(() => {
     apiGet('/api/cases/meta').then(res => {
       if (res?.cpas?.length) {

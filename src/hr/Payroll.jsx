@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, qs } from '../api'
-import { DataTable, Kpis } from '../demo/parts'
+import { DataTable, Kpis } from '../parts'
 import { Empty, Icon, Modal, Note, Panel, Pill, toast } from '../ui'
 
 const inr = n => '₹' + Math.round(n).toLocaleString('en-IN')

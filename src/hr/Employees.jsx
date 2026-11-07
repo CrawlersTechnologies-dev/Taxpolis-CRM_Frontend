@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
-import { DataTable, Kpis } from '../demo/parts'
+import { DataTable, Kpis } from '../parts'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, toast } from '../ui'
 
 const STATUS_TONE = { Active: 'green', Probation: 'blue', 'Notice period': 'amber' }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Note, Panel, Pill, toast } from '../ui'
 
 const fmt = t => new Date(t + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })

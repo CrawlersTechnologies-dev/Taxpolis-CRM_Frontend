@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Note, Panel, toast } from '../ui'
 
 // Idle and automatic clock-in/out rules.

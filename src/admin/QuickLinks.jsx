@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, toast } from '../ui'
 
 const short = u => (u.length > 48 ? u.slice(0, 48) + '…' : u)

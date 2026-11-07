@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiDownload, apiGet, apiPost } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import ReferredLead from '../leads/ReferredLead.jsx'
 import { Empty, Panel, Pill, ago, toast } from '../ui'
 

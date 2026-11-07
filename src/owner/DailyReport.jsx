@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Icon, Note, Panel, toast } from '../ui'
 
 // Daily report: the morning summary, built from live numbers. "Send now" emails it to you.

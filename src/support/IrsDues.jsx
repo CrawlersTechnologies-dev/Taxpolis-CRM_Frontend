@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Field, Modal, Panel, Pill, ago, toast } from '../ui'
 
 const usd = v => '$' + Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })

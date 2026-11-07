@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { IRS_STEPS, rsLabel, staffName } from '../demo/cases'
-import { DataTable, FilterBar, Kpis } from '../demo/parts'
+import { IRS_STEPS, rsLabel, staffName } from '../caseutil'
+import { DataTable, FilterBar, Kpis } from '../parts'
 import { Pill } from '../ui'
 import { useCases } from './parts'
 
@@ -13,7 +13,7 @@ const irsPill = x => {
 }
 const FILTERS = [['all', 'All'], ['check', 'IRS check due'], ['notinf', 'Not informed'], ['refund', 'Refund'], ['due', 'Due'], ['rej', 'Rejected']]
 
-// Filed returns (demo data): IRS status, refund status and whether the client was informed.
+// Filed returns: IRS status, refund status and whether the client was informed.
 export default function FiledReturns({ head, me, onGo }) {
   const { mine } = useCases(me)
   const [filter, setFilter] = useState('all')

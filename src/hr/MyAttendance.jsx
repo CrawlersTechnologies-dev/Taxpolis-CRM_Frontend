@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiPost } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Modal, Panel, Pill, toast } from '../ui'
 import { BreakBar } from './Breaks'
 import { ClockOutModal, ftime, hm, hms, useClock, workedSeconds } from './clock.jsx'

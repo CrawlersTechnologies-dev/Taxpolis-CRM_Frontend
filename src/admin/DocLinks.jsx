@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut } from '../api'
-import { FilterBar, Kpis } from '../demo/parts'
+import { FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { ShareLinkModal } from '../cases/DocLink.jsx'
 

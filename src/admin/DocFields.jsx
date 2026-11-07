@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, toast } from '../ui'
 
 // Document fields: the documents clients can be asked for, and when each is added to a new link by itself. Owner only.

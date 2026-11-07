@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Icon, Panel } from '../ui'
 import { RiskPill } from './AgentActivity.jsx'
 import { duration } from './IssueWarning.jsx'

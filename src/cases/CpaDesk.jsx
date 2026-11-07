@@ -1,4 +1,4 @@
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { CaseTable, useCases } from './parts'
 
 // CPA desk: quote approved cases, file paid cases, close cases once the signature is verified.

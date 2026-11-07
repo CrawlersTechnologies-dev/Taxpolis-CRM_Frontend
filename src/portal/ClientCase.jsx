@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 import { Banner } from '../admin/PortalControl.jsx'
 import SignForm from './SignForm.jsx'

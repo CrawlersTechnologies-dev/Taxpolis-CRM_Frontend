@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, Panel, Pill, toast } from '../ui'
 import { ADV_TONE, AdvanceModal, inr } from './Advances.jsx'
 import { BreakBar } from './Breaks'

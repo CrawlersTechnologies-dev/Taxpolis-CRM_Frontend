@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { canAct, docsOk, docsUp, invTotal, isLate, isOpen, money, quoteTotal, STEPS } from '../demo/cases'
-import { ST } from '../demo/people'
-import { FilterBar } from '../demo/parts'
+import { canAct, docsOk, docsUp, invTotal, isLate, isOpen, money, quoteTotal, STEPS } from '../caseutil'
+import { ST } from '../caseutil'
+import { FilterBar } from '../parts'
 import { Note, Panel } from '../ui'
 import { CaseTable, PagerBar, useCases, usePaged } from './parts'
 
 const FILTERS = [['open', 'Open'], ['mine', 'Needs my action'], ['late', 'Overdue'], ['agent', 'With agent'], ['client', 'With client'], ['process', 'Process'],
   ['cpa', 'CPA'], ['billing', 'Billing'], ['support', 'E-signature'], ['closed', 'Closed']]
 
-// Case tracker (demo data): every case from document link to closure, with who it's waiting on.
+// Case tracker: every case from document link to closure, with who it's waiting on.
 export default function CaseTracker({ head, me, onGo }) {
   const { mine } = useCases(me)
   const [filter, setFilter] = useState('open')

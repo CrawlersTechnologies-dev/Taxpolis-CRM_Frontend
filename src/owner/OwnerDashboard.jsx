@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Icon, Note, Panel, Pill } from '../ui'
 
 function Bars({ rows, tone, fmt }) {

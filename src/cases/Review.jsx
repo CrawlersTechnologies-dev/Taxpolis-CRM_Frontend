@@ -1,5 +1,5 @@
-import { isLate } from '../demo/cases'
-import { Kpis } from '../demo/parts'
+import { isLate } from '../caseutil'
+import { Kpis } from '../parts'
 import { Pill } from '../ui'
 import { CaseTable, caseCols, useCases } from './parts'
 

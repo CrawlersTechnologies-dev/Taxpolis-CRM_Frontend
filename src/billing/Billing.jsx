@@ -1,11 +1,11 @@
-import { invPaid, invTotal, kmoney, money, quoteTotal } from '../demo/cases'
-import { DataTable, Kpis } from '../demo/parts'
+import { invPaid, invTotal, kmoney, money, quoteTotal } from '../caseutil'
+import { DataTable, Kpis } from '../parts'
 import { CaseTable, useCases } from '../cases/parts'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const CONFIRMED = ['in_progress', 'esign', 'verified', 'filed', 'closed']
 
-// Invoices and payments (demo data): review CPA fees, confirm payments, see what's outstanding.
+// Invoices and payments: review CPA fees, confirm payments, see what's outstanding.
 export default function Billing({ head, me, onGo }) {
   const { mine: K } = useCases(me)
   const now = new Date()

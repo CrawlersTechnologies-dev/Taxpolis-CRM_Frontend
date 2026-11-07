@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 import IssueWarning from './IssueWarning.jsx'
 

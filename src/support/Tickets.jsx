@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost, qs } from '../api'
-import { DataTable, FilterBar, Kpis } from '../demo/parts'
+import { DataTable, FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const HR = 3600000

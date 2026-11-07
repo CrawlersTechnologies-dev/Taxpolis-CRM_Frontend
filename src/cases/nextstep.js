@@ -1,5 +1,5 @@
-import { canAct, docsUp, inStage, invPaid, invTotal, money } from '../demo/cases'
-import { ST } from '../demo/people'
+import { canAct, docsUp, inStage, invPaid, invTotal, money } from '../caseutil'
+import { ST } from '../caseutil'
 
 const DAY = 86400000
 const AGE = t => { const d = Date.now() - t; return d < 3600000 ? Math.max(1, Math.round(d / 60000)) + 'm ago' : d < DAY ? Math.round(d / 3600000) + 'h ago' : Math.round(d / DAY) + 'd ago' }

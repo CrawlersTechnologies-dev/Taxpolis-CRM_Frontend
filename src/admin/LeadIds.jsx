@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, Note, toast } from '../ui'
 
 // Lead IDs: each lead gets an ID from its source, like MT-1000. Owner only.

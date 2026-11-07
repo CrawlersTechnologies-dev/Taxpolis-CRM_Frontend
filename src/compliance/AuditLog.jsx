@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiDownload, apiGet, qs } from '../api'
-import { DataTable, FilterBar } from '../demo/parts'
+import { DataTable, FilterBar } from '../parts'
 import { Empty, Icon, Panel, Pill, toast } from '../ui'
 
 const FILTERS = [['all', 'All'], ['ssn', 'Full SSN views'], ['export', 'Exports'], ['login', 'Logins'], ['blocked', 'Blocked'], ['sign', 'Signatures & payments']]

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '../api'
-import { DataTable } from '../demo/parts'
+import { DataTable } from '../parts'
 import { Avatar, Empty, Note } from '../ui'
 
 const TEAM = { caller: 'Calling agent', process: 'Document process', cpa: 'CPA', billing: 'Billing', support: 'Support' }

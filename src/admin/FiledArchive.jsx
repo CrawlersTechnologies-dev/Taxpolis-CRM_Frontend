@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiDownload, apiGet } from '../api'
-import { download, snapHtml } from '../demo/admin2'
-import { DataTable, Kpis } from '../demo/parts'
+import { download, snapHtml } from '../util'
+import { DataTable, Kpis } from '../parts'
 import { Empty, Icon, Modal, toast } from '../ui'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })

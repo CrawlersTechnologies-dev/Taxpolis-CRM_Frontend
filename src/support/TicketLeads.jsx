@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Field, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const digits = p => (p || '').replace(/\D/g, '')

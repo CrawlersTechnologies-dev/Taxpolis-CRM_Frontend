@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiDownload, apiGet, apiPost } from '../api'
-import { Kpis } from '../demo/parts'
+import { Kpis } from '../parts'
 import { Empty, Panel, Pill, ago, toast } from '../ui'
 
 const PERIODS = [['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['', 'All time']]

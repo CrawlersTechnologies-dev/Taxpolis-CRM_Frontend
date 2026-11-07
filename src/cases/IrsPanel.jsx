@@ -1,5 +1,5 @@
 import { apiPost } from '../api'
-import { IRS_STEPS, rsLabel } from '../demo/cases'
+import { IRS_STEPS, rsLabel } from '../caseutil'
 import { Panel, Pill } from '../ui'
 
 const STATUSES = [...IRS_STEPS, ['rejected', 'Rejected']]

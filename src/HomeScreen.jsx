@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import WarningBanners from './compliance/WarningBanners.jsx'
-import './demo/screens.js' // loads the demo data lists the banners read
 import { Empty, Icon, Panel, ago, toast } from './ui'
 
 const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
