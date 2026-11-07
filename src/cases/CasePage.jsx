@@ -13,6 +13,7 @@ import QuestionnairePanel from './QuestionnairePanel.jsx'
 import { CaseAlt } from '../leads/AltContact.jsx'
 import FileInfoPanel from './FileInfo.jsx'
 import ProtectedPanel from '../leads/ProtectedPanel.jsx'
+import OwnerTools from './OwnerTools.jsx'
 import DuesPanel from './DuesPanel.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
@@ -191,6 +192,7 @@ export default function CasePage({ head, me, onGo, id }) {
             </div>
           </Panel>
           {!['hr', 'client'].includes(me.role) && k.leadId && <ProtectedPanel leadId={k.leadId} />}
+          {me.role === 'owner' && <OwnerTools k={k} onChanged={() => window.location.reload()} />}
           {me.role !== 'compliance' && <ActivityPanel path={`/api/cases/${k.id}/activity`} />}
           {!['compliance', 'hr'].includes(me.role) && <CaseTickets kind="case" refId={k.id} onGo={onGo} />}
           {!['compliance', 'hr', 'client'].includes(me.role) && <button className="btn" onClick={() => apiGet('/api/inhouse/meta').then(m => setRaise(m), e => toast(e.message, 'alert'))}>Raise ticket to another team</button>}
