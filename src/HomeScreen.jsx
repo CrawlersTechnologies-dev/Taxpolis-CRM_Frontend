@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import WarningBanners from './compliance/WarningBanners.jsx'
+import AllUpdates from './work/AllUpdates.jsx'
 import { Empty, Icon, Panel, ago, toast } from './ui'
 
 const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -8,6 +9,7 @@ const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 
 // The prototype's My work: greeting, the role's summary cards, Tasks and Updates.
 export default function HomeScreen({ me, onGo }) {
   const [home, setHome] = useState(null)
+  const [allUpdates, setAllUpdates] = useState(false)
   const [error, setError] = useState(null)
 
   const load = useCallback(() => apiGet('/api/work/home').then(setHome, setError), [])
@@ -60,7 +62,7 @@ export default function HomeScreen({ me, onGo }) {
               )
             }) : <Empty title="All clear">No tasks assigned to you.</Empty>}
           </Panel>
-          <Panel title="Updates">
+          <Panel title="Updates" right={<button className="btn xs ghost" onClick={() => setAllUpdates(true)}>View all</button>}>
             {home.updates.length ? (
               <div className="list">
                 {home.updates.map(n => (
@@ -74,6 +76,7 @@ export default function HomeScreen({ me, onGo }) {
           </Panel>
         </div>
       </>}
+      {allUpdates && <AllUpdates onGo={onGo} onClose={() => setAllUpdates(false)} />}
     </>
   )
 }

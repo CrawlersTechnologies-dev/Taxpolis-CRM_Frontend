@@ -25,6 +25,7 @@ import OwnerDashboard from './owner/OwnerDashboard.jsx'
 import DailyReport from './owner/DailyReport.jsx'
 import Scorecards from './owner/Scorecards.jsx'
 import { Health, Leaderboard, TeamReport } from './boards/Boards.jsx'
+import AllUpdates from './work/AllUpdates.jsx'
 import LoginAlerts from './admin/LoginAlerts.jsx'
 import Employees, { EmployeeProfile } from './hr/Employees.jsx'
 import MyAttendance from './hr/MyAttendance.jsx'
@@ -305,16 +306,23 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
 // The prototype's notification bell: unread count, latest items, each opens what it's about.
 // Opening the bell marks everything read.
 function Bell({ onGo }) {
+  const [all, setAll] = useState(false)
   const [bell, setBell] = useLive('/api/work/notifications', { items: [], unread: 0 }, [])
-  const markRead = () => {
-    if (!bell.unread) return
+  // Updates stay unread until you open them or press "Mark all read", so nothing you missed disappears by looking at the bell.
+  const readOne = n => {
+    if (n.read) return
+    apiPost('/api/work/notifications', { id: n.id }).then(() => {}, () => {})
+    setBell(b => ({ ...b, unread: Math.max(0, b.unread - 1), items: b.items.map(i => (i.id === n.id ? { ...i, read: true } : i)) }))
+  }
+  const readAll = () => {
     apiPost('/api/work/notifications').then(() => {}, () => {})
-    setBell(b => ({ ...b, unread: 0 }))
+    setBell(b => ({ ...b, unread: 0, items: b.items.map(i => ({ ...i, read: true })) }))
   }
   return (
+    <>
     <Dropdown id="ddBell" button={({ toggle }) => (
       <button className="icon-btn" aria-label={`Notifications${bell.unread ? `, ${bell.unread} unread` : ''}`}
-        onClick={() => { toggle(); markRead() }}>
+        onClick={toggle}>
         <svg className="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
         {bell.unread > 0 && <span className="badge-dot">{bell.unread}</span>}
       </button>
@@ -322,13 +330,18 @@ function Bell({ onGo }) {
       <div className="menu right" style={{ width: 320 }}>
         <div className="mh">Notifications</div>
         {bell.items.length ? bell.items.map(n => (
-          <button key={n.id} style={{ alignItems: 'flex-start', whiteSpace: 'normal' }} onClick={() => n.link && onGo(n.link)}>
+          <button key={n.id} style={{ alignItems: 'flex-start', whiteSpace: 'normal' }} onClick={() => { readOne(n); if (n.link) onGo(n.link) }}>
             {!n.read && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--brand)', flex: 'none', marginTop: 6 }} />}
             <span><span style={{ display: 'block' }}>{n.text}</span><small className="muted">{ago(n.at)}</small></span>
           </button>
         )) : <div className="mi muted">Nothing yet</div>}
+        <div className="sep" />
+        <button onClick={() => setAll(true)}>View all updates</button>
+        {bell.unread > 0 && <button onClick={readAll}>Mark all read</button>}
       </div>
     </Dropdown>
+    {all && <AllUpdates onGo={onGo} onClose={() => { setAll(false); apiGet('/api/work/notifications').then(setBell, () => {}) }} />}
+    </>
   )
 }
 
