@@ -55,6 +55,7 @@ export default function BillingDialer({ head, onGo }) {
                 <div>
                   <div className="mono nocopy" style={{ fontSize: 15 }}>{k.phone}</div>
                   {k.alt_phone && <div className="mono nocopy muted" style={{ fontSize: 12.5 }}>Alternate {k.alt_phone}</div>}
+                  <div style={{ fontSize: 12.5, margin: '2px 0' }}>{k.bank ? <>Bank on file: {k.bank.name || 'account'} <span className="mono">{k.bank.masked}</span></> : <span className="bad">No bank details on file</span>}</div>
                   <div className="muted" style={{ fontSize: 12 }}>{k.state} · their time {li.t} {li.z}{!li.ok && <> · <b className="bad">outside calling hours</b></>}</div>
                 </div>
                 <Pill tone="blue">{k.status_label}</Pill>

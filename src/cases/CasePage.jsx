@@ -12,6 +12,7 @@ import { DocLinkPanel } from './DocLink.jsx'
 import QuestionnairePanel from './QuestionnairePanel.jsx'
 import { CaseAlt } from '../leads/AltContact.jsx'
 import FileInfoPanel from './FileInfo.jsx'
+import ProtectedPanel from '../leads/ProtectedPanel.jsx'
 import DuesPanel from './DuesPanel.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
@@ -189,6 +190,7 @@ export default function CasePage({ head, me, onGo, id }) {
               {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}
             </div>
           </Panel>
+          {!['hr', 'client'].includes(me.role) && k.leadId && <ProtectedPanel leadId={k.leadId} />}
           {me.role !== 'compliance' && <ActivityPanel path={`/api/cases/${k.id}/activity`} />}
           {!['compliance', 'hr'].includes(me.role) && <CaseTickets kind="case" refId={k.id} onGo={onGo} />}
           {!['compliance', 'hr', 'client'].includes(me.role) && <button className="btn" onClick={() => apiGet('/api/inhouse/meta').then(m => setRaise(m), e => toast(e.message, 'alert'))}>Raise ticket to another team</button>}
