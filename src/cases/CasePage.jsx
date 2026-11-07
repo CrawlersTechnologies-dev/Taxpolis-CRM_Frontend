@@ -11,7 +11,7 @@ import { StPill, useCases, usePhone } from './parts'
 import { DocLinkPanel } from './DocLink.jsx'
 import QuestionnairePanel from './QuestionnairePanel.jsx'
 import { CaseAlt } from '../leads/AltContact.jsx'
-import FileInfoPanel, { oldNos } from './FileInfo.jsx'
+import FileInfoPanel from './FileInfo.jsx'
 import DuesPanel from './DuesPanel.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
@@ -94,8 +94,7 @@ export default function CasePage({ head, me, onGo, id }) {
   const extOk = ['link_shared', 'resubmission'].includes(k.status) && (me.role === 'owner' || me.role === 'caller')
   const billingActs = k.status === 'invoiced' && ['billing', 'owner'].includes(me.role)
   const procAct = k.status === 'submitted' && acts
-  const olds = oldNos(k)
-  const title = <>{k.clientName}{k.fileNo ? ' · ' + k.fileNo : ''}{k.fileNo && olds.length > 0 && <span style={{ fontWeight: 500, color: 'var(--muted)' }}> ({olds.join(', ')})</span>} <span className="lead-id">{k.leadId}</span></>
+  const title = <>{k.clientName}{k.fileNo ? ' · ' + k.fileNo : ''}<span className="lead-id">{k.leadId}</span></>
   const cur = k.status === 'closed' ? STEPS.length : (ST[k.status]?.step || 2)
 
   return (
@@ -184,7 +183,7 @@ export default function CasePage({ head, me, onGo, id }) {
               <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(k.phone)}</span></div>
               <CaseAlt k={k} />
               {(k.quote?.feeMin != null || k.quote?.feeMax != null) && <div className="row sb"><span className="muted">Fee range</span><b className="num" title="The CPA’s range for discounts. Never go below the minimum.">{rangeText(k.quote.feeMin, k.quote.feeMax)}</b></div>}
-              <FileInfoPanel k={k} onGo={onGo} onChanged={r => update(k.id, x => ({ ...x, fileTypes: r.file_types, oldFileNos: r.old_file_nos }))} />
+              <FileInfoPanel k={k} onGo={onGo} onChanged={r => update(k.id, x => ({ ...x, fileTypes: r.file_types, oldFileNos: r.old_file_nos, fileNo: r.file_no || x.fileNo }))} />
               <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>
               {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}</span></div>}
               {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}

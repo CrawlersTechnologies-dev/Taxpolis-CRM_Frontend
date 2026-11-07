@@ -48,6 +48,19 @@ function TypeModal({ info, onClose, onSaved, id }) {
   )
 }
 
+function NoModal({ info, onClose, onSaved, id }) {
+  return (
+    <Modal title="Correct the file number" submit="Save" onClose={onClose} onSubmit={async v => {
+      const r = await apiPost(`/api/cases/${id}/file-info`, { file_no: v.no })
+      toast('File number corrected', 'check')
+      onSaved(r)
+    }}>
+      <div className="fg2" style={{ fontSize: 12.5, marginBottom: 8 }}>Use this only to fix a mistake. The change is written to the file’s history and the audit log. Last year’s file number is separate: use “Earlier file numbers” for that.</div>
+      <Field label="File number"><input className="inp mono" name="no" defaultValue={info.file_no} maxLength={24} /></Field>
+    </Modal>
+  )
+}
+
 function OldModal({ info, onClose, onSaved, id }) {
   return (
     <Modal title="Old file numbers" submit="Save" onClose={onClose} onSubmit={async v => {
@@ -90,7 +103,9 @@ export default function FileInfoPanel({ k, onGo, onChanged }) {
       )}
       <div className="kv" style={{ marginTop: 8 }}>
         <div className="row sb"><span className="muted">File type</span><span style={{ textAlign: 'right' }}>{none ? <span className="muted">Not set</span> : info.file_types.join(', ')}{info.can_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('type')}>{none ? 'Set' : 'Edit'}</a></>}</span></div>
-        <div className="row sb"><span className="muted">Old file no</span><span className="mono" style={{ fontSize: 12.5, textAlign: 'right' }}>{info.old_file_nos.join(', ') || '—'}{info.can_edit && <> <a className="lnk" style={{ fontSize: 12, fontFamily: 'inherit' }} onClick={() => setDialog('old')}>{info.old_file_nos.length ? 'Edit' : 'Add'}</a></>}</span></div>
+        {info.file_no && <div className="row sb"><span className="muted">File no</span><span className="mono b" style={{ textAlign: 'right' }}>{info.file_no}{info.can_edit_numbers && <> <a className="lnk" style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 400 }} onClick={() => setDialog('no')}>Correct</a></>}</span></div>}
+        <div className="row sb"><span className="muted">Last year’s file no</span><span className="mono" style={{ fontSize: 12.5, textAlign: 'right' }}>{info.previous ? <>{info.previous.fileNo} <span className="muted">({info.previous.year})</span>{info.previous.caseId && <> <a className="lnk" style={{ fontFamily: 'inherit' }} onClick={() => onGo('case/' + info.previous.caseId)}>Open</a></>}</> : '—'}</span></div>
+        {info.can_edit_numbers && <div className="row sb"><span className="muted">Earlier file numbers</span><span style={{ fontSize: 12.5, textAlign: 'right' }}>{info.old_file_nos.length ? info.old_file_nos.length + ' linked' : 'None'} <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('old')}>{info.old_file_nos.length ? 'Edit' : 'Add'}</a></span></div>}
       </div>
       {info.history.length > 1 && (
         <div style={{ marginTop: 10 }}>
@@ -104,6 +119,7 @@ export default function FileInfoPanel({ k, onGo, onChanged }) {
         </div>
       )}
       {dialog === 'type' && <TypeModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={saved} />}
+      {dialog === 'no' && <NoModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={r => { saved(r); window.dispatchEvent(new Event('tx:case-changed')) }} />}
       {dialog === 'old' && <OldModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={saved} />}
     </>
   )
