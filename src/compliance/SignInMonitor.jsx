@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, qs } from '../api'
 import { DataTable, FilterBar, Kpis } from '../demo/parts'
-import { Empty, Field, Modal, Note, Pill, toast } from '../ui'
+import { Empty, Field, Modal, Note, Panel, Pill, toast } from '../ui'
 
 const FILTERS = [['sus', 'Suspicious'], ['fail', 'Failed'], ['rev', 'Reviewed'], ['all', 'All sign-ins']]
 const ROLE = { caller: 'Calling agent', process: 'Document process', cpa: 'CPA', billing: 'Billing', support: 'Support', compliance: 'Compliance', hr: 'HR', owner: 'Owner' }
@@ -28,6 +28,17 @@ export default function SignInMonitor({ head }) {
     <>
       {head()}
       <Note>Only the network address is recorded, not a city. A sign-in is flagged for a new device or address, a time outside 7 AM to 10 PM India time, or several failed attempts just before it.</Note>
+      {data.alerts && (
+        <Panel title="Login alerts" right={<span className="muted" style={{ fontSize: 12 }}>{data.alerts.on ? `Sent to ${data.alerts.to.join(', ') || 'nobody'} · ${data.alerts.mode === 'all' ? 'every sign-in' : 'suspicious only'}` : 'Alerts are off (the Owner can turn them on in Admin → Login alerts)'}</span>}>
+          {data.alerts.rows.length ? data.alerts.rows.map(a => (
+            <div key={a.id} className="row sb" style={{ padding: '6px 0', fontSize: 13 }}>
+              <span><b>{a.person}</b> <span className="muted">· {new Date(a.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+                {a.flags.length > 0 && <div className="muted" style={{ fontSize: 12 }}>{a.flags.join(', ')}</div>}</span>
+              <Pill tone={a.kind === 'sus' ? 'red' : a.kind === 'test' ? 'gray' : 'green'}>{a.kind === 'sus' ? 'Suspicious' : a.kind === 'test' ? 'Test' : 'Sign-in'}</Pill>
+            </div>
+          )) : <div className="muted" style={{ fontSize: 13 }}>No alerts sent yet.</div>}
+        </Panel>
+      )}
       <Kpis items={[{ l: 'Sign-ins (7 days)', v: k.week }, { l: 'Failed attempts', v: k.failed, d: 'last 30 days' }, { l: 'Suspicious · to review', v: k.to_review }, { l: 'Team members', v: k.people }]} />
       <FilterBar value={f} onValue={setF} chips={FILTERS.map(([key, l]) => [key, l, data.counts[key]])} />
       <DataTable rows={data.rows} empty="Nothing here" cols={[

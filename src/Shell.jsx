@@ -24,6 +24,7 @@ import OwnerDashboard from './owner/OwnerDashboard.jsx'
 import DailyReport from './owner/DailyReport.jsx'
 import Scorecards from './owner/Scorecards.jsx'
 import { Health, Leaderboard, TeamReport } from './boards/Boards.jsx'
+import LoginAlerts from './admin/LoginAlerts.jsx'
 import Employees, { EmployeeProfile } from './hr/Employees.jsx'
 import MyAttendance from './hr/MyAttendance.jsx'
 import Breaks from './hr/Breaks.jsx'
@@ -446,6 +447,7 @@ const BUILT = {
   visibility: Visibility,
   irsdues: IrsDues,
   signups: NewSignups,
+  loginalerts: LoginAlerts,
   doclinks: DocLinks,
   phvis: MobileNumbers,
   pcontrol: PortalControl,
