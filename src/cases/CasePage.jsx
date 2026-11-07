@@ -4,6 +4,7 @@ import {
   CPAS, DOC_LIBRARY, DOC_ST, OWNER_LBL, REFUND_ST, STEPS, STEP_WHO, canAct, docsOk, docsUp, flow, inStage, invPaid, invTotal, isLate, isOpen, money, quoteTotal, staffName,
 } from '../caseutil'
 import { ST } from '../caseutil'
+import { taxYear } from '../util'
 import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { StPill, useCases, usePhone } from './parts'
@@ -18,7 +19,7 @@ import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import IrsPanel from './IrsPanel.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', 'Wrong tax year. We need the 2025 document.',
+const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', `Wrong tax year. We need the ${taxYear()} document.`,
   'ID has expired. Upload a valid one.', 'Document is unsigned.', 'Wrong document.']
 export const rangeText = (min, max) => (min != null && max != null ? money(min) + ' – ' + money(max) : min != null ? 'from ' + money(min) : 'up to ' + money(max))
 const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo || '').replace(/\D/g, '') || 0)) + 1).padStart(4, '0')
@@ -409,7 +410,7 @@ function SendBack({ k, run, onClose }) {
       <Field label="Reason *"><select className="inp" name="why">{BACK_WHY.map(w => <option key={w}>{w}</option>)}</select></Field>
       <Field label="Which documents? (optional)"><div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>{k.docs.map(d => <label key={d.id} style={{ fontSize: 13 }}><input type="checkbox" name={'d_' + d.id} /> {d.name}</label>)}</div></Field>
       <Field label="Another document needed"><input className="inp" name="other" placeholder="e.g. 1099-B from Robinhood" /></Field>
-      <Field label="Remarks for Process *"><textarea className="inp" name="rm" placeholder="e.g. W-2 uploaded is 2024. Need the 2025 W-2 before I can prepare the estimate." /></Field>
+      <Field label="Remarks for Process *"><textarea className="inp" name="rm" placeholder={`e.g. W-2 uploaded is ${taxYear() - 1}. Need the ${taxYear()} W-2 before I can prepare the estimate.`} /></Field>
       <Field label="What should Process do?"><select className="inp" name="want"><option value="agent">Return it to the agent to get it from the client</option><option value="fix">Check it and send it back to me</option></select></Field>
     </Modal>
   )
@@ -663,7 +664,7 @@ function ViewDoc({ doc, k, onClose }) {
   return (
     <Modal title={doc.name} submit={null} onClose={onClose}>
       <div className="doc"><div className="paper">
-        <div className="row sb"><b>{doc.name}</b><span className="muted">Tax year 2025</span></div>
+        <div className="row sb"><b>{doc.name}</b><span className="muted">Tax year {k.taxYear || taxYear()}</span></div>
         <div className="hr" />
         <div className="kv2" style={{ fontSize: 12.5 }}>
           <div><span className="muted">Taxpayer</span><div>{k.clientName}</div></div>

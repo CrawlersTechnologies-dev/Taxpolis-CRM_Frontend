@@ -1,5 +1,8 @@
 import { zoneOf } from './leads/leadUtils'
 
+// The return being filed now covers last year (2026 -> 2025), and rolls over on 1 January by itself.
+export const taxYear = () => new Date().getFullYear() - 1
+
 // The client's local time; calls are allowed 8 AM to 9 PM there.
 export function localInfo(state) {
   const timeZone = zoneOf(state)

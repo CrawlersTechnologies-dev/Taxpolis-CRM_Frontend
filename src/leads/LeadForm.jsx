@@ -24,13 +24,15 @@ export function LeadFields({ meta, lead = {}, showAlt = true }) {
         <Field label="US state">
           <select className="inp" name="state" defaultValue={lead.state || 'Texas'}>{meta.states.map(s => <option key={s}>{s}</option>)}</select>
         </Field>
-        <Field label="Source">
-          <select className="inp" name="source" defaultValue={lead.source?.prefix || 'WI'}>
-            {meta.sources.map(s => <option key={s.prefix} value={s.prefix}>{s.name}</option>)}
-          </select>
-        </Field>
+        {meta.sources.length > 0 && (
+          <Field label="Source">
+            <select className="inp" name="source" defaultValue={lead.source?.prefix || 'WI'}>
+              {meta.sources.map(s => <option key={s.prefix} value={s.prefix}>{s.name}</option>)}
+            </select>
+          </Field>
+        )}
       </div>
-      <Field label="Notes">
+      <Field label="Remarks">
         <textarea className="inp" name="notes" defaultValue={lead.notes || ''} placeholder="e.g. NRE accounts, rental in India, side business" />
       </Field>
     </>

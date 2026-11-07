@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import { taxYear } from '../util'
 import { AltContactModal } from './AltContact.jsx'
 import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
 import ReferredBy from '../billing/ReferredBy.jsx'
@@ -122,7 +123,7 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
         <>{linkBtn('pri')}<button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process team</button></>]
     }
     if (lead.status === 'callback') return [`Call ${first} back ${lead.callback_at ? inT(lead.callback_at) : ''}`, 'They asked for a callback.', <>{callBtn('Call now')}{linkBtn()}</>]
-    return [`Call ${first}`, contacted ? 'No answer last time. Try again.' : 'Introduce Taxpolis and ask about their 2025 filing.', <>{callBtn('Call now')}{linkBtn()}</>]
+    return [`Call ${first}`, contacted ? 'No answer last time. Try again.' : 'Introduce Taxpolis and ask about their ' + taxYear() + ' filing.', <>{callBtn('Call now')}{linkBtn()}</>]
   })()
   const sendsAlready = lead.status === 'interested'
   const next = [step0[0], step0[1], <>{step0[2]}{can.to_process && !sendsAlready && lead.status !== 'client' && toProcessBtn}</>]
@@ -157,7 +158,11 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
             <div><div className="k">Alt mobile</div><div className="v"><span className="mono nocopy">{lead.alt_phone || '—'}</span>{can.alt_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('alt')}>{lead.alt_phone || lead.alt_email ? 'Edit' : 'Add'}</a></>}</div></div>
             <div><div className="k">Alt email</div><div className="v"><span className="nocopy">{lead.alt_email || '—'}</span></div></div>
             <div><div className="k">State</div><div className="v">{lead.state}</div></div>
-            <div><div className="k">Source</div><div className="v">{lead.source.name}</div></div>
+            {lead.source
+              ? <div><div className="k">Source</div><div className="v">{lead.source.name}</div></div>
+              : <div><div className="k">Remarks</div><div className="v" style={{ whiteSpace: 'pre-wrap' }}>{lead.notes || '—'}{can.remark && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('notes')}>Edit</a></>}</div></div>}
+            {lead.previous_agents?.length > 0 && <div><div className="k">Earlier agents</div><div className="v">{lead.previous_agents.join(', ')}</div></div>}
+            {lead.prev_year && <div><div className="k">Last year ({lead.prev_year.year})</div><div className="v">{lead.prev_year.agent || 'Agent not recorded'} <span className="muted mono" style={{ fontSize: 12 }}>{lead.prev_year.fileNo}</span></div></div>}
             <div><div className="k">Agent</div><div className="v">
               {can.assign && meta.agents.length ? <AgentPicker lead={lead} agents={meta.agents} onChanged={load} /> : lead.owner?.name || 'Unassigned'}
             </div></div>
@@ -200,6 +205,11 @@ export default function LeadPage({ id, head, onGo, onTitle }) {
       {linkFlow?.generate && <GenerateLinkModal lead={lead} onClose={() => setLinkFlow(null)} onMade={made => { setLinkFlow({ share: made }); load() }} />}
       {linkFlow?.share && <ShareLinkModal caseId={linkFlow.share.caseId} link={linkFlow.share.link} onClose={() => { setLinkFlow(null); load() }} />}
       {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
+      {dialog === 'notes' && (
+        <Modal title="Remarks" submit="Save" onClose={() => setDialog(null)} onSubmit={async v => { setLead(await apiPost(`/api/leads/${lead.lead_id}/notes`, { notes: v.notes })); toast('Remarks saved') }}>
+          <Field label="What you know about this client"><textarea className="inp" name="notes" maxLength={2000} defaultValue={lead.notes || ''} placeholder="e.g. NRE accounts, rental in India, prefers evening calls" style={{ minHeight: 120 }} /></Field>
+        </Modal>
+      )}
       {dialog === 'alt' && <AltContactModal lead={lead} onClose={() => setDialog(null)} onSaved={r => setLead(l => ({ ...l, alt_phone: r.alt_phone, alt_email: r.alt_email }))} />}
       {dialog === 'edit' && (
         <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {

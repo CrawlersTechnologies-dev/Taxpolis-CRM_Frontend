@@ -1,4 +1,5 @@
 import { toast } from './ui'
+import { taxYear } from './util'
 
 // The prototype's sign-in frame (#auth): blue brand panel left, form right.
 const shield = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
@@ -13,7 +14,7 @@ export default function AuthLayout({ topLink, children }) {
         <h2>One CRM from first call to IRS acceptance.</h2>
         <p>Calling, billing, documents, CPA review and support in one place, so every case moves to the next team on its own.</p>
         <div className="au-case">
-          <div className="au-ctop"><b>Rohan Mehta · 1040 + FBAR</b><small>Tax Year 2025</small></div>
+          <div className="au-ctop"><b>Rohan Mehta · 1040 + FBAR</b><small>Tax Year {taxYear()}</small></div>
           <div className="au-track">
             <i className="d" /><i className="d" /><i className="d" /><i className="c" /><i /><i /><i /><i /><i />
           </div>

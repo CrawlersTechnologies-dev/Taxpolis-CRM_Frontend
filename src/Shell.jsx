@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
+import { taxYear } from './util'
 import TeamAccounts from './admin/TeamAccounts.jsx'
 import Roles from './admin/Roles.jsx'
 import Tickets, { TicketPage } from './support/Tickets.jsx'
@@ -189,7 +190,7 @@ export default function Shell({ me, onSignOut }) {
     <>
       <div className={'app' + (mini ? ' mini' : '')} id="app">
         <aside className={'side' + (sideOn ? ' on' : '')} id="side" aria-label="Modules">
-          <div className="brand"><div className="logo">T</div><div><b>Taxpolis</b><small>CRM · Tax Year 2025</small></div></div>
+          <div className="brand"><div className="logo">T</div><div><b>Taxpolis</b><small>CRM · Tax Year {taxYear()}</small></div></div>
           <nav className="nav" id="nav">
             {me.sidebar.map(section => {
               if (section.key === 'home') {

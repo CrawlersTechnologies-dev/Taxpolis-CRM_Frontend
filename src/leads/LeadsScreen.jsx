@@ -144,7 +144,7 @@ export default function LeadsScreen({ head, me, onGo }) {
             <thead><tr>
               {can.assign && <th><input type="checkbox" className="chk chk-all" aria-label="Select all on this page" checked={allOnPage}
                 onChange={() => { setAllIds(null); setPicked(allOnPage ? new Set() : new Set(pageIds)) }} /></th>}
-              <th>Lead ID</th><th>Name</th><th>Visa</th><th>State</th><th>Phone</th><th>Status</th><th>Agent</th><th>Source</th><th>Last touch</th><th className="r" />
+              <th>Lead ID</th><th>Name</th><th>Visa</th><th>State</th><th>Phone</th><th>Status</th><th>Agent</th><th>{meta.sources.length ? 'Source' : 'Remarks'}</th><th>Last touch</th><th className="r" />
             </tr></thead>
             <tbody>
               {rows.map(l => (
@@ -161,7 +161,7 @@ export default function LeadsScreen({ head, me, onGo }) {
                     ? <StatusPicker lead={l} statuses={statuses} onChanged={u => { replaceRow(u); load() }} />
                     : <Pill tone={STATUS_TONE[l.status]}>{l.status_label}</Pill>}</td>
                   <td>{l.owner ? l.owner.name : <span className="warn b">Unassigned</span>}</td>
-                  <td>{l.source.name}</td>
+                  <td>{l.source ? l.source.name : <span className="muted" style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }} title={l.remarks}>{l.remarks || '—'}</span>}</td>
                   <td><span className="muted">{ago(l.last_touch_at)}</span></td>
                   <td className="r">
                     {l.status === 'dnc' ? <span className="muted" style={{ fontSize: 12 }}>blocked</span> : (

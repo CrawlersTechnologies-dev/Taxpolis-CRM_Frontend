@@ -65,7 +65,7 @@ export default function LeadFilters({ initial, q, meta, onApply, onClose }) {
           </div>
           {meta.scope === 'all' && select('agent', 'Agent', [['none', 'Unassigned'], ...meta.agents.map(a => [String(a.id), a.name])])}
           <div className="fx-2">
-            {select('source', 'Source', meta.sources.map(s => [s.prefix, s.name]))}
+            {meta.sources.length > 0 && select('source', 'Source', meta.sources.map(s => [s.prefix, s.name]))}
             {select('visa', 'Visa', meta.visas.map(v => [v, v]))}
           </div>
           {select('state', 'State', meta.states.map(s => [s, s]))}
