@@ -23,6 +23,7 @@ import Overview from './compliance/Overview.jsx'
 import OwnerDashboard from './owner/OwnerDashboard.jsx'
 import DailyReport from './owner/DailyReport.jsx'
 import Scorecards from './owner/Scorecards.jsx'
+import { Health, Leaderboard, TeamReport } from './boards/Boards.jsx'
 import Employees, { EmployeeProfile } from './hr/Employees.jsx'
 import MyAttendance from './hr/MyAttendance.jsx'
 import Breaks from './hr/Breaks.jsx'
@@ -404,6 +405,13 @@ const BUILT = {
   owner: OwnerDashboard,
   daily: DailyReport,
   scorecards: Scorecards,
+  teamrep: TeamReport,
+  health: Health,
+  lbag: Leaderboard,
+  lbbil: Leaderboard,
+  lbproc: Leaderboard,
+  lbcpa: Leaderboard,
+  lbsup: Leaderboard,
   cact: ClientActivity,
   hremp: Employees,
   hrme: MyAttendance,
