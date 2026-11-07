@@ -27,6 +27,7 @@ export function SlipModal({ url, onClose }) {
           {s.brk_amt > 0 && line(`Break deduction · ${s.brk_over} min over`, '−' + inr(s.brk_amt), true)}
           {line('Provident fund', '−' + inr(s.pf))}{line('Professional tax', '−' + inr(s.pt))}
           {s.adv > 0 && line('Advance recovery', '−' + inr(s.adv))}
+          {s.inc > 0 && line('Incentives', '+' + inr(s.inc))}
           <div className="hr" />
           <div className="row sb" style={{ fontSize: 16 }}><b>Net pay</b><b className="num">{inr(s.net)}</b></div>
           <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{s.sent ? `Sent ${fdate(s.sent_at)}. The figures are frozen.` : 'Not sent yet. These figures update until the slip is sent.'}</div>
@@ -65,7 +66,7 @@ export default function Payroll({ head }) {
         {d.months.map(m => <button key={m.key} className={'chip' + (m.key === d.month ? ' on' : '')} onClick={() => setMonth(m.key)}>{m.label}{m.running ? ' · in progress' : ''}</button>)}
       </div></div>
       <Kpis items={[{ l: 'Net payroll', v: inr(k.net) }, { l: 'Payslips sent', v: `${k.sent} / ${k.total}`, d: `${k.opened} opened` },
-        { l: 'Loss of pay', v: k.lop_days + ' days', d: inr(k.lop_amount) }, { l: 'Advances recovered', v: inr(k.advances) }]} />
+        { l: 'Loss of pay', v: k.lop_days + ' days', d: inr(k.lop_amount) }, { l: 'Advances recovered', v: inr(k.advances) }, ...(k.incentives ? [{ l: 'Incentives', v: inr(k.incentives), d: 'approved, paid with salary' }] : [])]} />
       {d.running && <div style={{ marginBottom: 14 }}><Note>This month is still running. Figures update live from attendance and breaks. Payslips are normally sent in the first week of next month.</Note></div>}
       <DataTable dense title={d.months.find(m => m.key === d.month).label} rows={d.rows} empty="No employees yet" cols={[
         { h: 'Employee', cell: x => <><span className="nm">{x.name}</span><div className="muted mono" style={{ fontSize: 11 }}>{x.id}</div></> },

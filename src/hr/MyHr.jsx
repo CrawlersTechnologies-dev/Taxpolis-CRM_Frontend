@@ -40,6 +40,16 @@ export default function MyHr({ head }) {
             <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>Daily break is {d.policy.daily} min. Anything longer comes from this monthly allowance.
               {b.beyond > 0 && <> <b className="bad">You are {b.beyond} min over: {d.policy.mode === 'lop' ? b.lop + ' day loss of pay' : inr(b.penalty) + ' deduction'} this month.</b></>}</div>
           </Panel>
+          {d.incentives?.length > 0 && (
+            <Panel title="Incentives">
+              {d.incentives.map((i, n) => (
+                <div key={n} className="row sb" style={{ padding: '6px 0', fontSize: 13 }}>
+                  <span>{i.type} · {i.label}<div className="muted" style={{ fontSize: 12 }}>{i.reason}</div></span>
+                  <span style={{ textAlign: 'right' }}><b className="num">{inr(i.amount)}</b><div><Pill tone={i.status === 'approved' ? 'green' : 'amber'}>{i.status === 'approved' ? 'In your pay' : 'Waiting for approval'}</Pill></div></span>
+                </div>
+              ))}
+            </Panel>
+          )}
           <Panel title="Payslips" flush>
             {d.payslips.length ? <div className="tw"><table className="t hr-mx"><tbody>
               {d.payslips.map(p => (

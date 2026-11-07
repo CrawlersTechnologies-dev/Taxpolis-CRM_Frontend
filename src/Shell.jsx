@@ -68,6 +68,7 @@ import ClientInbox from './portal/ClientInbox.jsx'
 import ClientReferrals from './portal/ClientReferrals.jsx'
 import ReferralLeads from './admin/ReferralLeads.jsx'
 import InhouseTickets from './inhouse/InhouseTickets.jsx'
+import Incentives from './hr/Incentives.jsx'
 import { TicketDialer, TicketLeads } from './support/TicketLeads.jsx'
 import PreviousYears from './portal/PreviousYears.jsx'
 import DocLinks from './admin/DocLinks.jsx'
@@ -410,6 +411,7 @@ const BUILT = {
   shifts: Shifts,
   hrpay: Payroll,
   hradv: Advances,
+  hrinc: Incentives,
   hrappr: Appraisals,
   hrletters: Letters,
   myhr: MyHr,
