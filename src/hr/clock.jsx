@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { Dropdown, Field, Icon, Modal, Note, toast } from '../ui'
 
@@ -42,11 +42,11 @@ export function workedSeconds(c, now = Date.now()) {
 }
 
 // "Clock out?": the day so far, and a reason when it is shorter than the 8-hour shift.
-export function ClockOutModal({ clock, onClose, onConfirm }) {
+export function ClockOutModal({ clock, onClose, onConfirm, title = 'Clock out?', submit = 'Clock out', extra }) {
   const worked = clock.worked_minutes
   const short = worked < SHORT_MINUTES
   return (
-    <Modal title="Clock out?" submit="Clock out" onClose={onClose} onSubmit={async v => {
+    <Modal title={title} submit={submit} onClose={onClose} onSubmit={async v => {
       if (short && !(v.why || '').trim()) return 'Add a reason for clocking out early.'
       return (await onConfirm((v.why || '').trim())) ? undefined : false
     }}>
@@ -59,8 +59,69 @@ export function ClockOutModal({ clock, onClose, onConfirm }) {
         <Note icon="alert" tone="warn">That’s shorter than your 8-hour shift. Add a reason so your manager knows.</Note>
         <Field label="Reason"><textarea className="inp" name="why" placeholder="e.g. Doctor’s appointment, approved by your manager" /></Field>
       </>}
+      {extra && <div style={{ marginTop: 10 }}>{extra}</div>}
     </Modal>
   )
+}
+
+const STARTED = 'tx_att_started'
+
+// Tells the server the person is working (moving the mouse, typing, tapping), at most once a minute, so the idle rules can work.
+function useActivity(clock, act) {
+  const on = !!clock && !!clock.clock_in && ['online', 'break', 'late'].includes(clock.status)
+  const autoBreak = !!clock && clock.auto_break
+  const last = useRef(0)
+  const wasOn = useRef(false)
+  useEffect(() => {
+    if (wasOn.current && clock && clock.status === 'off') toast('You were clocked out because you were away for a while.', 'clock')
+    wasOn.current = on
+  }, [on, clock])
+  useEffect(() => {
+    if (!on) return
+    const ping = () => {
+      const now = Date.now()
+      if (now - last.current < (autoBreak ? 3000 : 60000)) return
+      last.current = now
+      act('activity', null, autoBreak ? { text: 'Welcome back · your automatic break ended', icon: 'play' } : null)
+    }
+    const evs = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll']
+    evs.forEach(e => window.addEventListener(e, ping, { passive: true }))
+    return () => evs.forEach(e => window.removeEventListener(e, ping))
+  }, [on, autoBreak])
+}
+
+// After a staff sign-in: clock in automatically when the rule is on, otherwise offer it once.
+function useSessionStart(clock, act, setAsk) {
+  const done = useRef(false)
+  useEffect(() => {
+    if (clock === null || clock === false || done.current) return
+    done.current = true
+    try { if (sessionStorage.getItem(STARTED)) return; sessionStorage.setItem(STARTED, '1') } catch { /* storage blocked */ }
+    apiPost('/api/hr/me/session-start', {}).then(s => {
+      if (s.auto_in_done) { window.dispatchEvent(new Event('tx:attendance')); toast('Clocked in automatically', 'clock') } else if (s.ask_clock_in) setAsk(true)
+    }, () => {})
+  }, [clock])
+}
+
+// Before signing out while still clocked in: clock out automatically when the rule is on, otherwise ask.
+export function useSignOut(onSignOut) {
+  const [open, setOpen] = useState(null)
+  const finish = () => { try { sessionStorage.removeItem(STARTED) } catch { /* storage blocked */ } onSignOut() }
+  const request = async () => {
+    try {
+      const r = await apiPost('/api/hr/me/sign-out-check', {})
+      if (r.open) { setOpen(r.state); return }
+    } catch { /* not a staff member, or offline: just sign out */ }
+    finish()
+  }
+  const modal = open && (
+    <ClockOutModal clock={open} title="Clock out first?" submit="Clock out and sign out" onClose={() => setOpen(null)} onConfirm={async why => {
+      try { await apiPost('/api/hr/me/clock-out', { reason: why }) } catch (e) { toast(e.message, 'alert'); return false }
+      finish()
+      return true
+    }} extra={<button type="button" className="btn ghost" onClick={finish}>Sign out without clocking out</button>} />
+  )
+  return { request, modal }
 }
 
 // The top-bar clock: "Clock in", then a live timer with the break and clock-out menu.
@@ -68,18 +129,26 @@ export function ClockMenu({ onGo, canAttendance }) {
   const { clock, act } = useClock()
   const [, tick] = useState(0)
   const [out, setOut] = useState(false)
+  const [ask, setAsk] = useState(false)
+  useActivity(clock, act)
+  useSessionStart(clock, act, setAsk)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t) }, [])
 
   if (clock === null || clock === false) return null
   const on = clock.clock_in && ['online', 'break', 'late'].includes(clock.status)
   if (!on) {
     return (
+      <>
+      {ask && <Modal title="Clock in now?" submit="Clock in" onClose={() => setAsk(false)} onSubmit={async () => ((await act('clock-in', null, 'Clocked in')) ? undefined : false)}>
+        <Note icon="clock">You have signed in but you are not clocked in yet. Clock in to start your day.</Note>
+      </Modal>}
       <div id="ddClock">
         <button className="btn pri clk-btn" title="Clock in" onClick={async () => {
           const ok = await act('clock-in', null)
           if (ok) toast('Clocked in', 'clock')
         }}><Icon name="clock" /><span className="lbl">Clock in</span></button>
       </div>
+      </>
     )
   }
   const brk = clock.status === 'break'
@@ -93,7 +162,8 @@ export function ClockMenu({ onGo, canAttendance }) {
       )}>
         <div className="menu right clk-menu">
           <div className="ci"><b>Clocked in at {ftime(clock.clock_in)}{clock.late_minutes ? <> · <span className="bad">{clock.late_minutes} min late</span></> : ''}</b>
-            {clock.shift ? `Shift ${clock.shift} IST · ` : ''}{clock.break_minutes ? clock.break_minutes + 'm on break so far' : 'No breaks yet'}</div>
+            {clock.shift ? `Shift ${clock.shift} IST · ` : ''}{clock.break_minutes ? clock.break_minutes + 'm on break so far' : 'No breaks yet'}
+            {clock.auto_break && <div className="muted" style={{ marginTop: 4 }}>Automatic break: you were idle. Move the mouse to end it.</div>}</div>
           {brk ? <button onClick={() => act('break/end', null, { text: 'Break ended · welcome back', icon: 'play' })}><Icon name="play" />End break</button>
             : <>
               <button onClick={() => act('break/start', { kind: 'Lunch' }, { text: 'Lunch break started', icon: 'pause' })}><Icon name="pause" />Start lunch break</button>
