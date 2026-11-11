@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
-import { apiGet, apiPost, apiPut } from '../api'
+import { apiGet, apiPost } from '../api'
 import { DataTable, Kpis } from '../parts'
-import { Empty, Field, Modal, Note, Pill, toast } from '../ui'
+import { Empty, Pill, toast } from '../ui'
 
 const REF_ST = { pending: ['Pending', 'amber'], earned: ['Earned · unpaid', 'blue'], paid: ['Paid', 'green'], not_eligible: ['Not eligible', ''] }
 const money = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
 
 // Referral payouts: the first referrals refund the client's fee (no cash); after that each friend earns cash by type. Billing marks cash paid after paying the person.
-export default function ReferralPayouts({ head, me }) {
+export default function ReferralPayouts({ head, me, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
-  const [editing, setEditing] = useState(false)
   const load = () => apiGet('/api/billing/referrals').then(setD, setError)
   useEffect(() => { load() }, [])
 
@@ -24,7 +23,7 @@ export default function ReferralPayouts({ head, me }) {
       load()
     } catch (e) { toast(e.message, 'alert') }
   }
-  const actions = <button className="btn" onClick={() => setEditing(true)}>Edit referral rule</button>
+  const actions = me?.role === 'owner' ? <button className="btn" onClick={() => onGo('refrules')}>Referral rules</button> : null // the rules are the Owner's, in Admin
 
   return (
     <>
@@ -50,18 +49,6 @@ export default function ReferralPayouts({ head, me }) {
         { h: 'Lead status', cell: r => <Pill>{r.status_label}</Pill> },
         { h: 'Status', cell: r => <Pill tone={REF_ST[r.state][1]}>{REF_ST[r.state][0]}</Pill> },
       ]} />
-      {editing && (
-        <Modal title="Referral commission" onClose={() => setEditing(false)} onSubmit={async v => {
-          await apiPut('/api/billing/referrals', { commission: +v.c })
-          toast('Referral rule saved')
-          load()
-        }}>
-          <div className="kv2">
-            <Field label="Default company commission %"><input className="inp" type="number" min="0" max="100" name="c" defaultValue={d.rule.commission} /></Field>
-          </div>
-          <Note icon="info">The rewards themselves are set by the Owner in Admin → Referral rules. Cash rewards already paid keep the amount they were paid at.</Note>
-        </Modal>
-      )}
     </>
   )
 }
