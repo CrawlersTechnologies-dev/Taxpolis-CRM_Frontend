@@ -32,7 +32,7 @@ const QUICK_REMARKS = ['Client shared documents on WhatsApp', 'Client emailed th
 
 // One lead (the prototype's "lead" screen): progress steps, next step,
 // details with status and agent, remarks, calls & messages, and activity.
-export default function LeadPage({ id, head, onGo, onTitle }) {
+export default function LeadPage({ id, head, onGo, onTitle, me }) {
   const [lead, setLead] = useState(null)
   const [meta, setMeta] = useState(null)
   const [error, setError] = useState(null)

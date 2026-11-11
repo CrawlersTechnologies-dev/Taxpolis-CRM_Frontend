@@ -30,8 +30,8 @@ function Podium({ rows, rank, label, kind }) {
 }
 
 // One leaderboard per team (Agents, Billing, Process, CPA, Support): pick the period and what to rank by.
-export function Leaderboard({ head, id }) {
-  const team = TEAM_OF[id]
+export function Leaderboard({ head, screen }) {
+  const team = TEAM_OF[screen]
   const [period, setPeriod] = useState('30')
   const [rank, setRank] = useState('')
   const [d, setD] = useState(null)

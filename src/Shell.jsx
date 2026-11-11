@@ -377,7 +377,7 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
   const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : (me.role === 'support' && SUPPORT_BUILT[screen]) || BUILT[screen])
   return (
     <div className="view">
-      {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} onTitle={onTitle} /> : <>
+      {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} screen={screen} onTitle={onTitle} /> : <>
         {head()}
         <div className="panel">
           <div className="empty">

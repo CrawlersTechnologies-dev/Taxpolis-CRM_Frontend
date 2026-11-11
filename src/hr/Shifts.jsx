@@ -26,10 +26,9 @@ function Rules() {
   return (
     <Panel title="Idle and automatic clock-in rules">
       {num('idle_break', 'Idle minutes before an automatic break')}
-      {num('idle_out', 'Idle minutes before an automatic clock-out')}
       {sw('auto_in', 'Clock in automatically at sign-in', 'Off: staff are asked “Clock in now?” instead')}
       {sw('auto_out', 'Clock out automatically at sign-out', 'Off: staff are asked “Clock out first?” instead')}
-      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>An idle break counts as break time. When the clock-out comes, the day ends at the last time the person was active.</div>
+      <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The idle time counts as break time, however long it lasts, until the person is active again. Nobody is clocked out automatically for being away.</div>
     </Panel>
   )
 }
