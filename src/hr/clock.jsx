@@ -71,11 +71,6 @@ function useActivity(clock, act) {
   const on = !!clock && !!clock.clock_in && ['online', 'break', 'late'].includes(clock.status)
   const autoBreak = !!clock && clock.auto_break
   const last = useRef(0)
-  const wasOn = useRef(false)
-  useEffect(() => {
-    if (wasOn.current && clock && clock.status === 'off') toast('You were clocked out because you were away for a while.', 'clock')
-    wasOn.current = on
-  }, [on, clock])
   useEffect(() => {
     if (!on) return
     const ping = () => {
