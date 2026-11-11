@@ -438,8 +438,8 @@ function Quote({ k, run, by }) {
       <div className="kv">
         {lines.map((l, i) => (
           <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
-            <input className="inp" placeholder="Service" value={l.svc} onChange={e => set(i, { svc: e.target.value })} />
-            <input className="inp num" type="number" min="0" value={l.amt} onChange={e => set(i, { amt: +e.target.value || 0 })} style={{ width: 100, textAlign: 'right' }} />
+            <input className="inp" placeholder="Service" title={l.svc} value={l.svc} onChange={e => set(i, { svc: e.target.value })} style={{ flex: 1, minWidth: 0 }} />
+            <input className="inp num" type="number" min="0" value={l.amt} onChange={e => set(i, { amt: +e.target.value || 0 })} style={{ width: 76, flex: 'none', textAlign: 'right' }} />
             <button className="icon-btn" type="button" aria-label="Remove" onClick={() => (lines.length < 2 ? toast('Keep at least one line', 'alert') : setLines(lines.filter((_, n) => n !== i)))}><Icon name="x" /></button>
           </div>
         ))}
