@@ -45,8 +45,8 @@ export default function Archive({ head }) {
           { h: 'Channel', cell: m => m.channel },
           { h: 'From', cell: m => m.who },
           { h: 'Client / chat', cell: m => m.client },
-          { h: 'Message', cell: m => <span className="fg2" style={{ whiteSpace: 'normal' }} dangerouslySetInnerHTML={{ __html: marked(m.text, m.patterns) }} /> },
-          { h: 'Alert', cell: m => m.alerts.map(a => <Pill key={a} tone="red">{a}</Pill>) },
+          { h: 'Message', cell: m => <span className="fg2" style={{ whiteSpace: 'normal', display: 'block', minWidth: 300 }} dangerouslySetInnerHTML={{ __html: marked(m.text, m.patterns) }} /> },
+          { h: 'Alert', cell: m => <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 200 }}>{m.alerts.map(a => <Pill key={a} tone="red">{a}</Pill>)}</span> },
         ]} />
       )}
     </>

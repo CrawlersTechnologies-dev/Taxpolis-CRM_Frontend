@@ -7,7 +7,7 @@ const RETENTION = [['Tax returns', '7 years', 'Logged'], ['Consent forms', '7 ye
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 // Incidents: complaints, suspicious access and corrective actions, with an owner and a status.
-export default function Incidents({ head }) {
+export default function Incidents({ head, me }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [adding, setAdding] = useState(false)
@@ -43,7 +43,7 @@ export default function Incidents({ head }) {
         }}>
           <Field label="Category"><select className="inp" name="c">{data.categories.map(o => <option key={o}>{o}</option>)}</select></Field>
           <Field label="Details"><textarea className="inp" name="d" /></Field>
-          <Field label="Owner"><select className="inp" name="o">{data.owners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label="Owner"><select className="inp" name="o" defaultValue={me?.profile_id}>{data.owners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
         </Modal>
       )}
     </>
