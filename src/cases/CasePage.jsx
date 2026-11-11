@@ -341,6 +341,10 @@ function ProcessReview({ k, all, run, by }) {
   const [touched, setTouched] = useState(false) // true once Process types their own file number
   const [remarks, setRemarks] = useState(rej ? 'Please get corrected ' + k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ') + ' from the client.' : '')
   const got = k.docs.filter(d => d.file).length
+  // Flagging a document fills in the return remarks (until the person types their own).
+  const [remarksTyped, setRemarksTyped] = useState(false)
+  const flagged = k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ')
+  useEffect(() => { if (!remarksTyped) setRemarks(flagged ? 'Please get corrected ' + flagged + ' from the client.' : '') }, [flagged])
 
   useEffect(() => {
     apiGet('/api/cases/meta').then(res => {
@@ -371,7 +375,7 @@ function ProcessReview({ k, all, run, by }) {
         <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => { setFileNo(e.target.value); setTouched(true) }} /></Field>
         <Field label="Forward to CPA">
           <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-            <select className="inp" style={{ width: '100%' }} value={cpa} onChange={e => { setCpa(e.target.value); if (!k.fileNo && !touched) setFileNo(cpaList.find(c => String(c.id) === e.target.value)?.next_file_no || fileNo) }}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select className="inp" style={{ width: '100%' }} value={cpa} onChange={e => { setCpa(e.target.value); if (!k.fileNo && !touched) setFileNo(cpaList.find(c => String(c.id) === e.target.value)?.next_file_no || fileNo) }}>{cpaList.length ? cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>) : <option value="">Loading…</option>}</select>
             <button className="btn pri" disabled={pend > 0} onClick={() => {
               if (!pi || !tally) return toast('Tick both checks: personal information verified and documents tallied', 'alert')
               if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')
@@ -385,7 +389,7 @@ function ProcessReview({ k, all, run, by }) {
           {pend > 0 && <span className="muted" style={{ fontSize: 12 }}>Approve every document first, or <a className="lnk" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/docs/approve-all`), fn: x => flow.approveAll(x) })}>approve all {pend}</a>.</span>}
         </Field>
       </>}
-      <Field label="Return to agent with remarks"><textarea className="inp" placeholder="What needs to be corrected?" value={remarks} onChange={e => setRemarks(e.target.value)} /></Field>
+      <Field label="Return to agent with remarks"><textarea className="inp" placeholder="What needs to be corrected?" value={remarks} onChange={e => { setRemarks(e.target.value); setRemarksTyped(true) }} /></Field>
       <button className={'btn' + (rej ? ' dan' : '')} style={{ marginTop: 8 }} onClick={() => {
         if (!remarks.trim()) return toast('Add remarks so the agent knows what to fix', 'alert')
         if (!rej) return toast('Flag at least one document that needs correcting', 'alert')

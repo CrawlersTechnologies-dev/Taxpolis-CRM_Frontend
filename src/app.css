@@ -8,3 +8,6 @@ img.qr { object-fit: contain; }
 
 .ft-tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);background:var(--brand-soft,#eef6ff);color:var(--fg)}
 .ft-tag.none{border-style:dashed;color:#b45309;border-color:#f59e0b;background:#fffbeb}
+
+/* A closed menu that sticks out to the right (long email addresses) must never make the whole page scroll sideways. */
+html, body { overflow-x: clip; }

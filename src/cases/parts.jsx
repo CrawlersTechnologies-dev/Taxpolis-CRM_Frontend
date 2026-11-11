@@ -50,7 +50,7 @@ const caseCell = k => (
   ) : (
     <>
       <span className="mono muted">{k.leadId}</span>
-      <div className="muted" style={{ fontSize: 11 }}>no case ID yet</div>
+      <div className="muted" style={{ fontSize: 11 }}>no file number yet</div>
     </>
   )
 )
