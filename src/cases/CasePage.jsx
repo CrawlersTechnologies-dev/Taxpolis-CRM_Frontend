@@ -370,8 +370,8 @@ function ProcessReview({ k, all, run, by }) {
         </div>
         <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => { setFileNo(e.target.value); setTouched(true) }} /></Field>
         <Field label="Forward to CPA">
-          <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <select className="inp" value={cpa} onChange={e => { setCpa(e.target.value); if (!k.fileNo && !touched) setFileNo(cpaList.find(c => String(c.id) === e.target.value)?.next_file_no || fileNo) }}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+            <select className="inp" style={{ width: '100%' }} value={cpa} onChange={e => { setCpa(e.target.value); if (!k.fileNo && !touched) setFileNo(cpaList.find(c => String(c.id) === e.target.value)?.next_file_no || fileNo) }}>{cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <button className="btn pri" disabled={pend > 0} onClick={() => {
               if (!pi || !tally) return toast('Tick both checks: personal information verified and documents tallied', 'alert')
               if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')
@@ -445,8 +445,8 @@ function Quote({ k, run, by }) {
         <b className="num">Total {money(lines.reduce((a, l) => a + l.amt, 0), 1)}</b>
       </div>
       <div className="kv2" style={{ marginTop: 8 }}>
-        <Field label="Minimum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.min} onChange={e => setRange({ ...range, min: e.target.value })} placeholder="Lowest we accept" /></Field>
-        <Field label="Maximum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.max} onChange={e => setRange({ ...range, max: e.target.value })} placeholder="Start the pitch here" /></Field>
+        <Field label="Minimum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.min} onChange={e => setRange({ ...range, min: e.target.value })} placeholder="Lowest" title="The lowest fee we accept" /></Field>
+        <Field label="Maximum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.max} onChange={e => setRange({ ...range, max: e.target.value })} placeholder="Highest" title="Where the pitch starts" /></Field>
       </div>
       <Field label="Last year’s fee ($, if you know it)"><input className="inp num" type="number" min="0" step="1" value={range.last} onChange={e => setRange({ ...range, last: e.target.value })} /></Field>
       <Field label="Note for billing"><textarea className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>

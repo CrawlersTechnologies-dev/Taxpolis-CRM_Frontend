@@ -44,7 +44,7 @@ export default function ClientCase({ head, onGo }) {
   return (
     <>
       {head(null, `Hi ${k.client_name.split(' ')[0]}`)}
-      <div className="muted" style={{ margin: '-8px 0 14px' }}>Tax Year {k.tax_year} · {k.return_type} · Case {k.id} <Pill tone="green" dot>Secure portal</Pill></div>
+      <div className="muted" style={{ margin: '0 0 14px' }}>Tax Year {k.tax_year} · {k.return_type} · Case {k.id} <Pill tone="green" dot>Secure portal</Pill></div>
       {d.cases.length > 1 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '-4px 0 14px' }} role="tablist" aria-label="Your filings">
           {d.cases.map((c, i) => (

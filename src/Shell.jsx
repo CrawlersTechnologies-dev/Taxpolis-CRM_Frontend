@@ -97,6 +97,7 @@ const chevSmall = { width: 14, height: 14 }
 function useLive(path, initial, deps) {
   const [data, setData] = useState(initial)
   useEffect(() => {
+    if (!path) return undefined // nothing to load (for example the client portal has no badges)
     let alive = true
     const load = () => apiGet(path).then(d => { if (alive) setData(d) }, () => {})
     load()
@@ -141,7 +142,7 @@ export default function Shell({ me, onSignOut }) {
   const [sideOn, setSideOn] = useState(false)
   const [palOn, setPalOn] = useState(false)
   const [detailTitle, setDetailTitle] = useState('') // e.g. the open lead's name, for the breadcrumb
-  const [badges] = useLive('/api/work/badges', {}, [screen])
+  const [badges] = useLive(me.role === 'client' ? null : '/api/work/badges', {}, [screen, me.role])
   const current = screens.find(s => s.key === baseOf(screen))
   const isDetail = baseOf(screen) !== screen
   useEffect(() => { setDetailTitle('') }, [screen])
