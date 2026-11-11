@@ -110,7 +110,9 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
     if (collecting) {
       const c = lead.case
       const opened = linkInfo?.exists ? (linkInfo.opens > 0 ? 'opened ' + ago(new Date(linkInfo.last_opened_at).getTime()) : 'not opened yet') : 'no live link'
-      return [`Waiting for ${first} to upload documents`, `${c.docs_uploaded} of ${c.docs_total} uploaded · link ${opened}`,
+      const all = c.docs_total > 0 && c.docs_uploaded >= c.docs_total
+      return [all ? `${first} has uploaded everything` : `Waiting for ${first} to upload documents`,
+        all ? `${c.docs_uploaded} of ${c.docs_total} uploaded · send it to Process to start the review` : `${c.docs_uploaded} of ${c.docs_total} uploaded · link ${opened}`,
         <>{can.to_process && toProcessBtn}{(can.reshare || can.link) && <button className="btn pri" onClick={generateLink}><Icon name="link" />Share link again</button>}{can.notify && notifyBtn('')}</>]
     }
     if (lead.status === 'dnc') return ['Do not contact', 'This lead asked not to be contacted. Calls and messages are blocked.', null]

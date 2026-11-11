@@ -78,6 +78,8 @@ export default function CasePage({ head, me, onGo, id }) {
       if (fnOrAction && fnOrAction.api) {
         const res = await fnOrAction.api()
         if (res) setCaseItem(res)
+        // Read the case again so every panel (invoice, payment, next step) shows what the server now holds.
+        apiGet(`/api/cases/${k.id}`).then(setCaseItem, () => {})
         if (res?.email_sent === false) toast('Saved, but the email to the client could not be sent. Contact them another way.', 'alert')
         else if (msg) toast(msg, icon)
         return
@@ -181,7 +183,7 @@ export default function CasePage({ head, me, onGo, id }) {
             <div className="kv">
               <div className="row sb"><span>{k.clientName}</span><Pill tone="blue">{k.visa}</Pill></div>
               <div className="row sb"><span className="muted">Return</span><span>{k.ret}</span></div>
-              <div className="row sb"><span className="muted">SSN</span><span className="mono">•••-••-{k.ssn4}</span></div>
+              <div className="row sb"><span className="muted">SSN</span><span className="mono">{k.ssn4 ? '•••-••-' + k.ssn4 : 'Not on file'}</span></div>
               <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(k.phone)}</span></div>
               <CaseAlt k={k} />
               {(k.quote?.feeMin != null || k.quote?.feeMax != null) && <div className="row sb"><span className="muted">Fee range</span><b className="num" title="The CPA’s range for discounts. Never go below the minimum.">{rangeText(k.quote.feeMin, k.quote.feeMax)}</b></div>}
@@ -369,7 +371,7 @@ function ProcessReview({ k, all, run, by }) {
       {!rej && <>
         <div className="vchk">
           <div className="t">Verify before moving to CPA</div>
-          <label><input type="checkbox" checked={pi} onChange={e => setPi(e.target.checked)} /><span>Personal information verified<small>Name, SSN, date of birth and address on the documents match the client record ({k.clientName} · SSN …{k.ssn4}).</small></span></label>
+          <label><input type="checkbox" checked={pi} onChange={e => setPi(e.target.checked)} /><span>Personal information verified<small>Name, SSN, date of birth and address on the documents match the client record ({k.clientName}{k.ssn4 ? ' · SSN …' + k.ssn4 : ' · no SSN on file yet'}).</small></span></label>
           <label><input type="checkbox" checked={tally} onChange={e => setTally(e.target.checked)} /><span>Documents count tallied<small>{got} of {k.docs.length} requested documents received.</small></span></label>
         </div>
         <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => { setFileNo(e.target.value); setTouched(true) }} /></Field>
@@ -675,7 +677,7 @@ function ViewDoc({ doc, k, onClose }) {
         <div className="hr" />
         <div className="kv2" style={{ fontSize: 12.5 }}>
           <div><span className="muted">Taxpayer</span><div>{k.clientName}</div></div>
-          <div><span className="muted">SSN</span><div className="mono">███-██-{k.ssn4}</div></div>
+          <div><span className="muted">SSN</span><div className="mono">{k.ssn4 ? '███-██-' + k.ssn4 : 'Not on file'}</div></div>
         </div>
       </div></div>
       <div className="muted" style={{ fontSize: 12 }}>{doc.file} · v{doc.ver} · redacted copy</div>

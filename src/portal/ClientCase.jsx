@@ -96,7 +96,7 @@ export default function ClientCase({ head, onGo }) {
               <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>You can also check on the <a href="https://www.irs.gov/wheres-my-refund" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)' }} onClick={() => apiPost('/api/portal/activity', { event: 'refund', detail: 'IRS' }).catch(() => {})}>IRS “Where’s My Refund?”</a> page.</div>
             </Panel>
           )}
-          <Note>Uploading documents, paying your invoice and signing online are coming to this page soon. For now your agent sends a secure link, and our billing and support teams contact you directly.</Note>
+          {!k.invoice?.can_pay && k.invoice && !k.invoice.settled && <Note>Paying by card online is not switched on yet. Our billing team will contact you with the ways to pay.</Note>}
         </div>
         <div className="stack">
           {d.sections.emails && <Panel title="Emails from Taxpolis">
