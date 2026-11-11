@@ -24,7 +24,7 @@ export default function KnowledgeBase({ head }) {
       {head(mg && <button className="btn pri" onClick={() => setDialog({ edit: {} })}><Icon name="plus" />Add article</button>)}
       <div className="grid g21">
         <div className="stack">
-          <div className="search-in" style={{ maxWidth: 'none' }}><Icon name="search" />
+          <div className="search-in" style={{ maxWidth: 'none', height: 42, flex: 'none', alignSelf: 'stretch' }}><Icon name="search" />
             <input placeholder="Search articles" aria-label="Search articles" value={q} onChange={e => setQ(e.target.value)} /></div>
           {shown.length ? shown.map(x => (
             <Panel key={x.id} title={x.title} right={mg && <span className="btns">
