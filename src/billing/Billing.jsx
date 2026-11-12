@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { apiGet } from '../api'
 import { invPaid, invTotal, kmoney, money, quoteTotal } from '../caseutil'
 import { DataTable, Kpis } from '../parts'
 import { CaseTable, StPill, useCases } from '../cases/parts'
@@ -9,14 +11,13 @@ const CONFIRMED = ['in_progress', 'esign', 'verified', 'filed', 'closed']
 
 // Invoices and payments: review CPA fees, confirm payments, see what's outstanding.
 export default function Billing({ head, me, onGo }) {
-  const { mine: K } = useCases(me)
-  const now = new Date()
-  const collected = K.filter(k => k.invoice).flatMap(k => k.invoice.payments).filter(p => new Date(p.t).getMonth() === now.getMonth()).reduce((a, p) => a + p.amt, 0)
+  // Only the files Billing works on (estimate, invoice sent, paid), and the 15 newest confirmed invoices. The money cards come from the server.
+  const { mine: K } = useCases(me, { status: 'billing,invoiced,paid' })
+  const { mine: paidInvoices, total: paidTotal } = useCases(me, { status: CONFIRMED, page: 1, pageSize: 15, sort: 'newest' })
+  const [sum, setSum] = useState(null)
+  useEffect(() => { const load = () => apiGet('/api/billing/summary').then(setSum, () => {}); load(); window.addEventListener('tx:changed', load); return () => window.removeEventListener('tx:changed', load) }, [])
   const invoiced = K.filter(k => k.status === 'invoiced')
-  const outstanding = invoiced.reduce((a, k) => a + invTotal(k) - invPaid(k), 0)
-  const discounts = K.filter(k => k.invoice).reduce((a, k) => a + (k.invoice.discount || 0), 0)
   const by = s => K.filter(k => k.status === s)
-  const paidInvoices = K.filter(k => k.invoice && CONFIRMED.includes(k.status))
   const sec = (title, list, col, empty) => (
     <CaseTable me={me} title={title} sub={`${list.length} case${list.length === 1 ? '' : 's'}`} rows={list} onGo={onGo} empty={empty}
       extra={[{ h: col[0], r: true, cell: col[1] }]} />
@@ -25,8 +26,8 @@ export default function Billing({ head, me, onGo }) {
   return (
     <>
       {head()}
-      <Kpis items={[{ l: 'Collected this month', v: kmoney(collected) }, { l: 'Outstanding', v: kmoney(outstanding), d: `${invoiced.length} invoices` },
-        { l: 'Discounts given', v: kmoney(discounts), d: 'all invoices' }, { l: 'Payments to confirm', v: by('paid').length }]} />
+      <Kpis items={[{ l: 'Collected this month', v: sum ? kmoney(sum.collected_month) : '…' }, { l: 'Outstanding', v: sum ? kmoney(sum.outstanding) : '…', d: sum ? `${sum.outstanding_count} invoices` : '' },
+        { l: 'Discounts given', v: sum ? kmoney(sum.discounts) : '…', d: 'all invoices' }, { l: 'Payments to confirm', v: sum ? sum.to_confirm : by('paid').length }]} />
       <div className="stack">
         <DataTable title="Estimates from CPA" sub={`${leads.length} client${leads.length === 1 ? '' : 's'} · send each estimate to the client, discuss it, then send the payment link`} rows={leads} onRow={k => onGo('case/' + k.id)}
           empty="Estimates from the CPA appear here." cols={[
@@ -41,7 +42,7 @@ export default function Billing({ head, me, onGo }) {
         {sec('Invoices to review', by('billing'), ['Fee', k => <span className="num">{money(quoteTotal(k), 1)}</span>], 'Files appear here when the CPA sends the estimate.')}
         {sec('Payments to confirm', by('paid'), ['Paid', k => <span className="num ok b">{money(invPaid(k), 1)}</span>], 'Paid invoices appear here for confirmation.')}
         {sec('Awaiting payment', invoiced, ['Due', k => <span className="num b">{money(invTotal(k) - invPaid(k), 1)}</span>], 'Nothing waiting')}
-        <DataTable title="Paid invoices" rows={paidInvoices} empty="No paid invoices yet" cols={[
+        <DataTable title="Paid invoices" sub={paidTotal > paidInvoices.length ? `The ${paidInvoices.length} newest of ${paidTotal}. Older ones are in the Case tracker.` : undefined} rows={paidInvoices.filter(k => k.invoice)} empty="No paid invoices yet" cols={[
           { h: 'Invoice', cell: k => <span className="mono">{k.invoice.id}</span> },
           { h: 'Client', cell: k => <a className="lnk" onClick={() => onGo('case/' + k.id)}>{k.clientName}</a> },
           { h: 'Fee', r: true, cell: k => <span className="num">{money(quoteTotal(k), 1)}</span> },

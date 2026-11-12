@@ -19,7 +19,7 @@ const save = (k, body, ok) => apiPost(`/api/cases/${k.id}/billing-note`, body).t
 
 // Billing → Leads: clients whose estimate the CPA has prepared. Send it, take payment, note what the client said.
 export default function BillingLeads({ head, me, onGo }) {
-  const { mine: K } = useCases(me)
+  const { mine: K, byStatus } = useCases(me, { status: WORKING.join(','), counts: true }) // only the files with an estimate; the rest is counted by the server
   const [set, setSet] = useState('all')
   const [f, setF] = useState({ q: '', ft: '', d: '' })
   const [adding, setAdding] = useState(null)
@@ -35,7 +35,7 @@ export default function BillingLeads({ head, me, onGo }) {
       && (!f.ft || (f.ft === '__none' ? !(k.fileTypes || []).length : (k.fileTypes || []).includes(f.ft)))
       && (!f.d || (f.d === '__none' ? !k.billDisposition : k.billDisposition === f.d)))
     .sort((a, b) => WORKING.indexOf(a.status) - WORKING.indexOf(b.status) || a.statusSince - b.statusSince)
-  const moved = K.filter(k => !WORKING.includes(k.status) && !BEFORE.includes(k.status)).length
+  const moved = Object.entries(byStatus).filter(([st]) => !WORKING.includes(st) && !BEFORE.includes(st)).reduce((a, [, n]) => a + n, 0)
   const addRemark = k => { const t = text.trim(); if (!t) return; save(k, { remark: t }, 'Remark added.').then(ok => { if (ok) { setAdding(null); setText('') } }) }
   // The table as plain text (tab-separated) to paste into a sheet or a message. Only what this person already sees: no fees, no bank details.
   const copyTable = () => {

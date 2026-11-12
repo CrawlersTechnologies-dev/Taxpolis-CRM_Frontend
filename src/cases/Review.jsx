@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { apiGet } from '../api'
 import { isLate } from '../caseutil'
 import { Kpis } from '../parts'
 import { Pill } from '../ui'
@@ -5,11 +7,11 @@ import { CaseTable, caseCols, useCases } from './parts'
 
 // Document review (Process): submitted cases to check, and cases waiting on corrections.
 export default function Review({ head, me, onGo }) {
-  const { mine } = useCases(me)
+  const { mine } = useCases(me, { status: 'submitted,returned,resubmission' }) // only the stages this screen shows
+  const [rate, setRate] = useState(0) // the return rate over all reviews, worked out on the server
+  useEffect(() => { apiGet('/api/cases/review-stats').then(s => setRate(s.return_rate), () => {}) }, [])
   const Q = mine.filter(k => k.status === 'submitted').sort((a, b) => a.statusSince - b.statusSince)
   const W = mine.filter(k => ['returned', 'resubmission'].includes(k.status))
-  const reviews = mine.flatMap(k => k.reviews)
-  const rate = reviews.length ? Math.round(reviews.filter(r => r.result === 'returned').length / reviews.length * 100) : 0
   const waitCols = caseCols()
   waitCols[5] = { ...waitCols[5], h: 'Waiting' }
   return (

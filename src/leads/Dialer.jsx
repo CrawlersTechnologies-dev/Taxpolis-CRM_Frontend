@@ -35,7 +35,7 @@ export default function Dialer({ head, onGo }) {
   return (
     <>
       {head()}
-      <Kpis items={[{ l: 'Calls today', v: d.stats.calls }, { l: 'Connected', v: d.stats.connected }, { l: 'Talk time', v: mins + ' min' }, { l: 'In queue', v: Q.length, d: d.stats.callbacks + ' call backs' }]} />
+      <Kpis items={[{ l: 'Calls today', v: d.stats.calls }, { l: 'Connected', v: d.stats.connected }, { l: 'Talk time', v: mins + ' min' }, { l: 'In queue', v: d.queue_total, d: d.stats.callbacks + ' call backs' }]} />
       <FilterBar value={set} onValue={f => { setSet(f); setSel(null) }} chips={[['all', 'All', d.counts.all || 0], ...d.sets.map(s => [s.key, s.label, d.counts[s.key] || 0])]}>
         <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} /> Call backs only when due</label>
         <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> After I save a call, open the next call</label>
@@ -49,7 +49,8 @@ export default function Dialer({ head, onGo }) {
             </div>
             <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>For a number that is not in your queue. It rings from your own phone and is not logged. Add the person as a lead first if you want it counted.</div>
           </Panel>
-          <Panel title={'Queue · ' + Q.length} flush right={<span className="muted" style={{ fontSize: 12 }}>{d.today} call{d.today === 1 ? '' : 's'} today</span>}>
+          {d.queue_total > d.queue.length && <div className="muted" style={{ fontSize: 12 }}>Showing your next {d.queue.length} calls of {d.queue_total}. Log or skip these to see more.</div>}
+          <Panel title={'Queue · ' + d.queue_total} flush right={<span className="muted" style={{ fontSize: 12 }}>{d.today} call{d.today === 1 ? '' : 's'} today</span>}>
             {Q.length ? Q.map((x, i) => (
               <div key={x.lead_id} className={'bd-q' + (k && x.lead_id === k.lead_id ? ' on' : '') + (done.includes(x.lead_id) ? ' done' : '')} onClick={() => setSel(x.lead_id)}>
                 <span className="cm-n">{i + 1}</span>

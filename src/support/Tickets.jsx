@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost, qs } from '../api'
 import { DataTable, FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import { PagerBar } from '../cases/parts'
 
 const HR = 3600000
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -31,9 +32,13 @@ export default function Tickets({ head, onGo }) {
   const [sort, setSort] = useState('sla')
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(50)
   useTick()
+  useEffect(() => { setPage(1) }, [filter, source, sort, q, size])
 
-  const load = useCallback(() => apiGet('/api/tickets' + qs({ filter, source: source === 'all' ? '' : source, sort, q })).then(setData, setError), [filter, source, sort, q])
+  // The server sends one page at a time, with the counts for the chips and cards.
+  const load = useCallback(() => apiGet('/api/tickets' + qs({ filter, source: source === 'all' ? '' : source, sort, q, page, page_size: size })).then(setData, setError), [filter, source, sort, q, page, size])
   useEffect(() => { const id = setTimeout(load, q ? 250 : 0); return () => clearTimeout(id) }, [load, q])
 
   if (error) return <>{head()}<Empty title="Couldn’t load tickets">{error.message}</Empty></>
@@ -64,6 +69,7 @@ export default function Tickets({ head, onGo }) {
         { h: 'SLA', cell: t => <Sla t={t} /> },
         { h: 'Owner', cell: t => t.owner?.name || <span className="muted">Unassigned</span> },
       ]} />
+      <PagerBar pg={{ rows: data.tickets, page: data.page, pages: data.pages, size, setPage, setSize, total: data.total }} />
       {adding && <NewTicket onClose={() => setAdding(false)} onCreated={t => { toast('Ticket ' + t.id + ' created'); onGo('ticket/' + t.id) }} />}
     </>
   )

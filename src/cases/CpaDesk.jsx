@@ -7,7 +7,7 @@ const EMPTY = { q: '', ft: '', by: '', yr: '', rk: '', ex: '' }
 
 // CPA desk: quote approved cases, file paid cases, close cases once the signature is verified.
 export default function CpaDesk({ head, me, onGo }) {
-  const { mine: All } = useCases(me)
+  const { mine: All, byStatus } = useCases(me, { exclude: 'closed', counts: true }) // open files only; closed ones are counted by the server
   const [f, setF] = useState(EMPTY) // search, file type, how it was filed, tax year
   const types = [...new Set(All.flatMap(k => k.fileTypes || []))].sort()
   const years = [...new Set(All.map(k => k.taxYear).filter(Boolean))].sort().reverse()
@@ -26,7 +26,7 @@ export default function CpaDesk({ head, me, onGo }) {
     <>
       {head()}
       <Kpis items={[{ l: 'To quote', v: by('cpa_review').length }, { l: 'Filing work', v: by('in_progress').length },
-        { l: 'Ready to file', v: by('verified').length }, { l: 'Closed', v: by('closed').length }]} />
+        { l: 'Ready to file', v: by('verified').length }, { l: 'Closed', v: byStatus.closed || 0 }]} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="search-in" style={{ flex: 1, minWidth: 220 }}><Icon name="search" /><input placeholder="Search client, file no, old file no or lead ID" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></div>
         {sel('Kind of return', 'rk', <><option value="">All filings ({All.length})</option><option value="REG">Regular (REG) ({All.filter(k => k.returnKind !== 'AMD').length})</option><option value="AMD">Amendment (AMD) ({All.filter(k => k.returnKind === 'AMD').length})</option></>)}

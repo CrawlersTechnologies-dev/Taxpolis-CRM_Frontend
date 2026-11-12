@@ -75,6 +75,7 @@ export default function WhatsAppInbox({ head, onGo }) {
               {FILTERS.map(([k, label]) => <button key={k} className={filter === k ? 'on' : ''} style={{ flex: 1 }} onClick={() => setFilter(k)}>{label} {k !== 'all' && <span className="count">{data.counts[k]}</span>}</button>)}
             </div>
           </div>
+          {data.shown_of > threads.length && <div className="muted" style={{ fontSize: 12, padding: '6px 12px' }}>Showing the newest {threads.length} of {data.shown_of} conversations. Search to find older ones.</div>}
           {threads.length ? threads.map(x => (
             <button key={x.key} className={'wa-it' + (x.key === key ? ' on' : '')} onClick={() => setSel(x.key)}>
               <Avatar name={x.name} small />

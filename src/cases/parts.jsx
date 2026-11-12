@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiGet } from '../api'
+import { apiGet, qs } from '../api'
 import { DataTable } from '../parts'
 import { ST } from '../caseutil'
 import { OWNER_LBL, inStage, isLate, isOpen } from '../caseutil'
@@ -13,32 +13,42 @@ export const StPill = ({ k }) => (
     : <Pill tone={ST[k.status]?.tone || 'blue'} dot={k.status !== 'closed'}>{ST[k.status]?.label || k.status}</Pill>
 )
 
-// The shared case list connected to the real backend API (/api/cases).
-export function useCases(me) {
-  const [all, setAll] = useState([])
+// The case list from the real backend API. `opts` narrows it on the server (status, exclude, chip, q, fileType, returning, returnKind, extension, year, sort)
+// and can ask for one page (page, pageSize) and the counts behind the chips (counts: true), so a screen never downloads cases it will not show.
+// With no opts it loads every case (only the few small lists should do that).
+const PARAM = { status: 'status', exclude: 'exclude', chip: 'chip', q: 'q', page: 'page', pageSize: 'page_size', fileType: 'file_type', returning: 'returning', returnKind: 'return_kind', extension: 'extension', year: 'year', sinceDays: 'since_days', filedCounts: 'filed_counts', sort: 'sort', counts: 'counts' }
+export function useCases(me, opts = {}) {
+  const [data, setData] = useState({ results: [], total: 0, page: 1, pages: 1, by_status: {}, chips: {} })
+  const [loading, setLoading] = useState(true)
+  const key = JSON.stringify(opts)
 
   useEffect(() => {
     let alive = true
+    const query = qs(Object.fromEntries(Object.entries(opts).map(([k, v]) => [PARAM[k] || k, Array.isArray(v) ? v.join(',') : v])))
     const load = () => {
-      apiGet('/api/cases').then(res => {
+      apiGet('/api/cases' + query).then(res => {
         if (alive) {
-          const list = res?.results || (Array.isArray(res) ? res : [])
-          setAll(list)
+          setData(prev => ({ ...prev, ...(Array.isArray(res) ? { results: res, total: res.length } : res) }))
+          setLoading(false)
         }
-      }, () => {})
+      }, () => { if (alive) setLoading(false) })
     }
+    setLoading(true)
     load()
-    window.addEventListener('tx:changed', load)
-    const t = setInterval(load, 60000)
+    const onTx = () => load()
+    window.addEventListener('tx:changed', onTx)
+    const t = setInterval(() => { if (!document.hidden) load() }, 60000)
     return () => {
       alive = false
       clearInterval(t)
-      window.removeEventListener('tx:changed', load)
+      window.removeEventListener('tx:changed', onTx)
     }
-  }, [me])
+  }, [me, key]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const all = data.results
+  const setAll = fn => setData(d => ({ ...d, results: typeof fn === 'function' ? fn(d.results) : fn }))
   const update = (id, fn) => setAll(list => list.map(k => (k.id === id ? fn(k) : k)))
-  return { all, mine: all, update, setAll }
+  return { all, mine: all, update, setAll, loading, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {} }
 }
 
 const caseCell = k => (

@@ -7,7 +7,7 @@ import { ST } from '../caseutil'
 import { taxYear } from '../util'
 import { DataTable } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
-import { StPill, useCases, usePhone } from './parts'
+import { StPill, usePhone } from './parts'
 import { DocLinkPanel } from './DocLink.jsx'
 import QuestionnairePanel from './QuestionnairePanel.jsx'
 import { CaseAlt } from '../leads/AltContact.jsx'
@@ -24,12 +24,12 @@ const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'num
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', `Wrong tax year. We need the ${taxYear()} document.`,
   'ID has expired. Upload a valid one.', 'Document is unsigned.', 'Wrong document.']
 export const rangeText = (min, max) => (min != null && max != null ? money(min) + ' – ' + money(max) : min != null ? 'from ' + money(min) : 'up to ' + money(max))
-const nextFileNo = all => 'TP-' + String(Math.max(0, ...all.map(k => +(k.fileNo || '').replace(/\D/g, '') || 0)) + 1).padStart(4, '0')
 
 // Case page: the documents, the next step for whoever the case is with, and its history.
 export default function CasePage({ head, me, onGo, id }) {
-  const { all, update } = useCases(me)
   const [caseItem, setCaseItem] = useState(null)
+  // The case page only ever needs this one case (the server checks file numbers and says what the next one is), so it no longer loads every case.
+  const update = (cid, fn) => setCaseItem(x => (x && x.id === cid && typeof fn === 'function' ? fn(x) : x))
   const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState(null)
   const [raise, setRaise] = useState(null) // the Raise ticket form (needs the team list)
@@ -59,7 +59,7 @@ export default function CasePage({ head, me, onGo, id }) {
     return () => window.removeEventListener('tx:changed', onTx)
   }, [id])
 
-  const k = caseItem || all.find(x => x.id === id)
+  const k = caseItem
   const back = <button className="btn ghost" onClick={() => onGo('cases')}>← Case tracker</button>
 
   if (loading && !k) {
@@ -179,7 +179,7 @@ export default function CasePage({ head, me, onGo, id }) {
         </div>
         <div className="stack">
           <FamilyNote k={k} me={me} />
-          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} all={all} run={run} setDialog={setDialog} />
+          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} />
           {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
             <div className="kv">
@@ -260,7 +260,7 @@ function FamilyNote({ k, me }) {
   )
 }
 
-function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog }) {
+function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog }) {
   const s = k.status
   const c = k.clientName
   const first = c.split(' ')[0]
@@ -277,7 +277,7 @@ function ActionPanel({ k, me, by, acts, extOk, billingActs, all, run, setDialog 
 
   if (s === 'link_shared' || s === 'resubmission') return <TrackSubmission k={k} run={run} by={by} setDialog={setDialog} />
   if (s === 'returned') return <Returned k={k} run={run} by={by} />
-  if (s === 'submitted') return <ProcessReview k={k} all={all} run={run} by={by} />
+  if (s === 'submitted') return <ProcessReview k={k} run={run} by={by} />
   if (s === 'cpa_review') return <Quote k={k} run={run} by={by} />
   if (s === 'billing') return <Billing k={k} run={run} by={by} />
   if (s === 'invoiced') {
@@ -347,14 +347,14 @@ function Returned({ k, run, by }) {
   )
 }
 
-function ProcessReview({ k, all, run, by }) {
+function ProcessReview({ k, run, by }) {
   const pend = k.docs.filter(d => d.status === 'uploaded' || d.status === 'missing').length
   const rej = k.docs.filter(d => d.status === 'rejected').length
   const [pi, setPi] = useState(false)
   const [tally, setTally] = useState(false)
   const [cpaList, setCpaList] = useState(CPAS)
   const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0]?.id || '')
-  const [fileNo, setFileNo] = useState(k.fileNo || nextFileNo(all))
+  const [fileNo, setFileNo] = useState(k.fileNo || '')
   const [touched, setTouched] = useState(false) // true once Process types their own file number
   const [oldNos, setOldNos] = useState((k.oldFileNos || []).join(', ')) // optional: the client's file numbers from earlier years
   const [maybe, setMaybe] = useState([]) // earlier files that look like this client
@@ -409,7 +409,6 @@ function ProcessReview({ k, all, run, by }) {
             <button className="btn pri" disabled={pend > 0} onClick={() => {
               if (!pi || !tally) return toast('Tick both checks: personal information verified and documents tallied', 'alert')
               if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')
-              if (all.some(x => x.id !== k.id && x.fileNo === fileNo.trim().toUpperCase())) return toast(fileNo + ' is already used by another file', 'alert')
               run({
                 api: () => apiPost(`/api/cases/${k.id}/approve`, { cpa, file_no: fileNo.trim().toUpperCase(), old_files: oldNos.split(/[,\s]+/).filter(Boolean) }),
                 fn: x => flow.approveCase(x, cpa, by, fileNo.trim().toUpperCase())

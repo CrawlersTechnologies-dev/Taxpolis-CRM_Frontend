@@ -15,8 +15,11 @@ const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day
 
 // CPA → My leads: clients assigned after Process verified their documents; prepare the estimate for each.
 export default function CpaLeads({ head, me, onGo }) {
-  const { mine: K } = useCases(me)
+  const { mine: K, byStatus } = useCases(me, { exclude: 'closed', counts: true }) // open files only
   const [set, setSet] = useState('est')
+  const [cpage, setCpage] = useState(1)
+  // Closed files can be many, so they are fetched one page at a time, and only when that list is opened.
+  const closed = useCases(me, { status: 'closed', page: set === 'done' ? cpage : 1, pageSize: set === 'done' ? 50 : 1, sort: 'newest' })
   const [f, setF] = useState({ q: '', ft: '', by: '', yr: '', rk: '', ex: '' }) // search, file type, how it was filed, tax year
   const types = [...new Set(K.flatMap(k => k.fileTypes || []))].sort()
   const years = [...new Set(K.map(k => k.taxYear).filter(Boolean))].sort().reverse()
@@ -27,14 +30,15 @@ export default function CpaLeads({ head, me, onGo }) {
     && (!f.yr || String(k.taxYear) === f.yr)
     && (!f.rk || (k.returnKind || 'REG') === f.rk)
     && (!f.ex || (f.ex === 'yes' ? k.extensionFiled : !k.extensionFiled))
-  const rows = K.filter(SETS.find(s => s[0] === set)[2]).filter(match).sort((a, b) => a.statusSince - b.statusSince)
-  const pg = usePaged(rows, [set, f.q, f.ft, f.by, f.yr, f.rk, f.ex])
+  const rows = set === 'done' ? closed.all.filter(match) : K.filter(SETS.find(s => s[0] === set)[2]).filter(match).sort((a, b) => a.statusSince - b.statusSince)
+  const local = usePaged(rows, [set, f.q, f.ft, f.by, f.yr, f.rk, f.ex])
+  const pg = set === 'done' ? { rows, page: closed.page, pages: closed.pages, size: 50, setPage: setCpage, setSize: () => {}, total: closed.total } : local
   const on = Object.values(f).some(Boolean)
   return (
     <>
       {head()}
       <Kpis items={SETS.slice(0, 4).map(([, l, f]) => ({ l, v: K.filter(f).length }))} />
-      <FilterBar value={set} onValue={setSet} chips={SETS.map(([k, l, f]) => [k, l, K.filter(f).length])} />
+      <FilterBar value={set} onValue={setSet} chips={SETS.map(([k, l, f]) => [k, l, k === 'done' ? byStatus.closed || 0 : K.filter(f).length])} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="search-in" style={{ flex: 1, minWidth: 220 }}><Icon name="search" /><input placeholder="Search client, file no, old file no or lead ID" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></div>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Kind of return" value={f.rk} onChange={e => setF({ ...f, rk: e.target.value })}><option value="">All filings</option><option value="REG">Regular (REG)</option><option value="AMD">Amendment (AMD)</option></select>
