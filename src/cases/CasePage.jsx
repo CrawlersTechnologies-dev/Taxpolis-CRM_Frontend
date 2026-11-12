@@ -341,6 +341,9 @@ function ProcessReview({ k, all, run, by }) {
   const [cpa, setCpa] = useState(k.reviewCpa || CPAS[0]?.id || '')
   const [fileNo, setFileNo] = useState(k.fileNo || nextFileNo(all))
   const [touched, setTouched] = useState(false) // true once Process types their own file number
+  const [oldNos, setOldNos] = useState((k.oldFileNos || []).join(', ')) // optional: the client's file numbers from earlier years
+  const [maybe, setMaybe] = useState([]) // earlier files that look like this client
+  useEffect(() => { apiGet(`/api/cases/${k.id}/file-info`).then(r => setMaybe(r.possible || []), () => {}) }, [k.id])
   const [remarks, setRemarks] = useState(rej ? 'Please get corrected ' + k.docs.filter(d => d.status === 'rejected').map(d => d.name).join(', ') + ' from the client.' : '')
   const got = k.docs.filter(d => d.file).length
   // Flagging a document fills in the return remarks (until the person types their own).
@@ -375,6 +378,16 @@ function ProcessReview({ k, all, run, by }) {
           <label><input type="checkbox" checked={tally} onChange={e => setTally(e.target.checked)} /><span>Documents count tallied<small>{got} of {k.docs.length} requested documents received.</small></span></label>
         </div>
         <Field label="File number"><input className="inp mono" value={fileNo} onChange={e => { setFileNo(e.target.value); setTouched(true) }} /></Field>
+        <Field label="Old file number (optional)">
+          <input className="inp mono" value={oldNos} onChange={e => setOldNos(e.target.value)} placeholder="e.g. TP-0379 · separate several with commas" />
+          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>For clients who filed with us before. Process, the CPA and the client then see last year’s file and who handled it.</div>
+          {maybe.filter(m => !oldNos.toUpperCase().split(/[,\s]+/).includes(m.fileNo)).length > 0 && (
+            <div className="row gap4" style={{ marginTop: 6, flexWrap: 'wrap' }}><span className="muted" style={{ fontSize: 12 }}>Possible old file:</span>
+              {maybe.filter(m => !oldNos.toUpperCase().split(/[,\s]+/).includes(m.fileNo)).slice(0, 3).map(m => (
+                <button key={m.fileNo} type="button" className="btn xs soft" title={m.name + ' · ' + m.why} onClick={() => setOldNos(v => (v.trim() ? v.trim().replace(/,$/, '') + ', ' : '') + m.fileNo)}>{m.fileNo} · {m.year} · {m.why}</button>
+              ))}
+            </div>)}
+        </Field>
         <Field label="Forward to CPA">
           <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
             <select className="inp" style={{ width: '100%' }} value={cpa} onChange={e => { setCpa(e.target.value); if (!k.fileNo && !touched) setFileNo(cpaList.find(c => String(c.id) === e.target.value)?.next_file_no || fileNo) }}>{cpaList.length ? cpaList.map(c => <option key={c.id} value={c.id}>{c.name}</option>) : <option value="">Loading…</option>}</select>
@@ -383,7 +396,7 @@ function ProcessReview({ k, all, run, by }) {
               if (!/^[A-Z0-9][A-Z0-9\-/]{2,23}$/i.test(fileNo.trim())) return toast('Enter a valid file number', 'alert')
               if (all.some(x => x.id !== k.id && x.fileNo === fileNo.trim().toUpperCase())) return toast(fileNo + ' is already used by another file', 'alert')
               run({
-                api: () => apiPost(`/api/cases/${k.id}/approve`, { cpa, file_no: fileNo.trim().toUpperCase() }),
+                api: () => apiPost(`/api/cases/${k.id}/approve`, { cpa, file_no: fileNo.trim().toUpperCase(), old_files: oldNos.split(/[,\s]+/).filter(Boolean) }),
                 fn: x => flow.approveCase(x, cpa, by, fileNo.trim().toUpperCase())
               }, 'Verified and moved to CPA')
             }}>Approve &amp; move to CPA</button>

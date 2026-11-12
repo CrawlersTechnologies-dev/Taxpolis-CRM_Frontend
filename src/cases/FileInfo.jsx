@@ -113,7 +113,9 @@ export default function FileInfoPanel({ k, onGo, onChanged }) {
           {info.history.map(h => (
             <div key={h.fileNo} style={{ fontSize: 12.5, padding: '3px 0' }}>
               <b>{h.year || 'Earlier'}</b> · <span className="mono">{h.fileNo}</span>{h.current ? <span className="muted"> · this file</span> : h.caseId ? <> · <a className="lnk" onClick={() => onGo('case/' + h.caseId)}>Open</a></> : null}
-              <div className="muted" style={{ fontSize: 11.5 }}>{h.status}</div>
+              <div className="muted" style={{ fontSize: 11.5 }}>{h.status}{h.ret && !h.current ? ' · ' + h.ret : ''}{h.fileTypes?.length ? ' · ' + h.fileTypes.join(', ') : ''}{h.refund ? ' · refund: ' + h.refund : ''}</div>
+              {!h.current && (h.agent || h.cpa) && <div style={{ fontSize: 11.5 }}><span className="muted">Handled by </span>{[h.agent && 'Agent ' + h.agent, h.cpa && 'CPA ' + h.cpa].filter(Boolean).join(' · ')}</div>}
+              {h.note && <div className="muted" style={{ fontSize: 11.5 }}>{h.note}</div>}
             </div>
           ))}
         </div>
