@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import { taxYear } from './util'
+import ErrorBoundary from './ErrorBoundary.jsx'
 import TeamAccounts from './admin/TeamAccounts.jsx'
 import Roles from './admin/Roles.jsx'
 import Tickets, { TicketPage } from './support/Tickets.jsx'
@@ -246,7 +247,7 @@ export default function Shell({ me, onSignOut }) {
             onSearch={() => setPalOn(true)} onSignOut={onSignOut} />
           <div className="scroll" id="scroll">
             <main className="content">
-              <Screen key={screen} screen={screen} me={me} onGo={go} onTitle={setDetailTitle} badges={badges} />
+              <ErrorBoundary key={screen}><Screen screen={screen} me={me} onGo={go} onTitle={setDetailTitle} badges={badges} /></ErrorBoundary>
             </main>
           </div>
         </div>
