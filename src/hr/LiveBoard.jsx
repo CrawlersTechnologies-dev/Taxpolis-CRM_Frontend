@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
+import { apiDownload, apiGet, apiPost } from '../api'
 import { DataTable, Kpis } from '../parts'
-import { Avatar, Empty, Pill, toast } from '../ui'
+import { Avatar, Empty, Icon, Pill, toast } from '../ui'
 
 const ftime = t => (t ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '')
 const dur = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`)
@@ -15,21 +15,36 @@ const TABS = [['all', 'Everyone'], ['working', 'Working'], ['break', 'On break']
 const inTab = (r, tab) => tab === 'all' || (tab === 'working' ? ['online', 'late'].includes(r.state) : r.state === tab)
 
 // Team live board for the Owner and HR: who is working, on a break, away, clocked out or not in. Refreshes every 30 seconds.
-export default function LiveBoard({ head }) {
+export default function LiveBoard({ head, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [tab, setTab] = useState('all')
+  const [months, setMonths] = useState([]) // the months the reports can cover
+  const [month, setMonth] = useState('')
+  const [todo, setTodo] = useState([]) // what needs approving
   const load = useCallback(() => apiGet('/api/hr/live').then(setD, setError), [])
+  useEffect(() => {
+    apiGet('/api/hr/payroll').then(p => { setMonths(p.months); setMonth(p.months[1]?.key || p.months[0]?.key || '') }, () => {})
+    apiGet('/api/hr/overview').then(o => setTodo((o.todo || []).filter(t => ['leave', 'shifts', 'hradv'].includes(t.go))), () => {})
+  }, [])
   useEffect(() => { load(); const id = setInterval(load, 30000); return () => clearInterval(id) }, [load])
 
   if (error) return <>{head()}<Empty title="Couldn’t load the live board">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const c = d.counts
+  const report = (name, label) => apiDownload(`/api/hr/reports/${name}?month=${month}`, `taxpolis_${name}_${month}.xlsx`).catch(e => toast(e.message, 'alert'))
+  const actions = <>
+    <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Report month" value={month} onChange={e => setMonth(e.target.value)}>{months.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}</select>
+    <button className="btn" disabled={!month} onClick={() => report('payroll')}><Icon name="down" />Payroll export</button>
+    <button className="btn" disabled={!month} onClick={() => report('payable-days')}><Icon name="down" />Payable days (Excel)</button>
+    <button className="btn" disabled={!month} onClick={() => report('overtime')}><Icon name="down" />Overtime report</button>
+    <button className={'btn' + (todo.length ? ' pri' : '')} onClick={() => onGo(todo[0]?.go || 'leave')}>Approvals ({todo.length})</button>
+  </>
   const count = k => (k === 'all' ? d.total : k === 'working' ? c.working : k === 'break' ? c.on_break : c[k])
   const rows = d.rows.filter(r => inTab(r, tab))
   return (
     <>
-      {head()}
+      {head(actions)}
       <Kpis items={[{ l: 'Working now', v: c.working, d: 'of ' + d.total }, { l: 'On break', v: c.on_break }, { l: 'Away (idle)', v: c.idle, d: 'CRM idle or closed' }, { l: 'Clocked out', v: c.out, d: 'finished today' }]} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 12px' }} role="tablist" aria-label="Filter by status">
         {TABS.map(([k, label]) => (

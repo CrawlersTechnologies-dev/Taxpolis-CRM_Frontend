@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { apiGet } from '../api'
+import { apiGet, apiPost } from '../api'
 import { DataTable, Kpis } from '../parts'
-import { Empty, Icon, Panel, Pill, ago, toast } from '../ui'
+import { Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 
 const money = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const TYPE = { student: 'Student', pro: 'Professional', biz: 'Business' }
@@ -10,7 +10,9 @@ const TYPE = { student: 'Student', pro: 'Professional', biz: 'Business' }
 export default function ClientReferrals({ head }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
-  useEffect(() => { apiGet('/api/portal/referrals').then(setD, setError) }, [])
+  const [inviting, setInviting] = useState(false)
+  const load = () => apiGet('/api/portal/referrals').then(setD, setError)
+  useEffect(() => { load() }, [])
   if (error) return <>{head()}<Empty title="Couldn’t load your referrals">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 260 }} /></>
   if (!d.code) return <>{head()}<Empty title="Referrals open with your case">Once your agent opens your case you get a personal link to share with friends.</Empty></>
@@ -18,6 +20,7 @@ export default function ClientReferrals({ head }) {
   const left = Math.max(0, d.fee_back_at - d.successful)
   const pct = Math.min(100, Math.round((d.successful / d.fee_back_at) * 100))
   const copy = () => navigator.clipboard?.writeText(d.link).then(() => toast('Link copied'), () => toast('Copy the link by hand', 'alert'))
+  const note = `Hi! I filed my US taxes with Taxpolis and it was easy. Sign up with my link and you get ${money(d.friend_off)} off your first filing: ${d.link}`
   const lo = Math.min(...d.rates.map(r => r.amount)), hi = Math.max(...d.rates.map(r => r.amount))
 
   return (
@@ -47,8 +50,17 @@ export default function ClientReferrals({ head }) {
         <div className="stack">
           <Panel title="Share your link">
             <div className="mono" style={{ fontSize: 12.5, wordBreak: 'break-all', padding: '8px 10px', background: 'var(--surface)', borderRadius: 8 }}>{d.link}</div>
-            <div className="btns" style={{ marginTop: 10 }}><button className="btn pri" onClick={copy}><Icon name="file" />Copy link</button></div>
+            <div className="btns" style={{ marginTop: 10 }}>
+              <button className="btn pri" onClick={copy}><Icon name="file" />Copy link</button>
+              <a className="btn" href={'https://wa.me/?text=' + encodeURIComponent(note)} target="_blank" rel="noopener noreferrer"><Icon name="wa" />WhatsApp</a>
+              <a className="btn" href={'mailto:?subject=' + encodeURIComponent('File your US taxes with Taxpolis') + '&body=' + encodeURIComponent(note)}><Icon name="mail" />Email</a>
+              <a className="btn" href={'sms:?&body=' + encodeURIComponent(note)}><Icon name="sms" />SMS</a>
+            </div>
             <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Your code is <b className="mono">{d.code}</b>. Friends who sign up with your link are credited to you.</div>
+          </Panel>
+          <Panel title="Invite a friend directly">
+            <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Give us a friend’s name and number and we will call them for you. They must have agreed to hear from us.</div>
+            <button className="btn" onClick={() => setInviting(true)}><Icon name="plus" />Send invite</button>
           </Panel>
           <Panel title={'What you earn after ' + d.fee_back_at + ' friends'}>
             {d.rates.map(r => (
@@ -60,6 +72,22 @@ export default function ClientReferrals({ head }) {
           </Panel>
         </div>
       </div>
+          {inviting && (
+        <Modal title="Invite a friend" submit="Send invite" onClose={() => setInviting(false)} onSubmit={async v => {
+          if (v.name.trim().length < 2) return 'Enter your friend’s name.'
+          if (v.phone.replace(/\D/g, '').length < 10) return 'Enter a mobile number with at least 10 digits.'
+          if (v.email && !/^\S+@\S+\.\S+$/.test(v.email)) return 'Check the email.'
+          if (!v.consent) return 'Please confirm your friend agreed to hear from us.'
+          await apiPost('/api/portal/referrals/invite', { name: v.name.trim(), phone: v.phone.trim(), email: v.email.trim(), consent: true })
+          toast('Thank you! We will contact ' + v.name.trim().split(' ')[0] + ' soon.', 'check')
+          load()
+        }}>
+          <Field label="Friend’s name *"><input className="inp" name="name" /></Field>
+          <Field label="Friend’s mobile number *"><input className="inp" name="phone" inputMode="tel" placeholder="+1 (408) 555-0100" /></Field>
+          <Field label="Friend’s email (optional)"><input className="inp" name="email" type="email" /></Field>
+          <label className="cb"><input type="checkbox" className="chk" name="consent" /> My friend agreed that Taxpolis can contact them.</label>
+        </Modal>
+      )}
     </>
   )
 }

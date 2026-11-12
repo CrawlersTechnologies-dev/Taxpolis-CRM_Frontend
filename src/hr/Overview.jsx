@@ -12,8 +12,8 @@ export default function HrOverview({ head, onGo }) {
   useEffect(() => { apiGet('/api/hr/overview').then(setD, setError) }, [])
 
   const actions = <>
-    <button className="btn" onClick={() => onGo('hrletters')}><Icon name="file" />Letters</button>
-    <button className="btn pri" onClick={() => onGo('hremp')}><Icon name="plus" />Employees</button>
+    <button className="btn" onClick={() => onGo('hrletters')}><Icon name="file" />New letter</button>
+    <button className="btn pri" onClick={() => onGo('hremp')}><Icon name="plus" />Add employee</button>
   </>
   if (error) return <>{head()}<Empty title="Couldn’t load the HR overview">{error.message}</Empty></>
   if (!d) return <>{head(actions)}<div className="skel" style={{ height: 300 }} /></>
