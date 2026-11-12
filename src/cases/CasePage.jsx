@@ -33,6 +33,7 @@ export default function CasePage({ head, me, onGo, id }) {
   const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState(null)
   const [raise, setRaise] = useState(null) // the Raise ticket form (needs the team list)
+  const [ssnAsk, setSsnAsk] = useState(null) // the Owner is asked for a reason to go ahead without an SSN on file
   const [askDues, setAskDues] = useState(false) // right after Billing records a payment: any dues?
   const phone = usePhone(me)
 
@@ -73,10 +74,10 @@ export default function CasePage({ head, me, onGo, id }) {
   if (!k) return <>{head(back, 'Case')}<Empty title="Case not found">It may have been closed or you don’t have access.</Empty></>
 
   const by = me.full_name
-  const run = async (fnOrAction, msg, icon) => {
+  const run = async (fnOrAction, msg, icon, extra) => {
     try {
       if (fnOrAction && fnOrAction.api) {
-        const res = await fnOrAction.api()
+        const res = await fnOrAction.api(extra)
         if (res) setCaseItem(res)
         // Read the case again so every panel (invoice, payment, next step) shows what the server now holds.
         apiGet(`/api/cases/${k.id}`).then(setCaseItem, () => {})
@@ -85,6 +86,7 @@ export default function CasePage({ head, me, onGo, id }) {
         return
       }
     } catch (err) {
+      if (err.data?.ssn_missing === 'yes' && err.data?.can_override === 'yes' && fnOrAction?.api) { setSsnAsk({ action: fnOrAction, msg, icon, text: err.message }); return }
       toast(err.message, 'alert')
       return
     }
@@ -198,6 +200,19 @@ export default function CasePage({ head, me, onGo, id }) {
           {me.role !== 'compliance' && <ActivityPanel path={`/api/cases/${k.id}/activity`} />}
           {!['compliance', 'hr'].includes(me.role) && <CaseTickets kind="case" refId={k.id} onGo={onGo} />}
           {!['compliance', 'hr', 'client'].includes(me.role) && <button className="btn" onClick={() => apiGet('/api/inhouse/meta').then(m => setRaise(m), e => toast(e.message, 'alert'))}>Raise ticket to another team</button>}
+          {ssnAsk && (
+            <Modal title="No SSN on file" submit="Go ahead anyway" danger onClose={() => setSsnAsk(null)} onSubmit={async v => {
+              const why = (v.why || '').trim()
+              if (why.length < 5) return 'Write the reason (at least 5 characters).'
+              const a = ssnAsk
+              setSsnAsk(null)
+              await run(a.action, a.msg, a.icon, { ssn_override: why })
+            }}>
+              <div className="fg2" style={{ fontSize: 13, marginBottom: 8 }}>{ssnAsk.text}</div>
+              <Field label="Reason for going ahead without an SSN *"><textarea className="inp" name="why" placeholder="e.g. Client has an ITIN being issued" /></Field>
+              <div className="muted" style={{ fontSize: 12 }}>Your reason is saved in the audit log as an alert.</div>
+            </Modal>
+          )}
           {raise && <RaiseTicket about={{ case_id: k.id }} name={`${k.clientName} · ${k.fileNo || k.id}`} meta={raise} onClose={() => setRaise(null)} onRaised={() => setRaise(null)} />}
           <Panel title="Case history">
             <div className="timeline">
@@ -591,12 +606,13 @@ function Work({ k, run, by }) {
   const [ins, setIns] = useState(`Ask ${k.clientName.split(' ')[0]} to check email and e-sign Form 8879 today.`)
   return (
     <Panel title="Complete filing work">
+      {!k.ssn4 && <Note icon="alert" tone="warn"><b>No SSN on file.</b> “Mark complete” will be blocked until the SSN is added on the lead page (Protected details). Only the Owner can go ahead without it, with a reason.</Note>}
       <div className="kv">
         <Field label="Work summary"><textarea className="inp" value={sum} onChange={e => setSum(e.target.value)} /></Field>
         <Field label="Instructions for support"><textarea className="inp" value={ins} onChange={e => setIns(e.target.value)} /></Field>
         <button className="btn pri" onClick={() => {
           if (!sum.trim() || !ins.trim()) return toast('Add a summary and instructions for support', 'alert')
-          run({ api: () => apiPost(`/api/esign/${k.id}/start`, { summary: sum.trim(), instructions: ins.trim() }), fn: x => flow.completeWork(x, ins.trim(), by) }, 'Support notified · they will get the client’s signature')
+          run({ api: x => apiPost(`/api/esign/${k.id}/start`, { summary: sum.trim(), instructions: ins.trim(), ...x }), fn: x => flow.completeWork(x, ins.trim(), by) }, 'Support notified · they will get the client’s signature')
         }}>Mark complete &amp; notify support</button>
       </div>
       <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Support contacts the client for the Form 8879 signature and verifies it before you file.</div>
@@ -659,6 +675,7 @@ function FileReturn({ k, run, by }) {
   const [err, setErr] = useState(false)
   return (
     <Panel title="File the return">
+      {!k.ssn4 && <Note icon="alert" tone="warn"><b>No SSN on file.</b> “Mark filed” will be blocked until the SSN is added on the lead page (Protected details). Only the Owner can go ahead without it, with a reason.</Note>}
       <div className="gate ok"><Icon name="check" /><span>Payment confirmed</span></div>
       <div className="gate ok"><Icon name="check" /><span>Signature verified by support</span></div>
       <div className="kv2" style={{ marginTop: 8 }}>
@@ -668,7 +685,7 @@ function FileReturn({ k, run, by }) {
       <label className="cb" style={{ padding: '7px 0' }}><input type="checkbox" className="chk" checked={c1} onChange={e => setC1(e.target.checked)} /> E-file submitted and accepted</label>
       <label className="cb" style={{ padding: '7px 0' }}><input type="checkbox" className="chk" checked={c2} onChange={e => setC2(e.target.checked)} /> Copy of the return shared in the portal</label>
       {err && <span className="err" role="alert">Confirm both items to mark filed.</span>}
-      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => (c1 && c2 ? run({ api: () => apiPost(`/api/filing/${k.id}/file`, { refund_status: rs, paper: paper === '1', e_filed: c1, copy_shared: c2 }), fn: x => flow.markFiled(x, rs, paper === '1', by) }, 'Marked filed · support will inform the client') : setErr(true))}>Mark filed</button>
+      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => (c1 && c2 ? run({ api: x => apiPost(`/api/filing/${k.id}/file`, { refund_status: rs, paper: paper === '1', e_filed: c1, copy_shared: c2, ...x }), fn: x => flow.markFiled(x, rs, paper === '1', by) }, 'Marked filed · support will inform the client') : setErr(true))}>Mark filed</button>
     </Panel>
   )
 }
