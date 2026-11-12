@@ -85,7 +85,7 @@ export default function MyAttendance({ head, onGo }) {
         empty="No attendance yet. Clock in from the button at the top of the screen." cols={[
           { h: 'Date', cell: r => `${fdate(r.date)} · ${weekday(r.date)}` },
           { h: 'Clock in', cell: r => ftime(r.in) },
-          { h: 'Clock out', cell: r => (r.out ? ftime(r.out) : <Pill tone="green" dot>Working</Pill>) },
+          { h: 'Clock out', cell: r => (r.out ? (new Date(r.out).toDateString() === new Date(r.in).toDateString() ? ftime(r.out) : new Date(r.out).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + ftime(r.out)) : <Pill tone="green" dot>Working</Pill>) },
           { h: 'Breaks', cell: r => <span className="num">{r.break}m</span> },
           { h: 'Worked', cell: r => <span className="num">{hm(r.worked)}</span> },
           { h: 'Status', cell: r => (r.late ? <Pill tone="red">{r.late} min late</Pill> : r.short ? <Pill tone="amber">Short day</Pill> : r.out ? <Pill tone="green">On time</Pill> : '') },

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet } from '../api'
+import { apiGet, apiPost } from '../api'
 import { DataTable, Kpis } from '../parts'
-import { Avatar, Empty, Pill } from '../ui'
+import { Avatar, Empty, Pill, toast } from '../ui'
 
 const ftime = t => (t ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '')
 const dur = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`)
@@ -51,6 +51,9 @@ export default function LiveBoard({ head }) {
         { h: 'Last active', cell: r => (r.last_seen && ['online', 'late', 'break', 'idle'].includes(r.state) ? ago(r.last_seen, d.at) : <span className="muted">—</span>) },
         { h: 'Worked today', cell: r => (r.clock_in ? <span className="num">{dur(r.worked_minutes)}</span> : <span className="muted">—</span>) },
         { h: 'Break today', cell: r => <span className="num">{dur(r.break_minutes)}</span> },
+        { h: 'Activity', cell: r => (r.activity ? r.activity : <span className="muted">—</span>) },
+        { h: '', r: true, cell: r => (['absent', 'notin'].includes(r.state)
+          ? <button className="btn xs soft" onClick={() => apiPost('/api/hr/live/nudge', { profile: r.profile_id }).then(() => toast('Reminder sent to ' + r.name, 'check'), e => toast(e.message, 'alert'))}>Nudge</button> : null) },
       ]} />
     </>
   )

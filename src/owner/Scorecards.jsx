@@ -16,11 +16,12 @@ export default function Scorecards({ head }) {
   return (
     <>
       {head()}
-      <Note>Compliance starts at 100 and loses 15 for each violation and 6 for each open flag from Call &amp; email review. Attendance is added when HR is built.</Note>
+      <Note>Compliance starts at 100 and loses 15 for each violation and 6 for each open flag from Call &amp; email review. Today shows whether the person has clocked in (from HR attendance).</Note>
       <DataTable rows={d.rows} empty="No team members yet" cols={[
         { h: 'Person', cell: r => <span className="row gap4" style={{ flexWrap: 'nowrap' }}><Avatar name={r.name} small /><span className="nm">{r.name}</span></span> },
         { h: 'Team', cell: r => TEAM[r.role] || r.role },
         { h: 'Output', cell: r => r.output },
+        { h: 'Today', cell: r => (r.today ? <span className={r.today === 'Present' ? 'ok' : 'bad'}>{r.today}</span> : <span className="muted">—</span>) },
         { h: 'Compliance', cell: r => <span className={'num b ' + (r.compliance < 80 ? 'bad' : r.compliance < 90 ? 'warn' : 'ok')}>{r.compliance}</span> },
       ]} />
     </>

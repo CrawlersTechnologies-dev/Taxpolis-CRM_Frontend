@@ -36,12 +36,12 @@ export default function CallReview({ head }) {
   return (
     <>
       {head()}
-      {!data.calls_connected && <Note>Call recordings arrive with the Dialer, which is built later. Until then this screen reviews the notes agents write about their calls, and the emails they send.</Note>}
-      <Kpis items={[{ l: 'Emails', v: k.emails }, { l: 'Call notes', v: k.notes }, { l: 'Open flags', v: k.open }, { l: 'Violations', v: k.violations }]} />
+      <Note>Calls logged in the Dialer are listed with their outcome, length and notes. There are no audio recordings yet: the agent rings from their own phone.</Note>
+      <Kpis items={[{ l: 'Calls logged', v: k.calls }, { l: 'Emails', v: k.emails }, { l: 'Call notes', v: k.notes }, { l: 'Open flags', v: k.open }, { l: 'Violations', v: k.violations }]} />
       {rows.length === 0 ? <Empty title="Nothing to review yet">Emails sent to clients and call notes will show up here.</Empty> : (
         <div className="grid g2">
-          <DataTable dense title="Emails and call notes" rows={rows.map(i => ({ ...i, id: key(i) }))} onRow={i => setSel(key(i))} cols={[
-            { h: 'Type', cell: i => (i.kind === 'note' ? <Pill>Call note</Pill> : <Pill tone="blue">Email</Pill>) },
+          <DataTable dense title="Calls, emails and call notes" rows={rows.map(i => ({ ...i, id: key(i) }))} onRow={i => setSel(key(i))} cols={[
+            { h: 'Type', cell: i => (i.kind === 'call' ? <Pill tone="green">Call · {i.minutes ? i.minutes + ' min' : i.outcome}</Pill> : i.kind === 'note' ? <Pill>Call note</Pill> : <Pill tone="blue">Email</Pill>) },
             { h: 'Agent', cell: i => <span className="nm">{i.by}</span> },
             { h: 'Lead', cell: i => i.lead },
             { h: 'When', cell: i => <span className="muted">{ago(new Date(i.at).getTime())}</span> },
@@ -50,9 +50,9 @@ export default function CallReview({ head }) {
           ]} />
           {cur && (
             <Panel title={`${cur.by} → ${cur.lead}`}>
-              <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{cur.kind === 'note' ? 'Call note' : 'Email'} · {cur.lead_id} · {fdt(cur.at)}</div>
+              <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{cur.kind === 'call' ? 'Call · ' + cur.outcome : cur.kind === 'note' ? 'Call note' : 'Email'} · {cur.lead_id} · {fdt(cur.at)}</div>
               <div className="chat">
-                <div className="bub them"><b>{cur.kind === 'note' ? 'Call note' : 'Email'}</b><br /><span dangerouslySetInnerHTML={{ __html: cur.text ? marked(cur.text, cur.hit_patterns || []) : '—' }} /></div>
+                <div className="bub them"><b>{cur.kind === 'call' ? 'Call · ' + cur.outcome : cur.kind === 'note' ? 'Call note' : 'Email'}</b><br /><span dangerouslySetInnerHTML={{ __html: cur.text ? marked(cur.text, cur.hit_patterns || []) : '—' }} /></div>
               </div>
               {cur.hits.length > 0 && <div style={{ marginTop: 8 }}>{cur.hits.map(h => <Pill key={h} tone="red">{h}</Pill>)}</div>}
               {cur.review && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>{cur.review.status === 'violation' ? 'Violation recorded' : 'Reviewed'} by {cur.review.by} · {ago(new Date(cur.review.at).getTime())}{cur.review.note ? ' · ' + cur.review.note : ''}</div>}
