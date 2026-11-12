@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet, apiPost, apiPut } from '../api'
+import { apiGet, apiPatch, apiPost, apiPut } from '../api'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
 const SIGN_IN_PILL = { google: ['Google + email code', 'green'] }
-
-const later = what => () => toast(`${what} is on the “later upgrades” list.`, 'info')
 
 // The prototype's Team accounts screen (Owner only; the server refuses others):
 // summary cards, search and status chips, the staff table, and "New account".
@@ -18,6 +16,8 @@ export default function TeamAccounts({ head, me }) {
   const [policy, setPolicy] = useState(null)
   const [resetting, setResetting] = useState(null)
   const [lead, setLead] = useState(null) // the person we are making (or un-making) a team lead
+  const [editing, setEditing] = useState(null) // the person whose name or role is being changed
+  const [deactivating, setDeactivating] = useState(null) // the person whose access is being switched off
 
   const load = useCallback(() => {
     apiGet('/api/staff').then(setData, setError)
@@ -99,8 +99,10 @@ export default function TeamAccounts({ head, me }) {
                         <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                           {p.can_lead && p.status !== 'deactivated' && <button className="btn xs" onClick={() => setLead(p)}>{p.team_lead ? 'Remove team lead' : 'Make team lead'}</button>}
                           {p.authenticator && <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>}
-                          <button className="btn xs" onClick={later('Editing staff')}>Edit</button>
-                          {p.status !== 'deactivated' && <button className="btn xs ghost" onClick={later('Deactivating staff')}>Deactivate</button>}
+                          <button className="btn xs" onClick={() => setEditing(p)}>Edit</button>
+                          {p.status !== 'deactivated'
+                            ? <button className="btn xs ghost" onClick={() => setDeactivating(p)}>Deactivate</button>
+                            : <button className="btn xs" onClick={async () => { try { await apiPost(`/api/staff/${p.id}/reactivate`, {}); toast(p.full_name + ' can sign in again', 'check'); load() } catch (e) { toast(e.message, 'alert') } }}>Reactivate</button>}
                         </span>
                       )}
                     </td>
@@ -122,6 +124,39 @@ export default function TeamAccounts({ head, me }) {
               ? 'They go back to the normal access of their team. They are told, and it is recorded in the audit log.'
               : 'A team lead keeps everything their team has and also sees all of the team’s leads and can assign and edit them, message all clients and make group chats. You can change what team leads get in Roles & permissions. They are told, and it is recorded in the audit log.'}
           </div>
+        </Modal>
+      )}
+      {editing && (
+        <Modal title={'Edit · ' + editing.full_name} submit="Save" onClose={() => setEditing(null)} onSubmit={async v => {
+          const name = v.name.trim()
+          if (name.length < 2) return 'Enter the full name.'
+          const body = {}
+          if (name !== editing.full_name) body.full_name = name
+          if (v.role !== editing.role) body.role = v.role
+          if (!Object.keys(body).length) return 'Nothing was changed.'
+          const res = await apiPatch(`/api/staff/${editing.id}`, body)
+          const h = res.holding
+          toast(h && (h.leads || h.cases || h.tasks) ? `Saved. ${editing.full_name} still holds ${h.leads} leads, ${h.cases} open cases and ${h.tasks} tasks: hand them over.` : 'Saved', 'check')
+          load()
+        }}>
+          <Field label="Full name *"><input className="inp" name="name" defaultValue={editing.full_name} /></Field>
+          <Field label="Email"><input className="inp" value={editing.email} disabled aria-label="Email (cannot be changed)" /></Field>
+          <div className="muted" style={{ fontSize: 12, margin: '-6px 0 10px' }}>The email cannot change: their Google sign-in is matched to it. To use another email, add a new account and deactivate this one.</div>
+          <Field label="Role *">
+            <select className="inp" name="role" defaultValue={editing.role}>{data.roles.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}</select>
+          </Field>
+          <Note icon="shield">A role change applies at their next request. Leads and cases already given to them stay with them until you hand them over. It is recorded in the audit log and they are told.</Note>
+        </Modal>
+      )}
+      {deactivating && (
+        <Modal title={'Deactivate · ' + deactivating.full_name} submit="Deactivate" danger onClose={() => setDeactivating(null)} onSubmit={async v => {
+          const res = await apiPost(`/api/staff/${deactivating.id}/deactivate`, { reason: (v.why || '').trim() })
+          const h = res.holding
+          toast(`${deactivating.full_name} is deactivated.` + (h && (h.leads || h.cases || h.tasks) ? ` They still hold ${h.leads} leads, ${h.cases} open cases and ${h.tasks} tasks: hand them over.` : ''), 'shield')
+          load()
+        }}>
+          <div className="fg2" style={{ fontSize: 13, marginBottom: 8 }}>{deactivating.full_name} can no longer sign in, and any session they have open stops working at once. Their history stays. You can reactivate them later. This is recorded in the audit log as an alert.</div>
+          <Field label="Reason (optional)"><input className="inp" name="why" maxLength={200} placeholder="e.g. Left the company" /></Field>
         </Modal>
       )}
       {resetting && (
