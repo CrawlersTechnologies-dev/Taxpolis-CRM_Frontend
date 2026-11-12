@@ -11,9 +11,8 @@ import ActivityPanel from '../cases/ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
 import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import StatusPicker from './StatusPicker.jsx'
+import CallLead from './CallLead.jsx'
 import { STATUS_TONE } from './leadUtils'
-
-const later = (what, phase) => () => toast(`${what} arrives in Phase ${phase}.`, 'info')
 
 // "Oct 23, 10:15 AM" (the prototype's fdt()).
 const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -79,7 +78,8 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
     }
   }
 
-  const callBtn = (label, kind = 'pri') => <button className={'btn ' + kind} onClick={later('Calling', 'H')}><Icon name="phone" />{label}</button>
+  const callBtn = (label, kind = 'pri') => <CallLead lead={lead} label={label} kind={kind} onLogged={load} />
+  const raiseTicket = () => apiGet('/api/inhouse/meta').then(m => setRaiseMeta(m), e => toast(e.message, 'alert'))
   const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={generateLink}><Icon name="link" />{linkLabel}</button>
   const notifyBtn = (kind = '') => <button className={'btn ' + kind} onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>
 
@@ -87,9 +87,9 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
     {can.edit_id && <button className="btn" onClick={() => setDialog('lead_id')}>Edit lead ID</button>}
     {can.assign && <button className="btn" onClick={() => setDialog('second')}>
       {lead.second_agent ? `Second agent: ${lead.second_agent.name}` : 'Add second agent'}</button>}
-    <button className="btn" onClick={later('Tickets', 'I')}><Icon name="alert" />Raise ticket</button>
+    {!['compliance', 'hr'].includes(me?.role) && <button className="btn" onClick={raiseTicket}><Icon name="alert" />Raise ticket</button>}
     <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
-    {can.call && <button className="btn" onClick={later('Calling', 'H')}><Icon name="phone" />Call</button>}
+    {can.call && callBtn('Call', '')}
     {(can.link || (collecting && can.reshare)) && (!lead.case || collecting) && <button className="btn" onClick={generateLink}><Icon name="link" />{linkLabel}</button>}
     {can.to_process && <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>}
     {can.notify && lead.owner && <button className="btn" onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>}
@@ -122,7 +122,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
     }
     if (lead.status === 'interested') {
       return [`${first} is interested`, `Generate the document link, or if ${first} already sent documents on WhatsApp or email, send the case straight to Process.`,
-        <>{linkBtn('pri')}<button className="btn" onClick={later('Send to Process', 'D')}><Icon name="send" />Send to Process team</button></>]
+        <>{linkBtn('pri')}<button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process team</button></>]
     }
     if (lead.status === 'callback') return [`Call ${first} back ${lead.callback_at ? inT(lead.callback_at) : ''}`, 'They asked for a callback.', <>{callBtn('Call now')}{linkBtn()}</>]
     return [`Call ${first}`, contacted ? 'No answer last time. Try again.' : 'Introduce Taxpolis and ask about their ' + taxYear() + ' filing.', <>{callBtn('Call now')}{linkBtn()}</>]

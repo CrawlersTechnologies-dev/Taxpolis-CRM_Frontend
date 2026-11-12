@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiGet, apiPost, qs } from '../api'
+import { apiDownload, apiGet, apiPost, qs } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import LeadFilters from './LeadFilters.jsx'
 import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
@@ -8,9 +8,9 @@ import MessageAll from './MessageAll.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE, emptyFilters, filterCount, filterParams, filterTags } from './leadUtils'
 import { pretty } from '../phone'
+import CallLead from './CallLead.jsx'
+import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 
-// Not built yet: say which phase brings it instead of pretending.
-const later = (what, phase) => () => toast(`${what} arrives in Phase ${phase}.`, 'info')
 
 function readSize() {
   try { return [50, 100].includes(+localStorage.getItem('tp-lead-size')) ? +localStorage.getItem('tp-lead-size') : 50 } catch { return 50 }
@@ -22,6 +22,7 @@ function readSize() {
 export default function LeadsScreen({ head, me, onGo }) {
   const [meta, setMeta] = useState(null)
   const [data, setData] = useState(null)
+  const [linkFlow, setLinkFlow] = useState(null) // { generate: lead } | { share: { caseId, link } } | { reshare: caseId }
   const [error, setError] = useState(null)
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('') // q after a short pause in typing
@@ -67,6 +68,23 @@ export default function LeadsScreen({ head, me, onGo }) {
   const togglePick = id => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   const pageIds = rows.map(r => r.lead_id)
   const allOnPage = pageIds.length > 0 && pageIds.every(id => picked.has(id))
+  // The chain icon: open the lead's own link flow here (choose documents and share, or share a fresh link if documents are already being collected).
+  const startLink = async l => {
+    try {
+      const full = await apiGet(`/api/leads/${l.lead_id}`)
+      setLinkFlow(full.case?.collecting ? { reshare: full.case.id } : { generate: full })
+    } catch (e) { toast(e.message, 'alert') }
+  }
+  // The send icon: the client already sent documents by WhatsApp or email, so the file goes straight to Process review.
+  const sendToProcess = async l => {
+    if (!window.confirm(`Send ${l.name} to the Process team for document review?`)) return
+    try {
+      const made = await apiPost(`/api/cases/from-lead/${l.lead_id}`)
+      await apiPost(`/api/cases/${made.id}/external-docs`)
+      toast('Sent to Process review', 'check')
+      onGo('case/' + made.id)
+    } catch (e) { toast(e.message, 'alert') }
+  }
   const replaceRow = updated => setData(d => ({ ...d, results: d.results.map(r => r.lead_id === updated.lead_id ? updated : r) }))
 
   async function assign(agentId) {
@@ -85,7 +103,7 @@ export default function LeadsScreen({ head, me, onGo }) {
   const actions = (can.add || can.ref_add) && <>
     {can.ref_add && <button className="btn" onClick={() => setReferring(true)}><Icon name="plus" />Add referred lead</button>}
     {can.add && <>
-    {me.role === 'owner' && <button className="btn" onClick={later('Exporting filed and closed leads', 'D')}>
+    {me.role === 'owner' && <button className="btn" onClick={() => apiDownload('/api/admin/filed-archive/export?type=xlsx', `taxpolis_filed_closed_leads_${new Date().toISOString().slice(0, 10)}.xlsx`).catch(e => toast(e.message, 'alert'))}>
       <Icon name="down" />Filed &amp; closed leads (Excel)</button>}
     <button className="btn" onClick={() => onGo('import')}><Icon name="upload" />Upload CSV</button>
     <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />Add lead</button>
@@ -170,9 +188,9 @@ export default function LeadsScreen({ head, me, onGo }) {
                   <td className="r">
                     {l.status === 'dnc' ? <span className="muted" style={{ fontSize: 12 }}>blocked</span> : (
                       <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                        {l.can.call && <button className="btn xs soft" onClick={later('Calling', 'H')}><Icon name="phone" style={{ width: 13, height: 13 }} />Call</button>}
-                        {l.can.link && <button className="btn xs" title="Generate document link" aria-label={`Generate document link for ${l.name}`} onClick={later('Document links', 'D')}><Icon name="link" style={{ width: 13, height: 13 }} /></button>}
-                        {l.can.to_process && <button className="btn xs" title="Documents received on WhatsApp or email? Send to Process" aria-label={`Send ${l.name} to Process`} onClick={later('Send to Process', 'D')}><Icon name="send" style={{ width: 13, height: 13 }} /></button>}
+                        {l.can.call && <CallLead lead={l} small onLogged={load} />}
+                        {l.can.link && <button className="btn xs" title="Generate document link" aria-label={`Generate document link for ${l.name}`} onClick={() => startLink(l)}><Icon name="link" style={{ width: 13, height: 13 }} /></button>}
+                        {l.can.to_process && <button className="btn xs" title="Documents received on WhatsApp or email? Send to Process" aria-label={`Send ${l.name} to Process`} onClick={() => sendToProcess(l)}><Icon name="send" style={{ width: 13, height: 13 }} /></button>}
                       </span>
                     )}
                   </td>
@@ -190,6 +208,9 @@ export default function LeadsScreen({ head, me, onGo }) {
       <Pager total={data.total} page={data.page} pages={data.pages} from={from} to={from + rows.length - 1}
         size={size} onPage={goPage} onSize={s => { setSize(s); try { localStorage.setItem('tp-lead-size', s) } catch { /* storage blocked */ } }} />
 
+      {linkFlow?.generate && <GenerateLinkModal lead={linkFlow.generate} onClose={() => setLinkFlow(null)} onMade={made => { setLinkFlow({ share: made }); load() }} />}
+      {linkFlow?.share && <ShareLinkModal caseId={linkFlow.share.caseId} link={linkFlow.share.link} onClose={() => { setLinkFlow(null); load() }} />}
+      {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
       {showFx && <LeadFilters initial={fx} q={query} meta={meta} onApply={setFx} onClose={() => setShowFx(false)} />}
       {messaging && <MessageAll ids={allIds || [...picked]} onClose={() => setMessaging(false)} />}
       {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => { setReferring(false); load() }} />}
