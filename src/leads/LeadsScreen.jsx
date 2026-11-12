@@ -7,6 +7,7 @@ import ReferredLead from './ReferredLead.jsx'
 import MessageAll from './MessageAll.jsx'
 import StatusPicker from './StatusPicker.jsx'
 import { STATUS_TONE, emptyFilters, filterCount, filterParams, filterTags } from './leadUtils'
+import { pretty } from '../phone'
 
 // Not built yet: say which phase brings it instead of pretending.
 const later = (what, phase) => () => toast(`${what} arrives in Phase ${phase}.`, 'info')
@@ -156,7 +157,7 @@ export default function LeadsScreen({ head, me, onGo }) {
                   <td><span className="nm">{l.name}</span> {l.untouched && <Pill tone="red">untouched 24h</Pill>}</td>
                   <td>{l.visa}</td>
                   <td>{l.state}</td>
-                  <td><span className="mono nocopy">{l.phone}</span></td>
+                  <td><span className="mono nocopy">{pretty(l.phone)}</span></td>
                   <td>{l.can.status
                     ? <StatusPicker lead={l} statuses={statuses} onChanged={u => { replaceRow(u); load() }} />
                     : <Pill tone={STATUS_TONE[l.status]}>{l.status_label}</Pill>}</td>

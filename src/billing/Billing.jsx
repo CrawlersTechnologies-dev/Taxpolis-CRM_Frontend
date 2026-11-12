@@ -1,11 +1,10 @@
 import { invPaid, invTotal, kmoney, money, quoteTotal } from '../caseutil'
 import { DataTable, Kpis } from '../parts'
 import { CaseTable, StPill, useCases } from '../cases/parts'
+import { digits, pretty } from '../phone'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const WORKING = { billing: 0, invoiced: 1, paid: 2 } // Billing's own leads: estimate from the CPA, sent to the client, payment to confirm
-const digits = v => (v || '').replace(/\D/g, '')
-const pretty = v => { const d = digits(v); return d.length === 10 ? `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : v }  // a hidden or masked number is shown as it came
 const CONFIRMED = ['in_progress', 'esign', 'verified', 'filed', 'closed']
 
 // Invoices and payments: review CPA fees, confirm payments, see what's outstanding.

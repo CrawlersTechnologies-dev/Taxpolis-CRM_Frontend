@@ -55,6 +55,8 @@ import LeadsScreen from './leads/LeadsScreen.jsx'
 import CasePage from './cases/CasePage.jsx'
 import CaseTracker from './cases/CaseTracker.jsx'
 import Billing from './billing/Billing.jsx'
+import BillingLeads from './billing/BillingLeads.jsx'
+import ProcessLeads from './cases/ProcessLeads.jsx'
 import ReferralPayouts from './billing/ReferralPayouts.jsx'
 import BillingDialer from './billing/BillingDialer.jsx'
 import LeadIds from './admin/LeadIds.jsx'
@@ -375,7 +377,7 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
   const head = (actions, title) => (
     <PageHeader info={title ? { ...info, title, lede: '' } : info} screen={base} onGo={onGo} actions={actions} badges={badges} />
   )
-  const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : (me.role === 'support' && SUPPORT_BUILT[screen]) || BUILT[screen])
+  const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : (me.role === 'support' && SUPPORT_BUILT[screen]) || (me.role === 'billing' && BILLING_BUILT[screen]) || (me.role === 'process' && PROCESS_BUILT[screen]) || BUILT[screen])
   return (
     <div className="view">
       {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} screen={screen} onTitle={onTitle} /> : <>
@@ -473,6 +475,10 @@ const BUILT = {
 // The client portal's real screens. Staff who open these (the Owner's preview) still see the sample-data versions.
 // Support works tickets, not a lead list: its Leads and Dialer screens are the ticket versions.
 const SUPPORT_BUILT = { leads: TicketLeads, dialer: TicketDialer }
+// Billing's Leads are the clients whose estimate the CPA prepared, not the whole lead list.
+const BILLING_BUILT = { leads: BillingLeads }
+// Process's Leads are the files agents moved to Process.
+const PROCESS_BUILT = { leads: ProcessLeads }
 const CLIENT_BUILT = { portal: ClientCase, pdetails: ClientDetails, phelp: ClientHelp, ptools: TaxTools, pprev: PreviousYears, myrefs: ClientReferrals }
 // Detail pages, by the list screen they belong to.
 const DETAIL = {
