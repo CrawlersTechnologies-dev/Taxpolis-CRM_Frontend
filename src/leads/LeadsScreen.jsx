@@ -189,6 +189,7 @@ export default function LeadsScreen({ head, me, onGo }) {
                     {l.status === 'dnc' ? <span className="muted" style={{ fontSize: 12 }}>blocked</span> : (
                       <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                         {l.can.call && <CallLead lead={l} small onLogged={load} />}
+                        {l.can.message && <button className="btn xs" title="Email or message this lead" aria-label={`Email ${l.name}`} onClick={() => onGo('conversation/' + l.lead_id)}><Icon name="mail" style={{ width: 13, height: 13 }} /></button>}
                         {l.can.link && <button className="btn xs" title="Generate document link" aria-label={`Generate document link for ${l.name}`} onClick={() => startLink(l)}><Icon name="link" style={{ width: 13, height: 13 }} /></button>}
                         {l.can.to_process && <button className="btn xs" title="Documents received on WhatsApp or email? Send to Process" aria-label={`Send ${l.name} to Process`} onClick={() => sendToProcess(l)}><Icon name="send" style={{ width: 13, height: 13 }} /></button>}
                       </span>

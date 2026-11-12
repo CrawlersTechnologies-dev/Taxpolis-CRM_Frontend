@@ -20,6 +20,7 @@ export default function Dialer({ head, onGo }) {
   const [outcome, setOutcome] = useState('')
   const [done, setDone] = useState([])
   const [dueOnly, setDueOnly] = useState(false) // call backs only when they are due
+  const [manual, setManual] = useState('') // a number typed in by hand
   const [auto, setAuto] = useState(false) // open the next lead's call prompt after saving a call
   const load = useCallback(() => apiGet('/api/leads/dialer?set=' + set).then(setD, setError), [set])
   useEffect(() => { load() }, [load])
@@ -41,6 +42,13 @@ export default function Dialer({ head, onGo }) {
       </FilterBar>
       <div className="bd-grid">
         <div className="stack">
+          <Panel title="Dial a number">
+            <div className="row gap4" style={{ flexWrap: 'nowrap' }}>
+              <input className="inp mono" inputMode="tel" aria-label="Enter a number" placeholder="Enter a number" value={manual} onChange={e => setManual(e.target.value)} />
+              {canDial(manual) ? <a className="btn pri" href={telHref(manual)}><Icon name="phone" />Call</a> : <button className="btn pri" disabled><Icon name="phone" />Call</button>}
+            </div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>For a number that is not in your queue. It rings from your own phone and is not logged. Add the person as a lead first if you want it counted.</div>
+          </Panel>
           <Panel title={'Queue · ' + Q.length} flush right={<span className="muted" style={{ fontSize: 12 }}>{d.today} call{d.today === 1 ? '' : 's'} today</span>}>
             {Q.length ? Q.map((x, i) => (
               <div key={x.lead_id} className={'bd-q' + (k && x.lead_id === k.lead_id ? ' on' : '') + (done.includes(x.lead_id) ? ' done' : '')} onClick={() => setSel(x.lead_id)}>
@@ -52,6 +60,14 @@ export default function Dialer({ head, onGo }) {
                 {done.includes(x.lead_id) && <Pill tone="green">Called</Pill>}
               </div>
             )) : <Empty title="Empty" />}
+          </Panel>
+          <Panel title="Recent calls" flush>
+            {d.recent?.length ? d.recent.map((c, i) => (
+              <div key={i} className="row sb" style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
+                <span><a className="lnk" onClick={() => onGo('lead/' + c.lead_id)}>{c.name}</a><div className="muted" style={{ fontSize: 11.5 }}>{ago(c.at)}</div></span>
+                <span className="muted" style={{ fontSize: 12 }}>{c.outcome}{c.minutes ? ' · ' + c.minutes + ' min' : ''}</span>
+              </div>
+            )) : <Empty title="No calls yet">Calls you log show up here.</Empty>}
           </Panel>
           <div className="muted" style={{ fontSize: 12 }}>Leads who haven’t agreed to calls, or are marked Do not call, are never listed.</div>
         </div>

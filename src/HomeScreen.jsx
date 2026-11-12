@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import WarningBanners from './compliance/WarningBanners.jsx'
 import AllUpdates from './work/AllUpdates.jsx'
+import { CpaHomePanel, ProcessHomePanel } from './work/HomePanels.jsx'
 import { Empty, Icon, Panel, ago, toast } from './ui'
 
 const fdt = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -43,6 +44,8 @@ export default function HomeScreen({ me, onGo }) {
             ))}
           </div>
         )}
+        {me.role === 'cpa' && <div style={{ marginBottom: 16 }}><CpaHomePanel me={me} onGo={onGo} /></div>}
+        {me.role === 'process' && <div style={{ marginBottom: 16 }}><ProcessHomePanel me={me} onGo={onGo} /></div>}
         <div className="grid g31">
           <Panel title="Tasks" right={<span className="muted num">{home.open_tasks} open</span>}>
             {home.tasks.length ? home.tasks.map(t => {

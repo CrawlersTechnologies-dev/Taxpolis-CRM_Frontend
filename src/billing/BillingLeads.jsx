@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { apiPost } from '../api'
+import { useEffect, useState } from 'react'
+import ReferredLead from '../leads/ReferredLead.jsx'
+import { apiGet, apiPost } from '../api'
 import { DataTable, FilterBar, Kpis } from '../parts'
 import { StPill, useCases } from '../cases/parts'
 import { Icon, toast } from '../ui'
@@ -23,6 +24,9 @@ export default function BillingLeads({ head, me, onGo }) {
   const [f, setF] = useState({ q: '', ft: '', d: '' })
   const [adding, setAdding] = useState(null)
   const [text, setText] = useState('')
+  const [canRef, setCanRef] = useState(false) // may this person add a friend a client referred
+  const [referring, setReferring] = useState(false)
+  useEffect(() => { apiGet('/api/leads/meta').then(m => setCanRef(!!m.can?.ref_add), () => {}) }, [])
   const base = K.filter(k => WORKING.includes(k.status))
   const types = [...new Set(base.flatMap(k => k.fileTypes || []))].sort()
   const q = f.q.trim().toLowerCase()
@@ -33,9 +37,20 @@ export default function BillingLeads({ head, me, onGo }) {
     .sort((a, b) => WORKING.indexOf(a.status) - WORKING.indexOf(b.status) || a.statusSince - b.statusSince)
   const moved = K.filter(k => !WORKING.includes(k.status) && !BEFORE.includes(k.status)).length
   const addRemark = k => { const t = text.trim(); if (!t) return; save(k, { remark: t }, 'Remark added.').then(ok => { if (ok) { setAdding(null); setText('') } }) }
+  // The table as plain text (tab-separated) to paste into a sheet or a message. Only what this person already sees: no fees, no bank details.
+  const copyTable = () => {
+    const head = ['Client', 'Mobile number', 'File no', 'Sent', 'Disposition', 'Status']
+    const line = k => [k.clientName, pretty(k.phone), k.fileNo || '', k.invoice?.sharedAt ? 'Sent ' + fdate(k.invoice.sharedAt) : 'Not sent yet', DISP.find(d => d[0] === k.billDisposition)?.[1] || '', k.status]
+    navigator.clipboard?.writeText([head, ...rows.map(line)].map(r => r.join('\t')).join('\n')).then(() => toast(`Copied ${rows.length} row${rows.length === 1 ? '' : 's'}`, 'check'), () => toast('Could not copy', 'alert'))
+  }
+  const actions = <>
+    {canRef && <button className="btn" onClick={() => setReferring(true)}><Icon name="plus" />Add referred lead</button>}
+    <button className="btn" onClick={copyTable} disabled={!rows.length}><Icon name="file" />Copy estimate table</button>
+  </>
   return (
     <>
-      {head()}
+      {head(actions)}
+      {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => setReferring(false)} />}
       <Kpis items={[{ l: 'With estimates', v: base.length }, { l: 'Estimate to send', v: base.filter(SETS[1][2]).length, d: 'new or revised' },
         { l: 'Waiting for payment', v: base.filter(SETS[2][2]).length }, { l: 'Call backs due', v: base.filter(k => k.billDisposition === 'callback').length, d: 'marked call back' }]} />
       <FilterBar q={f.q} onQ={v => setF({ ...f, q: v })} placeholder="Search client, mobile number, file no or lead ID" value={set} onValue={setSet} chips={SETS.map(([k, l, fn]) => [k, l, base.filter(fn).length])}>

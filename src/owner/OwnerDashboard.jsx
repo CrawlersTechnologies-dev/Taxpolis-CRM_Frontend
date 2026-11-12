@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { apiGet } from '../api'
+import { apiDownload, apiGet } from '../api'
 import { Kpis } from '../parts'
-import { Empty, Icon, Note, Panel, Pill } from '../ui'
+import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 
 function Bars({ rows, tone, fmt }) {
   const max = Math.max(1, ...rows.map(r => r[1]))
@@ -19,6 +19,7 @@ export default function OwnerDashboard({ head, onGo }) {
   useEffect(() => { apiGet('/api/owner/dashboard').then(setD, setError) }, [])
 
   const actions = <>
+    <button className="btn" onClick={() => apiDownload('/api/admin/filed-archive/export?type=xlsx', `taxpolis_filed_closed_leads_${new Date().toISOString().slice(0, 10)}.xlsx`).catch(e => toast(e.message, 'alert'))}><Icon name="down" />Filed &amp; closed leads (Excel)</button>
     <button className="btn" onClick={() => onGo('import')}><Icon name="upload" />Upload leads</button>
     <button className="btn pri" onClick={() => onGo('leads')}><Icon name="plus" />Add lead</button>
   </>
