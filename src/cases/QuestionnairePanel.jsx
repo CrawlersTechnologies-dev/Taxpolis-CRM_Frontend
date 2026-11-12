@@ -6,11 +6,12 @@ const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'num
 
 // On the case page: what the client answered in the tax questionnaire. SSN / ITIN numbers show only their last four digits;
 // Owner, Process and CPA can open the full numbers, and every such view is recorded in the audit log.
-export default function QuestionnairePanel({ k }) {
+const READ = ['owner', 'process', 'cpa', 'caller', 'support'] // the roles the server lets read it; the others are not asked
+export default function QuestionnairePanel({ k, role }) {
   const [d, setD] = useState(null)
   const [open, setOpen] = useState(false)
   const [full, setFull] = useState(null)
-  useEffect(() => { setD(null); apiGet(`/api/cases/${k.id}/questionnaire`).then(setD, () => setD(false)) }, [k.id])
+  useEffect(() => { setD(null); if (!READ.includes(role)) { setD(false); return } apiGet(`/api/cases/${k.id}/questionnaire`).then(setD, () => setD(false)) }, [k.id, role])
   if (d === null || d === false) return null
   const q = d.questionnaire
   const shown = full || q

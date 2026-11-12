@@ -117,7 +117,7 @@ export default function CasePage({ head, me, onGo, id }) {
       <div className="grid g31">
         <div className="stack">
           <DocLinkPanel k={k} />
-          <QuestionnairePanel k={k} />
+          <QuestionnairePanel k={k} role={me.role} />
           {k.filing && k.irs && <IrsPanel k={k} me={me} run={run} />}
           <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
             <div className="tw"><table className="t">
@@ -187,7 +187,7 @@ export default function CasePage({ head, me, onGo, id }) {
               <div className="row sb"><span className="muted">Return</span><span>{k.ret}</span></div>
               <div className="row sb"><span className="muted">SSN</span><span className="mono">{k.ssn4 ? '•••-••-' + k.ssn4 : 'Not on file'}</span></div>
               <div className="row sb"><span className="muted">Phone</span><span className="mono nocopy" style={{ fontSize: 12 }}>{phone(k.phone)}</span></div>
-              <CaseAlt k={k} />
+              <CaseAlt k={k} noLeads={me.role === 'cpa'} />
               {(k.quote?.feeMin != null || k.quote?.feeMax != null) && <div className="row sb"><span className="muted">Fee range</span><b className="num" title="The CPA’s range for discounts. Never go below the minimum.">{rangeText(k.quote.feeMin, k.quote.feeMax)}</b></div>}
               <FileInfoPanel k={k} onGo={onGo} onChanged={r => update(k.id, x => ({ ...x, fileTypes: r.file_types, oldFileNos: r.old_file_nos, fileNo: r.file_no || x.fileNo }))} />
               <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>

@@ -28,12 +28,12 @@ export function AltContactModal({ lead, onClose, onSaved }) {
 }
 
 // On the case page: the two alternate rows, with Add / Edit when this person may change them (asked of the server).
-export function CaseAlt({ k }) {
+export function CaseAlt({ k, noLeads }) { // noLeads: this role cannot open leads (a CPA), so there is nothing to ask the server
   const [alt, setAlt] = useState({ alt_phone: k.altPhone || '', alt_email: k.altEmail || '' })
   const [can, setCan] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => { setAlt({ alt_phone: k.altPhone || '', alt_email: k.altEmail || '' }) }, [k.altPhone, k.altEmail])
-  useEffect(() => { apiGet(`/api/leads/${k.leadId}/alt-contact`).then(r => setCan(!!r.can_edit), () => setCan(false)) }, [k.leadId])
+  useEffect(() => { if (noLeads) { setCan(false); return } apiGet(`/api/leads/${k.leadId}/alt-contact`).then(r => setCan(!!r.can_edit), () => setCan(false)) }, [k.leadId, noLeads])
   const link = can && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setOpen(true)}>{alt.alt_phone || alt.alt_email ? 'Edit' : 'Add'}</a></>
   if (!alt.alt_phone && !alt.alt_email && !can) return null
   return (
