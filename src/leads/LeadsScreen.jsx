@@ -105,6 +105,9 @@ export default function LeadsScreen({ head, me, onGo }) {
         </button>
       </div>
 
+      {meta.sources.length > 0 && (
+        <div className="muted" style={{ fontSize: 12, margin: '-4px 0 10px' }}><b>All lead IDs</b> · {meta.sources.map(s => <span key={s.prefix} style={{ marginRight: 12 }}><span className="mono">{s.prefix}-</span> {s.name}</span>)}</div>
+      )}
       <div className="filt fx-bar" ref={topRef}>
         <div className="search-in"><Icon name="search" />
           <input placeholder="Search name, phone, email or lead IDs (MT-1024, WEB-355)" value={q} onChange={e => setQ(e.target.value)} aria-label="Search leads" />

@@ -17,7 +17,7 @@ const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day
 export default function CpaLeads({ head, me, onGo }) {
   const { mine: K } = useCases(me)
   const [set, setSet] = useState('est')
-  const [f, setF] = useState({ q: '', ft: '', by: '', yr: '' }) // search, file type, how it was filed, tax year
+  const [f, setF] = useState({ q: '', ft: '', by: '', yr: '', rk: '', ex: '' }) // search, file type, how it was filed, tax year
   const types = [...new Set(K.flatMap(k => k.fileTypes || []))].sort()
   const years = [...new Set(K.map(k => k.taxYear).filter(Boolean))].sort().reverse()
   const text = f.q.trim().toLowerCase()
@@ -25,8 +25,10 @@ export default function CpaLeads({ head, me, onGo }) {
     && (!f.ft || (f.ft === '__none' ? !(k.fileTypes || []).length : (k.fileTypes || []).includes(f.ft)))
     && (!f.by || (f.by === 'not' ? !k.filing : f.by === 'paper' ? k.filing?.by === 'Paper filing' : !!k.filing && k.filing.by !== 'Paper filing'))
     && (!f.yr || String(k.taxYear) === f.yr)
+    && (!f.rk || (k.returnKind || 'REG') === f.rk)
+    && (!f.ex || (f.ex === 'yes' ? k.extensionFiled : !k.extensionFiled))
   const rows = K.filter(SETS.find(s => s[0] === set)[2]).filter(match).sort((a, b) => a.statusSince - b.statusSince)
-  const pg = usePaged(rows, [set, f.q, f.ft, f.by, f.yr])
+  const pg = usePaged(rows, [set, f.q, f.ft, f.by, f.yr, f.rk, f.ex])
   const on = Object.values(f).some(Boolean)
   return (
     <>
@@ -35,10 +37,12 @@ export default function CpaLeads({ head, me, onGo }) {
       <FilterBar value={set} onValue={setSet} chips={SETS.map(([k, l, f]) => [k, l, K.filter(f).length])} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="search-in" style={{ flex: 1, minWidth: 220 }}><Icon name="search" /><input placeholder="Search client, file no, old file no or lead ID" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></div>
+        <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Kind of return" value={f.rk} onChange={e => setF({ ...f, rk: e.target.value })}><option value="">All filings</option><option value="REG">Regular (REG)</option><option value="AMD">Amendment (AMD)</option></select>
+        <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Extension" value={f.ex} onChange={e => setF({ ...f, ex: e.target.value })}><option value="">Extension: any</option><option value="yes">Extension filed</option><option value="no">No extension</option></select>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="File type" value={f.ft} onChange={e => setF({ ...f, ft: e.target.value })}><option value="">All file types</option>{types.map(t => <option key={t}>{t}</option>)}<option value="__none">File type not set</option></select>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Filed by" value={f.by} onChange={e => setF({ ...f, by: e.target.value })}><option value="">Filed: any</option><option value="efile">E-filed</option><option value="paper">Paper filed</option><option value="not">Not filed yet</option></select>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Tax year" value={f.yr} onChange={e => setF({ ...f, yr: e.target.value })}><option value="">All tax years</option>{years.map(y => <option key={y} value={y}>TY {y}</option>)}</select>
-        {on && <button className="btn xs ghost" onClick={() => setF({ q: '', ft: '', by: '', yr: '' })}>Clear filters</button>}
+        {on && <button className="btn xs ghost" onClick={() => setF({ q: '', ft: '', by: '', yr: '', rk: '', ex: '' })}>Clear filters</button>}
       </div>
       <DataTable rows={pg.rows} onRow={k => onGo('case/' + k.id)} empty={set === 'est' ? 'No estimates to prepare' : 'Nothing here'} cols={[
         { h: 'Lead ID', cell: k => <span className="mono muted" style={{ fontSize: 12 }}>{k.leadId}</span> },

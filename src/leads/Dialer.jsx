@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
-import { FilterBar } from '../parts'
+import { FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const digitsOf = phone => (phone || '').replace(/\D/g, '')
@@ -19,19 +19,26 @@ export default function Dialer({ head, onGo }) {
   const [logging, setLogging] = useState(null)
   const [outcome, setOutcome] = useState('')
   const [done, setDone] = useState([])
+  const [dueOnly, setDueOnly] = useState(false) // call backs only when they are due
+  const [auto, setAuto] = useState(false) // open the next lead's call prompt after saving a call
   const load = useCallback(() => apiGet('/api/leads/dialer?set=' + set).then(setD, setError), [set])
   useEffect(() => { load() }, [load])
 
   if (error) return <>{head()}<Empty title="The dialer isn’t available">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
-  const Q = d.queue
+  const Q = d.queue.filter(x => !dueOnly || x.status !== 'callback' || x.due)
+  const mins = d.stats.minutes
   const k = Q.find(x => x.lead_id === sel) || Q.find(x => !done.includes(x.lead_id)) || Q[0]
   const li = k && localInfo(k.state)
 
   return (
     <>
       {head()}
-      <FilterBar value={set} onValue={f => { setSet(f); setSel(null) }} chips={[['all', 'All', d.counts.all || 0], ...d.sets.map(s => [s.key, s.label, d.counts[s.key] || 0])]} />
+      <Kpis items={[{ l: 'Calls today', v: d.stats.calls }, { l: 'Connected', v: d.stats.connected }, { l: 'Talk time', v: mins + ' min' }, { l: 'In queue', v: Q.length, d: d.stats.callbacks + ' call backs' }]} />
+      <FilterBar value={set} onValue={f => { setSet(f); setSel(null) }} chips={[['all', 'All', d.counts.all || 0], ...d.sets.map(s => [s.key, s.label, d.counts[s.key] || 0])]}>
+        <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} /> Call backs only when due</label>
+        <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> After I save a call, open the next call</label>
+      </FilterBar>
       <div className="bd-grid">
         <div className="stack">
           <Panel title={'Queue · ' + Q.length} flush right={<span className="muted" style={{ fontSize: 12 }}>{d.today} call{d.today === 1 ? '' : 's'} today</span>}>
@@ -40,7 +47,7 @@ export default function Dialer({ head, onGo }) {
                 <span className="cm-n">{i + 1}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="b">{x.name}</div>
-                  <div className="muted" style={{ fontSize: 11.5 }}>{x.due ? 'Call back is due' : x.status_label} · {x.state}</div>
+                  <div className="muted" style={{ fontSize: 11.5 }}>{x.due ? 'Call back is due' : x.status_label} · {x.state} · {localInfo(x.state).t} {localInfo(x.state).z}</div>
                 </div>
                 {done.includes(x.lead_id) && <Pill tone="green">Called</Pill>}
               </div>
@@ -79,9 +86,11 @@ export default function Dialer({ head, onGo }) {
           if (v.out === 'callback' && !v.cb) return 'Choose when to call back.'
           await apiPost('/api/leads/dialer', { lead: logging.lead_id, outcome: v.out, minutes: Math.round(+v.mins) || 0, notes: v.notes.trim(), callback_at: v.out === 'callback' ? new Date(v.cb).toISOString() : undefined })
           toast('Call saved', 'phone')
+          const next = Q.find(x => x.lead_id !== logging.lead_id && !done.includes(x.lead_id) && canDial(x.phone))
           setDone(x => [...x, logging.lead_id])
           setSel(null)
           load()
+          if (auto && next) { setSel(next.lead_id); window.location.href = telHref(next.phone) }
         }}>
           <Field label="Outcome">
             <select className="inp" name="out" value={outcome} onChange={e => setOutcome(e.target.value)}>

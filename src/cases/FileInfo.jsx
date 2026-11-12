@@ -61,6 +61,19 @@ function NoModal({ info, onClose, onSaved, id }) {
   )
 }
 
+function KindModal({ info, onClose, onSaved, id }) {
+  return (
+    <Modal title="Regular return or amendment" submit="Save" onClose={onClose} onSubmit={async v => {
+      const r = await apiPost(`/api/cases/${id}/file-info`, { return_kind: v.kind, extension_filed: v.ext === true })
+      toast('Return details saved', 'check')
+      onSaved(r)
+    }}>
+      <Field label="This file is"><select className="inp" name="kind" defaultValue={info.return_kind}><option value="REG">A regular return</option><option value="AMD">An amendment of an earlier return</option></select></Field>
+      <label style={{ fontSize: 13 }}><input type="checkbox" name="ext" defaultChecked={info.extension_filed} /> Extension (Form 4868) filed for this client</label>
+    </Modal>
+  )
+}
+
 function OldModal({ info, onClose, onSaved, id }) {
   return (
     <Modal title="Old file numbers" submit="Save" onClose={onClose} onSubmit={async v => {
@@ -103,6 +116,7 @@ export default function FileInfoPanel({ k, onGo, onChanged }) {
       )}
       <div className="kv" style={{ marginTop: 8 }}>
         <div className="row sb"><span className="muted">File type</span><span style={{ textAlign: 'right' }}>{none ? <span className="muted">Not set</span> : info.file_types.join(', ')}{info.can_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('type')}>{none ? 'Set' : 'Edit'}</a></>}</span></div>
+        <div className="row sb"><span className="muted">Return</span><span style={{ textAlign: 'right' }}>{info.return_kind === 'AMD' ? 'Amendment' : 'Regular'}{info.extension_filed ? ' · extension filed' : ''}{info.can_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('kind')}>Edit</a></>}</span></div>
         {info.file_no && <div className="row sb"><span className="muted">File no</span><span className="mono b" style={{ textAlign: 'right' }}>{info.file_no}{info.can_edit_numbers && <> <a className="lnk" style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 400 }} onClick={() => setDialog('no')}>Correct</a></>}</span></div>}
         <div className="row sb"><span className="muted">Last year’s file no</span><span className="mono" style={{ fontSize: 12.5, textAlign: 'right' }}>{info.previous ? <>{info.previous.fileNo} <span className="muted">({info.previous.year})</span>{info.previous.caseId && <> <a className="lnk" style={{ fontFamily: 'inherit' }} onClick={() => onGo('case/' + info.previous.caseId)}>Open</a></>}</> : '—'}</span></div>
         {info.can_edit_numbers && <div className="row sb"><span className="muted">Earlier file numbers</span><span style={{ fontSize: 12.5, textAlign: 'right' }}>{info.old_file_nos.length ? info.old_file_nos.length + ' linked' : 'None'} <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('old')}>{info.old_file_nos.length ? 'Edit' : 'Add'}</a></span></div>}
@@ -121,6 +135,7 @@ export default function FileInfoPanel({ k, onGo, onChanged }) {
         </div>
       )}
       {dialog === 'type' && <TypeModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={saved} />}
+      {dialog === 'kind' && <KindModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={saved} />}
       {dialog === 'no' && <NoModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={r => { saved(r); window.dispatchEvent(new Event('tx:case-changed')) }} />}
       {dialog === 'old' && <OldModal info={info} id={k.id} onClose={() => setDialog(null)} onSaved={saved} />}
     </>

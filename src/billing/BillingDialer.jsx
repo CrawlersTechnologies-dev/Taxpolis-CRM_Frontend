@@ -19,6 +19,7 @@ export default function BillingDialer({ head, onGo }) {
   const [sel, setSel] = useState(null)
   const [logging, setLogging] = useState(null)
   const [done, setDone] = useState([])
+  const [auto, setAuto] = useState(false) // after saving a call, open the next client's call prompt
   const load = useCallback(() => apiGet('/api/billing/dialer?set=' + filter).then(setD, setError), [filter])
   useEffect(() => { load() }, [load])
 
@@ -31,7 +32,9 @@ export default function BillingDialer({ head, onGo }) {
   return (
     <>
       {head()}
-      <FilterBar value={filter} onValue={f => { setFilter(f); setSel(null) }} chips={SETS.map(([f, l]) => [f, l, d.counts[f]])} />
+      <FilterBar value={filter} onValue={f => { setFilter(f); setSel(null) }} chips={SETS.map(([f, l]) => [f, l, d.counts[f]])}>
+        <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Auto-call next: after I save a call, open the next call</label>
+      </FilterBar>
       <div className="bd-grid">
         <div className="stack">
           <Panel title={'Queue · ' + Q.length} flush>
@@ -87,9 +90,11 @@ export default function BillingDialer({ head, onGo }) {
         <Modal title={'Log the call · ' + logging.name} submit="Save call" onClose={() => setLogging(null)} onSubmit={async v => {
           await apiPost('/api/billing/dialer', { case: logging.case_id, outcome: v.out, notes: v.notes.trim(), duration: Math.round(+v.mins * 60) || 0 })
           toast('Call saved', 'phone')
+          const next = Q.find(x => x.case_id !== logging.case_id && !done.includes(x.case_id) && canDial(x.phone))
           setDone(x => [...x, logging.case_id])
           setSel(null)
           load()
+          if (auto && next) { setSel(next.case_id); window.location.href = telHref(next.phone) }
         }}>
           <Field label="Outcome"><select className="inp" name="out" defaultValue={d.outcomes[0]}>{d.outcomes.map(o => <option key={o}>{o}</option>)}</select></Field>
           <Field label="Minutes on the call (optional)"><input className="inp" type="number" min="0" step="1" name="mins" /></Field>

@@ -3,7 +3,7 @@ import { apiGet } from '../api'
 import { Kpis } from '../parts'
 import { Empty, Panel, ago } from '../ui'
 
-const RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['all', 'All time']]
+const RANGES = [['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['all', 'All time']]
 
 function Bars({ rows, value = r => r.n, label = r => r.label }) {
   const max = Math.max(1, ...rows.map(value))
@@ -35,7 +35,9 @@ export default function Analytics({ head }) {
         <div className="chips">{RANGES.map(([v, l]) => <button key={v} className={'chip' + (range === v ? ' on' : '')} onClick={() => setRange(v)}>{l}</button>)}</div>
         {d.all_scope && <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Agent" value={agent} onChange={e => setAgent(e.target.value)}><option value="">All agents</option>{d.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}
       </div>
-      <Kpis items={[{ l: 'Calls', v: k.calls, d: rate }, { l: 'Interested', v: k.interested }, { l: 'Talk time', v: k.minutes + ' min' }, { l: 'New leads', v: k.leads, d: k.clients + ' became clients' }]} />
+      <Kpis items={[{ l: 'Total calls made', v: k.calls, d: k.calls ? `${k.connected} connected · ${rate}` : '' }, { l: 'Links shared', v: k.links, d: k.leads ? Math.round(k.links / k.leads * 100) + '% of leads' : '' },
+        { l: 'Leads handled', v: k.handled, d: k.interested + ' interested' }, { l: 'Talk time', v: k.minutes + ' min', d: k.calls ? 'avg ' + (k.minutes / k.calls).toFixed(1) + ' min per call' : '' },
+        { l: 'New leads', v: k.leads, d: k.clients + ' became clients' }]} />
       <div className="grid g21" style={{ alignItems: 'start' }}>
         <div className="stack">
           <Panel title="Calls per day"><Bars rows={d.per_day} value={r => r.n} label={r => new Date(r.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} /></Panel>
@@ -50,7 +52,11 @@ export default function Analytics({ head }) {
         </div>
         <div className="stack">
           <Panel title={'Call outcomes · ' + name}>{k.calls ? <Bars rows={d.outcomes} /> : <Empty title="No calls yet" />}</Panel>
-          <Panel title={'Lead funnel · ' + name}><Bars rows={d.funnel} /></Panel>
+          <Panel title={'Lead funnel · ' + name}>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Leads assigned in this period and how far they got.</div>
+            <Bars rows={d.pipeline} />
+          </Panel>
+          <Panel title={'Lead status · ' + name}><Bars rows={d.funnel} /></Panel>
         </div>
       </div>
       {d.all_scope && !agent && d.agents.length > 0 && (

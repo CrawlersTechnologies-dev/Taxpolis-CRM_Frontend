@@ -39,6 +39,34 @@ export default function Referrals({ head, onGo }) {
           )) : <Empty title="No referrals yet">Share a client’s link and friends who sign up appear here.</Empty>}
         </Panel>
       </div>
+      <div className="grid g21" style={{ alignItems: 'start', marginTop: 16 }}>
+        <div className="stack">
+          <Panel flush title="Friends I added">
+            {d.added.length ? d.added.map(f => (
+              <div key={f.lead_id} className="row sb" style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
+                <span><a className="lnk" onClick={() => onGo('lead/' + f.lead_id)}>{f.name}</a><div className="muted" style={{ fontSize: 11.5 }}>referred by {f.by}{f.via ? ' · ' + f.via : ''} · {ago(f.at)}</div></span>
+                <span className="muted" style={{ fontSize: 12 }}>{f.status}</span>
+              </div>
+            )) : <Empty title="None yet">Friends you add with “Add referred lead” show here.</Empty>}
+          </Panel>
+          <Panel flush title="Referred leads">
+            {d.referred.length ? (
+              <div className="tw"><table className="t dense">
+                <thead><tr><th>Lead</th><th>Referred by</th><th>Agent</th><th>Status</th></tr></thead>
+                <tbody>{d.referred.map(f => <tr key={f.lead_id}><td><a className="lnk" onClick={() => onGo('lead/' + f.lead_id)}>{f.name}</a><div className="muted mono" style={{ fontSize: 11 }}>{f.lead_id} · {ago(f.at)}</div></td><td>{f.by}</td><td>{f.agent || '—'}</td><td>{f.status}</td></tr>)}</tbody>
+              </table></div>
+            ) : <Empty title="No referred leads yet" />}
+          </Panel>
+        </div>
+        <Panel flush title="Agent leaderboard">
+          {d.by_agent.length ? (
+            <div className="tw"><table className="t dense">
+              <thead><tr><th>Agent</th><th className="r">Friends</th><th className="r">Became clients</th></tr></thead>
+              <tbody>{d.by_agent.map(a => <tr key={a.name}><td>{a.name}</td><td className="r num">{a.friends}</td><td className="r num">{a.won}</td></tr>)}</tbody>
+            </table></div>
+          ) : <Empty title="No referrals yet" />}
+        </Panel>
+      </div>
     </>
   )
 }

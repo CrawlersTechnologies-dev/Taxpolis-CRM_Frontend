@@ -13,6 +13,8 @@ export default function CaseTracker({ head, me, onGo }) {
   const { mine } = useCases(me)
   const [filter, setFilter] = useState('open')
   const [q, setQ] = useState('')
+  const [ft, setFt] = useState('') // file type
+  const [who, setWho] = useState('') // returning or new client
   const K = mine.filter(k => k.status !== 'link_shared')
   const waiting = mine.length - K.length
   const test = {
@@ -21,9 +23,11 @@ export default function CaseTracker({ head, me, onGo }) {
     billing: k => ST[k.status].owner === 'billing', support: k => ['esign', 'filed'].includes(k.status), closed: k => k.status === 'closed',
   }
   const text = q.trim().toLowerCase()
-  const rows = K.filter(test[filter]).filter(k => !text || `${k.clientName} ${k.email} ${k.phone} ${k.id} ${k.fileNo || ''} ${(k.oldFileNos || []).join(' ')} ${k.leadId}`.toLowerCase().includes(text))
+  const types = [...new Set(K.flatMap(k => k.fileTypes || []))].sort()
+  const returning = k => (k.oldFileNos || []).length > 0
+  const rows = K.filter(test[filter]).filter(k => (!ft || (ft === '__none' ? !(k.fileTypes || []).length : (k.fileTypes || []).includes(ft))) && (!who || (who === 'ret' ? returning(k) : !returning(k)))).filter(k => !text || `${k.clientName} ${k.email} ${k.phone} ${k.id} ${k.fileNo || ''} ${(k.oldFileNos || []).join(' ')} ${k.leadId}`.toLowerCase().includes(text))
     .sort((a, b) => a.statusSince - b.statusSince)
-  const pg = usePaged(rows, [filter, q])
+  const pg = usePaged(rows, [filter, q, ft, who])
   const counts = STEPS.slice(2, 10).map((s, i) => [s, K.filter(k => ST[k.status].step === i + 2).length])
 
   return (
@@ -40,7 +44,10 @@ export default function CaseTracker({ head, me, onGo }) {
         ))}
       </div>
       <FilterBar q={q} onQ={setQ} placeholder="Search name, email, phone, file no, old file no or lead ID" value={filter} onValue={setFilter}
-        chips={FILTERS.map(([k, l]) => [k, l, K.filter(test[k]).length])} />
+        chips={FILTERS.map(([k, l]) => [k, l, K.filter(test[k]).length])}>
+        <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="File type" value={ft} onChange={e => setFt(e.target.value)}><option value="">All file types</option>{types.map(t => <option key={t}>{t}</option>)}<option value="__none">File type not set</option></select>
+        <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Client" value={who} onChange={e => setWho(e.target.value)}><option value="">All clients</option><option value="ret">↺ Returning ({K.filter(returning).length})</option><option value="new">New clients ({K.filter(k => !returning(k)).length})</option></select>
+      </FilterBar>
       <CaseTable me={me} rows={pg.rows} onGo={onGo} empty={filter === 'mine' ? 'Nothing needs your action right now.' : 'No cases here'}
         extra={[
           { h: 'Documents', cell: k => <span className="num">{docsOk(k) || docsUp(k)}/{k.docs.length}</span> },
