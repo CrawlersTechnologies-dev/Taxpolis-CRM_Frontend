@@ -125,17 +125,33 @@ export function ShareLinkModal({ caseId, link, replaced, onClose }) {
   )
 }
 
-// Makes a fresh link for a case that already exists ("Share link again"), then shows the share window.
+// "Share link again". The server keeps only a hash of each link, so the earlier link cannot be shown again: sharing again means making a new
+// link, and the earlier one stops working. If a live link exists, say so first and let the person choose. With nothing live there is nothing to replace.
 export function ReshareLink({ caseId, onClose }) {
   const [link, setLink] = useState(null)
+  const [current, setCurrent] = useState(null) // the live link that a new one would stop
   const [error, setError] = useState('')
   const started = useRef(false)
+  const make = () => apiPost(`/api/cases/${caseId}/doc-link`, {}).then(setLink, e => setError(e.message))
   useEffect(() => {
     if (started.current) return
     started.current = true
-    apiPost(`/api/cases/${caseId}/doc-link`, {}).then(setLink, e => setError(e.message))
+    apiGet(`/api/cases/${caseId}/doc-link`).then(s => { if (s.exists && s.live) setCurrent(s); else make() }, e => setError(e.message))
   }, [caseId])
-  if (link) return <ShareLinkModal caseId={caseId} link={link} replaced onClose={onClose} />
+  if (link) return <ShareLinkModal caseId={caseId} link={link} replaced={!!current} onClose={onClose} />
+  if (current && !error) {
+    return (
+      <Modal title="Make a new upload link?" submit="Make a new link" danger onClose={onClose} onSubmit={async () => { await make(); return false }}>
+        <div className="fg2" style={{ fontSize: 13 }}>
+          The client already has a live link, made {fdt(current.created_at)}
+          {current.opens > 0 ? ` and opened ${current.opens} time${current.opens === 1 ? '' : 's'} (last ${fdt(current.last_opened_at)})` : ' and not opened yet'}.
+          {current.shares?.length > 0 && <> It was sent by {current.shares.join(' · ')}.</>}
+        </div>
+        <Note icon="alert" tone="warn">A link can only be shown once, when it is made, so it cannot be shown again. A <b>new link stops the old one at once</b>: if the client has already opened the old link or is part-way through uploading, they will need the new one.</Note>
+        <div className="muted" style={{ fontSize: 12 }}>Only make a new link if you need to send it again, or the client lost the first one. Otherwise close this and ask them to use the link they have.</div>
+      </Modal>
+    )
+  }
   return (
     <Modal title="Share link again" submit="Close" onClose={onClose} onSubmit={() => {}}>
       {error ? <Note icon="alert" tone="bad">{error}</Note> : <div className="skel" style={{ height: 90 }} />}
