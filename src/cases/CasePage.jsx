@@ -350,6 +350,7 @@ function Returned({ k, run, by }) {
 function ProcessReview({ k, run, by }) {
   const pend = k.docs.filter(d => d.status === 'uploaded' || d.status === 'missing').length
   const rej = k.docs.filter(d => d.status === 'rejected').length
+  const up = k.docs.filter(d => d.status === 'uploaded').length // uploaded and waiting: these can be approved in one go
   const [pi, setPi] = useState(false)
   const [tally, setTally] = useState(false)
   const [cpaList, setCpaList] = useState(CPAS)
@@ -386,6 +387,7 @@ function ProcessReview({ k, run, by }) {
           <div key={l}><div className={t} style={{ fontSize: 12, fontWeight: 600 }}>{l}</div><div className="b num" style={{ fontSize: 18 }}>{v}</div></div>
         ))}
       </div>
+      {up > 0 && <button className="btn pri" style={{ width: '100%', marginBottom: 12 }} onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/docs/approve-all`), fn: x => flow.approveAll(x) }, `${up} document${up === 1 ? '' : 's'} approved`)}><Icon name="check" style={{ width: 14, height: 14 }} />Approve all {up} uploaded document{up === 1 ? '' : 's'}</button>}
       {!rej && <>
         <div className="vchk">
           <div className="t">Verify before moving to CPA</div>
@@ -415,7 +417,7 @@ function ProcessReview({ k, run, by }) {
               }, 'Verified and moved to CPA')
             }}>Approve &amp; move to CPA</button>
           </div>
-          {pend > 0 && <span className="muted" style={{ fontSize: 12 }}>Approve every document first, or <a className="lnk" onClick={() => run({ api: () => apiPost(`/api/cases/${k.id}/docs/approve-all`), fn: x => flow.approveAll(x) })}>approve all {pend}</a>.</span>}
+          {pend > 0 && <span className="muted" style={{ fontSize: 12 }}>{up > 0 ? 'Approve the documents first (use Approve all above).' : `${pend} document${pend === 1 ? ' is' : 's are'} still missing from the client.`}</span>}
         </Field>
       </>}
       <Field label="Return to agent with remarks"><textarea className="inp" placeholder="What needs to be corrected?" value={remarks} onChange={e => { setRemarks(e.target.value); setRemarksTyped(true) }} /></Field>
