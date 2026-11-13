@@ -63,7 +63,7 @@ export default function Conversations({ head, id }) {
           : !detail ? <div className="wa-main"><div className="skel" style={{ height: 400, margin: 16 }} /></div>
             : detail.error ? <div className="wa-main"><Empty title="Not available">{detail.error}</Empty></div>
               : <Main key={detail.lead.lead_id} d={detail} onSent={() => { loadDetail(); loadList() }} />}
-        {detail && !detail.error && <Side d={detail} />}
+        {detail && !detail.error && <Side d={detail} onChanged={() => { loadDetail(); loadList() }} />}
       </div>
       {adding && <NewConversation onClose={() => setAdding(false)} onPick={leadId => { setSel(leadId); setQ(''); setChan('') }} />}
     </>
@@ -163,7 +163,36 @@ function Main({ d, onSent }) {
   )
 }
 
-function Side({ d }) {
+// Test tool (Owner, simulator mode only): pretend the client just replied by text, to try the inbox and the STOP rule.
+function Simulator({ d, onChanged }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async body => {
+    if (!body.trim() || busy) return
+    setBusy(true)
+    try {
+      const r = await apiPost('/api/telephony/simulate/sms', { lead_id: d.lead.lead_id, body })
+      toast(r.result === 'opted_out' ? 'The client replied STOP: texts are now off' : r.result === 'opted_in' ? 'The client replied START: texts are back on' : 'Pretend reply saved', 'check')
+      setText(''); onChanged()
+    } catch (e) { toast(e.message, 'alert') }
+    setBusy(false)
+  }
+  return (
+    <>
+      <div className="hr" />
+      <div className="sub-h">Simulator <Pill tone="amber">Test only</Pill></div>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Pretend {d.lead.name.split(' ')[0]} texted you back. Nothing real is sent.</div>
+      <input className="inp" aria-label="Pretend reply" placeholder="e.g. I will upload today" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') go(text) }} />
+      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+        <button className="btn xs pri" disabled={busy || !text.trim()} onClick={() => go(text)}>Receive reply</button>
+        <button className="btn xs" disabled={busy} onClick={() => go('STOP')}>Reply STOP</button>
+        <button className="btn xs" disabled={busy} onClick={() => go('START')}>Reply START</button>
+      </div>
+    </>
+  )
+}
+
+function Side({ d, onChanged }) {
   const l = d.lead
   return (
     <div className="wa-side">
@@ -186,6 +215,7 @@ function Side({ d }) {
       </div>
       <div className="hr" />
       <div className="muted" style={{ fontSize: 12 }}>Calls will appear on this timeline when the dialer is connected.</div>
+      {d.simulator && <Simulator d={d} onChanged={onChanged} />}
       {!d.can_send && <Panel><div className="muted" style={{ fontSize: 12 }}>You can read this conversation but not send.</div></Panel>}
     </div>
   )
