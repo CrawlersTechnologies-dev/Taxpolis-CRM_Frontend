@@ -506,18 +506,15 @@ function Quote({ k, run, by }) {
 function ClientCopy({ k, run, onClose }) {
   const cur = k.quote.client
   const [lines, setLines] = useState((cur?.lines || k.quote.lines).map(l => ({ ...l })))
-  const [fromRefund, setFromRefund] = useState(!!cur?.fromRefund)
   const total = k.quote.lines.reduce((a, l) => a + l.amt, 0)
   const sum = lines.reduce((a, l) => a + (+l.amt || 0), 0)
   const set = (i, p) => setLines(ls => ls.map((x, n) => (n === i ? { ...x, ...p } : x)))
-  const taxpolis = 'Taxpolis fee (deducted from refund)'
   return (
     <Modal title={'Edit fee for the client · ' + k.clientName} wide submit="Save client version" onClose={onClose} onSubmit={async v => {
       if (Math.abs(sum - total) > 0.005) return `The lines add up to ${money(sum, 1)} but the CPA’s fee is ${money(total, 1)}.`
-      await run({ api: () => apiPost(`/api/cases/${k.id}/client-copy`, { lines: lines.map(l => ({ svc: l.svc, amt: +l.amt })), note: v.note, from_refund: fromRefund }) }, 'Client version saved')
+      await run({ api: () => apiPost(`/api/cases/${k.id}/client-copy`, { lines: lines.map(l => ({ svc: l.svc, amt: +l.amt })), note: v.note, from_refund: false }) }, 'Client version saved')
     }}>
       <div className="fg2" style={{ fontSize: 12.5, marginBottom: 8 }}>This is the version the client sees on their invoice. The CPA’s fee ({money(total, 1)}) stays as it is and is shown on the case beside yours, with what you changed. You can reword and split it; the total must match.</div>
-      <label style={{ display: 'block', marginBottom: 8 }}><input type="checkbox" checked={fromRefund} onChange={e => { setFromRefund(e.target.checked); if (e.target.checked && !lines.some(l => l.svc === taxpolis)) set(0, { svc: taxpolis }) }} /> The Taxpolis fee is taken from the client’s refund</label>
       {lines.map((l, i) => (
         <div className="row" key={i} style={{ flexWrap: 'nowrap', marginBottom: 6 }}>
           <input className="inp" value={l.svc} onChange={e => set(i, { svc: e.target.value })} aria-label="Description" />
@@ -527,7 +524,7 @@ function ClientCopy({ k, run, onClose }) {
       ))}
       <div className="row sb"><button type="button" className="btn xs ghost" onClick={() => setLines([...lines, { svc: '', amt: '' }])}><Icon name="plus" />Add line</button>
         <b className={'num' + (Math.abs(sum - total) > 0.005 ? ' bad' : '')}>Total {money(sum, 1)} {Math.abs(sum - total) > 0.005 ? `· must be ${money(total, 1)}` : ''}</b></div>
-      <Field label="Note for the client (optional)"><textarea className="inp" name="note" defaultValue={cur?.note || ''} placeholder="e.g. Our fee will be deducted from your refund; you receive the rest." /></Field>
+      <Field label="Note for the client (optional)"><textarea className="inp" name="note" defaultValue={cur?.note || ''} placeholder="Anything the client should know about this invoice." /></Field>
     </Modal>
   )
 }
