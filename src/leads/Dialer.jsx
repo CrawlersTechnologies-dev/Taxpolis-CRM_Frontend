@@ -3,6 +3,7 @@ import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
 import { FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import Softphone from './Softphone.jsx'
 
 const digitsOf = phone => (phone || '').replace(/\D/g, '')
 const canDial = phone => digitsOf(phone).length >= 10 // a hidden number has too few digits
@@ -22,6 +23,19 @@ export default function Dialer({ head, onGo }) {
   const [dueOnly, setDueOnly] = useState(false) // call backs only when they are due
   const [manual, setManual] = useState('') // a number typed in by hand
   const [auto, setAuto] = useState(false) // open the next lead's call prompt after saving a call
+  const [softphone, setSoftphone] = useState(false) // the in-browser phone is connected (simulator for now)
+  const [phone, setPhone] = useState(null) // the call in progress on the in-browser phone
+  const [callMins, setCallMins] = useState('') // length of the call just made, to prefill the log
+  useEffect(() => { apiGet('/api/telephony/status').then(s => setSoftphone(!!s.softphone), () => {}) }, [])
+  const dial = async (lead, which) => {
+    try {
+      const c = await apiPost('/api/telephony/calls', { lead_id: lead.lead_id, which })
+      setPhone({ ...c, name: lead.name, lead, which })
+    } catch (e) { toast(e.message, 'alert') }
+  }
+  const dialBtn = (lead, which, label, primary) => (softphone
+    ? <button className={'btn' + (primary ? ' pri' : '')} disabled={!!phone && phone.id} onClick={() => dial(lead, which)}><Icon name="phone" />{label}</button>
+    : <a className={'btn' + (primary ? ' pri' : '')} href={telHref(which === 'alt' ? lead.alt_phone : lead.phone)}><Icon name="phone" />{label}</a>)
   const load = useCallback(() => apiGet('/api/leads/dialer?set=' + set).then(setD, setError), [set])
   useEffect(() => { load() }, [load])
 
@@ -87,8 +101,8 @@ export default function Dialer({ head, onGo }) {
               {k.notes && <div style={{ fontSize: 13, margin: '10px 0' }}>{k.notes}</div>}
               {k.last_call && <div className="muted" style={{ fontSize: 12 }}>Last call: {k.last_call.outcome} · {ago(k.last_call.at)} · {k.last_call.by}{k.last_call.notes ? ' · ' + k.last_call.notes : ''} ({k.calls} call{k.calls === 1 ? '' : 's'} so far)</div>}
               <div className="btns" style={{ marginTop: 16 }}>
-                {canDial(k.phone) ? <a className="btn pri" href={telHref(k.phone)}><Icon name="phone" />{canDial(k.alt_phone) ? 'Call main' : 'Call now'}</a> : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
-                {canDial(k.alt_phone) && <a className="btn" href={telHref(k.alt_phone)}><Icon name="phone" />Call alternate</a>}
+                {canDial(k.phone) ? dialBtn(k, 'main', canDial(k.alt_phone) ? 'Call main' : 'Call now', true) : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
+                {canDial(k.alt_phone) && dialBtn(k, 'alt', 'Call alternate', false)}
                 <button className="btn" onClick={() => { setSel(k.lead_id); setOutcome(''); setLogging(k) }}>Log the call</button>
                 <button className="btn ghost" onClick={() => setDone(x => [...x, k.lead_id])}>Skip</button>
                 <button className="btn ghost" onClick={() => onGo('lead/' + k.lead_id)}>Open lead</button>
@@ -97,6 +111,10 @@ export default function Dialer({ head, onGo }) {
           ) : <Panel><Empty title="Queue is empty">No leads to call in this list.</Empty></Panel>}
         </div>
       </div>
+      {phone && <Softphone call={phone} onClose={() => setPhone(null)} onLog={r => {
+        const l = phone.lead
+        setPhone(null); setSel(l.lead_id); setOutcome(r.status === 'no_answer' ? 'no_answer' : ''); setCallMins(r.minutes ? String(r.minutes) : ''); setLogging(l)
+      }} />}
       {logging && (
         <Modal title={'Log the call · ' + logging.name} submit="Save call" onClose={() => setLogging(null)} onSubmit={async v => {
           if (!v.out) return 'Pick the outcome of the call.'
@@ -105,6 +123,7 @@ export default function Dialer({ head, onGo }) {
           toast('Call saved', 'phone')
           const next = Q.find(x => x.lead_id !== logging.lead_id && !done.includes(x.lead_id) && canDial(x.phone))
           setDone(x => [...x, logging.lead_id])
+          setCallMins('')
           setSel(null)
           load()
           if (auto && next) { setSel(next.lead_id); window.location.href = telHref(next.phone) }
@@ -115,7 +134,7 @@ export default function Dialer({ head, onGo }) {
             </select>
           </Field>
           {outcome === 'callback' && <Field label="Call back at"><input className="inp" type="datetime-local" name="cb" defaultValue={inputTime(Date.now() + 86400000)} /></Field>}
-          <Field label="Minutes on the call (optional)"><input className="inp" type="number" min="0" max="240" step="1" name="mins" /></Field>
+          <Field label="Minutes on the call (optional)"><input className="inp" type="number" min="0" max="240" step="1" name="mins" defaultValue={callMins} /></Field>
           <Field label="Notes"><textarea className="inp" name="notes" placeholder="What did you discuss?" /></Field>
         </Modal>
       )}
