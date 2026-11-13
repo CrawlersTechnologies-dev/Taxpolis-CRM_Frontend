@@ -243,7 +243,7 @@ export default function Shell({ me, onSignOut }) {
         </aside>
         <div className={'scrim' + (sideOn ? ' on' : '')} onClick={() => setSideOn(false)} />
         <div className="main">
-          <TopBar me={me} current={current} title={isDetail ? detailTitle : ''} onGo={go} onMenu={() => setSideOn(true)}
+          <TopBar me={me} current={current} title={isDetail ? detailTitle : ''} onGo={go} onMenu={() => (window.matchMedia('(max-width: 900px)').matches ? setSideOn(true) : toggleMini())}
             onSearch={() => setPalOn(true)} onSignOut={onSignOut} />
           <div className="scroll" id="scroll">
             <main className="content">
@@ -268,7 +268,7 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
   }
   return (
     <header className="top">
-      <button className="burger" aria-label="Open menu" onClick={onMenu}>
+      <button className={'burger' + (me.role === 'client' ? ' always' : '')} aria-label={me.role === 'client' ? 'Show or hide the menu' : 'Open menu'} title={me.role === 'client' ? 'Menu' : undefined} onClick={onMenu}>
         <svg className="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       <div className="crumb">
