@@ -204,6 +204,13 @@ function Side({ d, onChanged }) {
         <div><div className="k">Email</div><div className="v"><span className="nocopy" style={{ fontSize: 12.5, wordBreak: 'break-all' }}>{l.email || '—'}</span></div></div>
         <div><div className="k">Consent</div><div className="v row gap4" style={{ flexWrap: 'wrap' }}>
           <Pill tone={l.consent.call ? 'green' : 'red'}>Call</Pill><Pill tone={l.consent.whatsapp ? 'green' : 'red'}>WhatsApp</Pill><Pill tone={l.consent.sms ? 'green' : 'red'}>SMS</Pill></div></div>
+        {l.sms_proof && (
+          <div><div className="k">Text proof</div><div className="v" style={{ fontSize: 12.5 }}>
+            {l.sms_proof.since
+              ? <>{l.sms_proof.on ? 'Agreed' : 'Turned off'} {new Date(l.sms_proof.since).toLocaleString()}{l.sms_proof.how ? ` · ${l.sms_proof.how.toLowerCase()}` : ''}{l.sms_proof.on && !l.sms_proof.proof && <span className="muted"> · by reply, no wording saved</span>}</>
+              : <span className="muted">{l.sms_proof.on ? 'On, but no saved proof yet' : 'Off'}</span>}
+          </div></div>
+        )}
       </div>
       <div className="hr" />
       <div className="sub-h">Channels</div>
