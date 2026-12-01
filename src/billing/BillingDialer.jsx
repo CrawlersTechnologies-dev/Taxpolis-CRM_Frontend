@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
 import { FilterBar } from '../parts'
+import { EstTable } from '../cases/Estimate.jsx'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const SETS = [['all', 'All'], ['est', 'Discuss estimate'], ['pay', 'Payment pending'], ['bank', 'Bank details']]
@@ -64,10 +65,11 @@ export default function BillingDialer({ head, onGo }) {
                 <Pill tone="blue">{k.status_label}</Pill>
               </div>
               <Note icon="phone" tone="blue"><b>Why call:</b> {k.why}</Note>
+              {k.tables?.length > 0 && <div className="est-grid" style={{ marginTop: 12 }}>{k.tables.map((t, i) => <EstTable key={i} t={t} />)}</div>}
               {k.lines.length > 0 && (
                 <div style={{ marginTop: 12 }}>
                   <div className="tw"><table className="t dense">
-                    <thead><tr><th>Estimate</th><th className="r">Amount</th></tr></thead>
+                    <thead><tr><th>{k.tables?.length ? 'Fee' : 'Estimate'}</th><th className="r">Amount</th></tr></thead>
                     <tbody>{k.lines.map(l => <tr key={l.svc}><td>{l.svc}</td><td className="r"><span className="num">{usd(l.amt)}</span></td></tr>)}</tbody>
                   </table></div>
                   <div className="row sb" style={{ marginTop: 10, fontSize: 13 }}><span className="muted">Filing fee</span><b>{usd(k.fee)}</b></div>

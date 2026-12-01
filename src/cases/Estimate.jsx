@@ -8,13 +8,13 @@ import { Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 const MAX = 6
 const HEADS = ['Tax planning estimation', 'Tax estimate', 'Amended return estimate', 'Prior year estimate', 'Business return estimate', 'State return estimate']
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const fa = v => { v = +v || 0; const a = Math.abs(v); const s = Number.isInteger(a) ? money(a) : money(a, 1); return v < 0 ? '(' + s + ')' : s }
-const total = t => t.rows.reduce((a, r) => a + (+r.a || 0), 0)
-const totLbl = v => (v < 0 ? 'Total Due' : 'Total Refund')
+export const fa = v => { v = +v || 0; const a = Math.abs(v); const s = Number.isInteger(a) ? money(a) : money(a, 1); return v < 0 ? '(' + s + ')' : s }
+export const total = t => t.rows.reduce((a, r) => a + (+r.a || 0), 0)
+export const totLbl = v => (v < 0 ? 'Total Due' : 'Total Refund')
 const headOf = t => t.head || HEADS[0]
-const fullHead = t => headOf(t) + (t.title ? ' – ' + t.title : '')
+export const fullHead = t => headOf(t) + (t.title ? ' – ' + t.title : '')
 
-function EstTable({ t }) {
+export function EstTable({ t }) {
   const T = total(t)
   return (
     <div className="est-t"><div className="h">{fullHead(t)}</div>
@@ -51,6 +51,20 @@ async function copyTable(v) {
 const CH = [['whatsapp', 'WhatsApp'], ['email', 'Email'], ['sms', 'Text (SMS)']]
 const latest = est => est.versions[est.versions.length - 1]
 const sentV = est => (est.sent.length ? est.sent[est.sent.length - 1].v : 0)
+
+// For lists (Billing): what the estimate comes to, whether the client has the latest version, and whether it still needs sending.
+export const needsSend = k => !!k.est?.versions.length && sentV(k.est) < latest(k.est).v
+export function EstimateCell({ k }) {
+  if (!k.est?.versions.length) return <span className="muted">—</span>
+  const v = latest(k.est), sum = v.tables.reduce((a, t) => a + total(t), 0)
+  return <><span className="num">{v.tables.length} est. · <b className={sum < 0 ? 'amt-neg' : ''}>{fa(sum)}</b></span>{k.est.versions.length > 1 && <div><Pill tone="amber">Revised v{v.v}</Pill></div>}</>
+}
+export function EstimateSentCell({ k }) {
+  if (!k.est?.versions.length) return k.invoice?.sharedAt ? <>Sent {fdt(k.invoice.sharedAt)}{k.invoice.channel && <div className="muted" style={{ fontSize: 11.5 }}>{k.invoice.channel}</div>}</> : <span className="muted">Not sent yet</span>
+  const v = latest(k.est), sv = sentV(k.est)
+  if (!sv) return <span className="muted">Not sent yet</span>
+  return sv >= v.v ? <>v{sv} sent<div className="muted" style={{ fontSize: 11.5 }}>{ago(k.est.sent[k.est.sent.length - 1].t)}</div></> : <span className="bad">v{sv} · resend v{v.v}</span>
+}
 
 // Billing sends the latest estimate: pick how, edit the message, send. The usual messaging rules apply (consent, no SSNs).
 function SendModal({ k, run, onClose }) {

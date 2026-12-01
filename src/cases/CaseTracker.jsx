@@ -52,8 +52,8 @@ export default function CaseTracker({ head, me, onGo }) {
         <CaseTable me={me} rows={all} onGo={onGo} empty={filter === 'mine' ? 'Nothing needs your action right now.' : 'No cases here'}
           extra={[
             { h: 'Documents', cell: k => <span className="num">{docsOk(k) || docsUp(k)}/{k.docs.length}</span> },
+            { h: 'Current fee', r: true, cell: k => (k.invoice ? <><span className="num">{money(invTotal(k))}</span><div className="muted" style={{ fontSize: 11 }}>{k.status === 'invoiced' ? 'not paid' : 'paid'}</div></> : k.quote ? <><span className="num">{money(quoteTotal(k))}</span><div className="muted" style={{ fontSize: 11 }}>CPA estimate</div></> : <span className="muted">—</span>) },
             ...(all.some(k => k.prevFee) ? [{ h: 'Previous fee', r: true, cell: k => (k.prevFee ? <><span className="num">{money(k.prevFee.amt)}</span><div className="muted" style={{ fontSize: 11 }}>{k.prevFee.src}</div></> : <span className="muted">—</span>) }] : []),
-            { h: 'Amount', r: true, cell: k => <span className="num">{k.invoice ? money(invTotal(k)) : k.quote ? <>{money(quoteTotal(k))} <span className="muted" style={{ fontSize: 11 }}>CPA</span></> : '—'}</span> },
           ]} />
       )}
       <PagerBar pg={pg} />

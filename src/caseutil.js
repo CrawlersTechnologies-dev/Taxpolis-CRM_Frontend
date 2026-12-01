@@ -9,13 +9,13 @@ export const ST = {
   submitted: { label: 'In process review', tone: 'violet', step: 3, owner: 'process' },
   returned: { label: 'Returned to agent', tone: 'red', step: 3, owner: 'agent' },
   resubmission: { label: 'Awaiting resubmission', tone: 'amber', step: 2, owner: 'client' },
-  cpa_review: { label: 'CPA review & quote', tone: 'blue', step: 4, owner: 'cpa' },
-  billing: { label: 'Billing review', tone: 'blue', step: 5, owner: 'billing' },
+  cpa_review: { label: 'CPA estimate', tone: 'blue', step: 4, owner: 'cpa' },
+  billing: { label: 'With Billing', tone: 'blue', step: 5, owner: 'billing' },
   invoiced: { label: 'Awaiting payment', tone: 'amber', step: 6, owner: 'client' },
   paid: { label: 'Payment received', tone: 'green', step: 6, owner: 'billing' },
-  in_progress: { label: 'Filing in progress', tone: 'blue', step: 7, owner: 'cpa' },
-  esign: { label: 'E-signature pending', tone: 'amber', step: 8, owner: 'support' },
-  verified: { label: 'Signature verified', tone: 'green', step: 9, owner: 'cpa' },
+  in_progress: { label: 'CPA preparing documents', tone: 'blue', step: 7, owner: 'cpa' },
+  esign: { label: 'Support · client signing', tone: 'amber', step: 8, owner: 'support' },
+  verified: { label: 'Signed · CPA to file', tone: 'green', step: 9, owner: 'cpa' },
   filed: { label: 'Filed · Support to inform client', tone: 'green', step: 10, owner: 'support' },
   closed: { label: 'Closed', tone: 'green', step: 11, owner: null },
 }
@@ -24,8 +24,8 @@ export const staffName = id => id || '—'
 
 export const OWNER_LBL = { agent: 'Agent', process: 'Process', cpa: 'CPA', billing: 'Billing', support: 'Support', client: 'Client' }
 const ROLE_OF = { agent: 'caller', process: 'process', cpa: 'cpa', billing: 'billing', support: 'support' }
-export const STEPS = ['Lead added', 'Agent contact', 'Documents', 'Process review', 'CPA quote', 'Billing invoice', 'Payment', 'CPA filing', 'E-signature', 'Filed', 'Closed']
-export const STEP_WHO = ['Owner', 'Agent', 'Client uploads', 'Process team', 'CPA', 'Billing team', 'Client pays', 'CPA', 'Support + client', 'Support', 'Support']
+export const STEPS = ['Lead', 'Agent call', 'Documents', 'Process', 'CPA estimate', 'Billing', 'Payment', 'CPA prepares', 'Client signs', 'CPA files', 'Closed']
+export const STEP_WHO = ['Owner', 'Agent', 'Client uploads', 'Process team', 'CPA', 'Billing team', 'Client pays', 'CPA', 'Support + client', 'CPA', 'Support']
 export const DOC_ST = { missing: ['Not uploaded', ''], uploaded: ['Uploaded', 'blue'], approved: ['Approved', 'green'], rejected: ['Needs correction', 'red'] }
 export const REFUND_ST = [['refund', 'Refund'], ['due_f', 'Due · Federal'], ['due_s', 'Due · State'], ['due_b', 'Due · Federal + State'], ['nil', 'Nil']]
 export const rsLabel = v => (REFUND_ST.find(x => x[0] === v) || [, '—'])[1]
