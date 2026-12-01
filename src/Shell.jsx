@@ -118,6 +118,13 @@ function Badge({ of, badges }) {
   return b ? <span className={'nav-badge ' + b[1]}>{b[0]}</span> : null
 }
 
+// A closed section (or the slim sidebar) shows the total of its items' counters, red if any of them is.
+function GroupBadge({ items, badges }) {
+  const found = items.map(i => badges[i.key]).filter(Boolean)
+  const n = found.reduce((a, b) => a + b[0], 0)
+  return n ? <span className={'nav-badge grp-b ' + (found.some(b => b[1] === 'red') ? 'red' : '')} title={n + ' waiting in this section'}>{n}</span> : null
+}
+
 // Detail pages belong to a list screen: "lead/MT-1000" lives under "leads".
 const DETAIL_OF = { lead: 'leads', case: 'cases', ticket: 'tickets', conversation: 'comms', employee: 'hremp' }
 const DETAIL_LABEL = { leads: 'Lead detail', cases: 'Case', tickets: 'Ticket', comms: 'Conversation', hremp: 'Employee' }
@@ -224,6 +231,7 @@ export default function Shell({ me, onSignOut }) {
                   <button className="grp-h" title={section.label} aria-expanded={open}
                     onClick={() => mini ? go(section.items[0].key) : toggleGroup(section)}>
                     <Icon name={section.icon} /><span>{section.label}</span>
+                    {(!open || mini) && <GroupBadge items={section.items} badges={badges} />}
                     <Icon name="chev" className="i chev" style={chevSmall} />
                   </button>
                   <div className="grp-items"><div>
