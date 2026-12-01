@@ -60,7 +60,7 @@ export default function Employees({ head, onGo }) {
   useEffect(() => { load() }, [load])
 
   if (error) return <>{head()}<Empty title="Couldn’t load employees">{error.message}</Empty></>
-  const actions = data && <button className="btn pri" disabled={!data.not_set_up.length} onClick={() => setAdding(true)}><Icon name="plus" />Set up employee</button>
+  const actions = data && <button className="btn pri" disabled={!data.not_set_up.length} onClick={() => setAdding(true)}><Icon name="plus" />Add employee</button>
   if (!data) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const text = q.toLowerCase()
   const rows = data.employees.filter(e => !text || `${e.name} ${e.designation} ${e.id}`.toLowerCase().includes(text))

@@ -30,7 +30,7 @@ export default function NewSignups({ head, onGo }) {
 
   return (
     <>
-      {head(<button className="btn" onClick={() => apiDownload('/api/admin/signups/export?' + qs({ ...f, page: '' }), 'taxpolis_new_signups.xlsx').then(() => toast('Exported · logged as an alert'), e => toast(e.message, 'alert'))}>Export (Excel)</button>)}
+      {head(<button className="btn" onClick={() => apiDownload('/api/admin/signups/export?' + qs({ ...f, page: '' }), 'taxpolis_new_signups.xlsx').then(() => toast('Exported · logged as an alert'), e => toast(e.message, 'alert'))}>Export to Excel</button>)}
       <Kpis items={[{ l: 'Sign-ups', v: d.kpis.all, d: 'in this period' }, { l: 'Not looked at', v: d.kpis.unseen }, { l: 'Unassigned', v: d.kpis.unassigned }, { l: 'Referred by a client', v: d.kpis.referred }, { l: 'Didn’t agree to be contacted', v: d.kpis.no_consent }]} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input className="inp" style={{ maxWidth: 260 }} placeholder="Search name, email, phone or lead ID" aria-label="Search" value={f.q} onChange={e => set({ q: e.target.value })} />
