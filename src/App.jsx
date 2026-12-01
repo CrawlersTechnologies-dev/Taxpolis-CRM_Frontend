@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { apiGet } from './api'
 import { clearToken, getToken } from './authToken'
 import AuthLayout from './AuthLayout.jsx'
 import SignIn from './SignIn.jsx'
 import UploadPage, { uploadToken } from './UploadPage.jsx'
-import Shell from './Shell.jsx'
+const Shell = lazy(() => import('./Shell.jsx')) // not needed on the sign-in page
 import { Toasts } from './ui'
 
 export default function App() {
@@ -41,7 +41,7 @@ function Main() {
   if (!token) return <SignIn />
   if (meError) return <AccessProblem error={meError} onSignOut={signOut} />
   if (!me) return <Splash />
-  return <Shell me={me} onSignOut={signOut} />
+  return <Suspense fallback={<div className="view" aria-busy="true"><div className="skel" style={{ height: 24, width: '40%', margin: 24 }} /></div>}><Shell me={me} onSignOut={signOut} /></Suspense>
 }
 
 function Splash() {

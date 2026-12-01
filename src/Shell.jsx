@@ -1,94 +1,101 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import { taxYear } from './util'
 import { installCopyGuard } from './copyGuard.js'
 import ErrorBoundary from './ErrorBoundary.jsx'
-import TeamAccounts from './admin/TeamAccounts.jsx'
-import Roles from './admin/Roles.jsx'
-import Tickets, { TicketPage } from './support/Tickets.jsx'
-import Templates from './support/Templates.jsx'
-import ESignatures from './support/ESignatures.jsx'
-import Conversations from './comms/Conversations.jsx'
-import TeamChat from './comms/TeamChat.jsx'
-import WhatsAppInbox from './support/WhatsAppInbox.jsx'
-import KnowledgeBase from './support/KnowledgeBase.jsx'
-import AuditLog from './compliance/AuditLog.jsx'
-import Warnings from './compliance/Warnings.jsx'
-import Incidents from './compliance/Incidents.jsx'
-import CallReview from './compliance/CallReview.jsx'
-import Archive from './compliance/Archive.jsx'
-import LeadWatch from './compliance/LeadWatch.jsx'
-import ResponseSla from './compliance/ResponseSla.jsx'
-import SignInMonitor from './compliance/SignInMonitor.jsx'
-import AgentActivity from './compliance/AgentActivity.jsx'
-import Overview from './compliance/Overview.jsx'
-import OwnerDashboard from './owner/OwnerDashboard.jsx'
-import DailyReport from './owner/DailyReport.jsx'
-import Scorecards from './owner/Scorecards.jsx'
-import { Health, Leaderboard, TeamReport } from './boards/Boards.jsx'
-import AllUpdates from './work/AllUpdates.jsx'
-import LoginAlerts from './admin/LoginAlerts.jsx'
-import Employees, { EmployeeProfile } from './hr/Employees.jsx'
-import MyAttendance from './hr/MyAttendance.jsx'
-import Breaks from './hr/Breaks.jsx'
-import LiveBoard from './hr/LiveBoard.jsx'
-import Leave from './hr/Leave.jsx'
-import Shifts from './hr/Shifts.jsx'
-import Payroll from './hr/Payroll.jsx'
-import Advances from './hr/Advances.jsx'
-import Appraisals from './hr/Appraisals.jsx'
-import Letters from './hr/Letters.jsx'
-import MyHr from './hr/MyHr.jsx'
-import HrOverview from './hr/Overview.jsx'
 import Security from './Security.jsx'
 import DevViewAs from './DevViewAs.jsx'
 import { ClockMenu, useSignOut } from './hr/clock.jsx'
-import ClientCase from './portal/ClientCase.jsx'
-import ClientDetails from './portal/ClientDetails.jsx'
-import ClientHelp from './portal/ClientHelp.jsx'
-import Dialer from './leads/Dialer.jsx'
-import Analytics from './leads/Analytics.jsx'
-import AgentReferrals from './leads/Referrals.jsx'
-import HomeScreen from './HomeScreen.jsx'
-import ImportScreen from './leads/ImportScreen.jsx'
-import LeadPage from './leads/LeadPage.jsx'
-import LeadsScreen from './leads/LeadsScreen.jsx'
-import CasePage from './cases/CasePage.jsx'
-import CaseTracker from './cases/CaseTracker.jsx'
-import Billing from './billing/Billing.jsx'
-import BillingLeads from './billing/BillingLeads.jsx'
-import ProcessLeads from './cases/ProcessLeads.jsx'
-import ReferralPayouts from './billing/ReferralPayouts.jsx'
-import BillingDialer from './billing/BillingDialer.jsx'
-import LeadIds from './admin/LeadIds.jsx'
-import QuickLinks from './admin/QuickLinks.jsx'
-import ReferralRules from './admin/ReferralRules.jsx'
-import FiledReturns from './cases/FiledReturns.jsx'
-import FiledArchive from './admin/FiledArchive.jsx'
-import CpaMove from './admin/CpaMove.jsx'
-import CpaFirms from './admin/CpaFirms.jsx'
-import DocFields from './admin/DocFields.jsx'
-import Visibility from './admin/Visibility.jsx'
-import IrsDues from './support/IrsDues.jsx'
-import NewSignups from './admin/NewSignups.jsx'
-import ClientActivity from './owner/ClientActivity.jsx'
-import ClientInbox from './portal/ClientInbox.jsx'
-import ClientReferrals from './portal/ClientReferrals.jsx'
-import ReferralLeads from './admin/ReferralLeads.jsx'
-import InhouseTickets from './inhouse/InhouseTickets.jsx'
-import Incentives from './hr/Incentives.jsx'
-import { TicketDialer, TicketLeads } from './support/TicketLeads.jsx'
-import PreviousYears from './portal/PreviousYears.jsx'
-import DocLinks from './admin/DocLinks.jsx'
-import MobileNumbers from './admin/MobileNumbers.jsx'
-import PortalControl from './admin/PortalControl.jsx'
-import SheetImport from './admin/SheetImport.jsx'
-import CommsMonitor from './compliance/CommsMonitor.jsx'
-import TaxTools from './portal/TaxTools.jsx'
-import Review from './cases/Review.jsx'
-import CpaDesk from './cases/CpaDesk.jsx'
-import CpaLeads from './cases/CpaLeads.jsx'
+
+// Each screen is loaded the first time it is opened, so signing in downloads only the shell and the screen you land on.
+const TeamAccounts = lazy(() => import('./admin/TeamAccounts.jsx'))
+const Roles = lazy(() => import('./admin/Roles.jsx'))
+const Tickets = lazy(() => import('./support/Tickets.jsx'))
+const TicketPage = lazy(() => import('./support/Tickets.jsx').then(m => ({ default: m.TicketPage })))
+const Templates = lazy(() => import('./support/Templates.jsx'))
+const ESignatures = lazy(() => import('./support/ESignatures.jsx'))
+const Conversations = lazy(() => import('./comms/Conversations.jsx'))
+const TeamChat = lazy(() => import('./comms/TeamChat.jsx'))
+const WhatsAppInbox = lazy(() => import('./support/WhatsAppInbox.jsx'))
+const KnowledgeBase = lazy(() => import('./support/KnowledgeBase.jsx'))
+const AuditLog = lazy(() => import('./compliance/AuditLog.jsx'))
+const Warnings = lazy(() => import('./compliance/Warnings.jsx'))
+const Incidents = lazy(() => import('./compliance/Incidents.jsx'))
+const CallReview = lazy(() => import('./compliance/CallReview.jsx'))
+const Archive = lazy(() => import('./compliance/Archive.jsx'))
+const LeadWatch = lazy(() => import('./compliance/LeadWatch.jsx'))
+const ResponseSla = lazy(() => import('./compliance/ResponseSla.jsx'))
+const SignInMonitor = lazy(() => import('./compliance/SignInMonitor.jsx'))
+const AgentActivity = lazy(() => import('./compliance/AgentActivity.jsx'))
+const Overview = lazy(() => import('./compliance/Overview.jsx'))
+const OwnerDashboard = lazy(() => import('./owner/OwnerDashboard.jsx'))
+const DailyReport = lazy(() => import('./owner/DailyReport.jsx'))
+const Scorecards = lazy(() => import('./owner/Scorecards.jsx'))
+const Health = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.Health })))
+const Leaderboard = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.Leaderboard })))
+const TeamReport = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.TeamReport })))
+const AllUpdates = lazy(() => import('./work/AllUpdates.jsx'))
+const LoginAlerts = lazy(() => import('./admin/LoginAlerts.jsx'))
+const Employees = lazy(() => import('./hr/Employees.jsx'))
+const EmployeeProfile = lazy(() => import('./hr/Employees.jsx').then(m => ({ default: m.EmployeeProfile })))
+const MyAttendance = lazy(() => import('./hr/MyAttendance.jsx'))
+const Breaks = lazy(() => import('./hr/Breaks.jsx'))
+const LiveBoard = lazy(() => import('./hr/LiveBoard.jsx'))
+const Leave = lazy(() => import('./hr/Leave.jsx'))
+const Shifts = lazy(() => import('./hr/Shifts.jsx'))
+const Payroll = lazy(() => import('./hr/Payroll.jsx'))
+const Advances = lazy(() => import('./hr/Advances.jsx'))
+const Appraisals = lazy(() => import('./hr/Appraisals.jsx'))
+const Letters = lazy(() => import('./hr/Letters.jsx'))
+const MyHr = lazy(() => import('./hr/MyHr.jsx'))
+const HrOverview = lazy(() => import('./hr/Overview.jsx'))
+const ClientCase = lazy(() => import('./portal/ClientCase.jsx'))
+const ClientDetails = lazy(() => import('./portal/ClientDetails.jsx'))
+const ClientHelp = lazy(() => import('./portal/ClientHelp.jsx'))
+const Dialer = lazy(() => import('./leads/Dialer.jsx'))
+const Analytics = lazy(() => import('./leads/Analytics.jsx'))
+const AgentReferrals = lazy(() => import('./leads/Referrals.jsx'))
+const HomeScreen = lazy(() => import('./HomeScreen.jsx'))
+const ImportScreen = lazy(() => import('./leads/ImportScreen.jsx'))
+const LeadPage = lazy(() => import('./leads/LeadPage.jsx'))
+const LeadsScreen = lazy(() => import('./leads/LeadsScreen.jsx'))
+const CasePage = lazy(() => import('./cases/CasePage.jsx'))
+const CaseTracker = lazy(() => import('./cases/CaseTracker.jsx'))
+const Billing = lazy(() => import('./billing/Billing.jsx'))
+const BillingLeads = lazy(() => import('./billing/BillingLeads.jsx'))
+const ProcessLeads = lazy(() => import('./cases/ProcessLeads.jsx'))
+const ReferralPayouts = lazy(() => import('./billing/ReferralPayouts.jsx'))
+const BillingDialer = lazy(() => import('./billing/BillingDialer.jsx'))
+const LeadIds = lazy(() => import('./admin/LeadIds.jsx'))
+const QuickLinks = lazy(() => import('./admin/QuickLinks.jsx'))
+const ReferralRules = lazy(() => import('./admin/ReferralRules.jsx'))
+const FiledReturns = lazy(() => import('./cases/FiledReturns.jsx'))
+const FiledArchive = lazy(() => import('./admin/FiledArchive.jsx'))
+const CpaMove = lazy(() => import('./admin/CpaMove.jsx'))
+const CpaFirms = lazy(() => import('./admin/CpaFirms.jsx'))
+const DocFields = lazy(() => import('./admin/DocFields.jsx'))
+const Visibility = lazy(() => import('./admin/Visibility.jsx'))
+const IrsDues = lazy(() => import('./support/IrsDues.jsx'))
+const NewSignups = lazy(() => import('./admin/NewSignups.jsx'))
+const ClientActivity = lazy(() => import('./owner/ClientActivity.jsx'))
+const ClientInbox = lazy(() => import('./portal/ClientInbox.jsx'))
+const ClientReferrals = lazy(() => import('./portal/ClientReferrals.jsx'))
+const ReferralLeads = lazy(() => import('./admin/ReferralLeads.jsx'))
+const InhouseTickets = lazy(() => import('./inhouse/InhouseTickets.jsx'))
+const Incentives = lazy(() => import('./hr/Incentives.jsx'))
+const TicketDialer = lazy(() => import('./support/TicketLeads.jsx').then(m => ({ default: m.TicketDialer })))
+const TicketLeads = lazy(() => import('./support/TicketLeads.jsx').then(m => ({ default: m.TicketLeads })))
+const PreviousYears = lazy(() => import('./portal/PreviousYears.jsx'))
+const DocLinks = lazy(() => import('./admin/DocLinks.jsx'))
+const MobileNumbers = lazy(() => import('./admin/MobileNumbers.jsx'))
+const PortalControl = lazy(() => import('./admin/PortalControl.jsx'))
+const SheetImport = lazy(() => import('./admin/SheetImport.jsx'))
+const CommsMonitor = lazy(() => import('./compliance/CommsMonitor.jsx'))
+const TaxTools = lazy(() => import('./portal/TaxTools.jsx'))
+const Review = lazy(() => import('./cases/Review.jsx'))
+const CpaDesk = lazy(() => import('./cases/CpaDesk.jsx'))
+const CpaLeads = lazy(() => import('./cases/CpaLeads.jsx'))
 
 // The prototype's app frame (.app): sidebar, top bar and the page area.
 // The sidebar comes from Django (/api/me), built from the person's role.
@@ -105,7 +112,7 @@ function useLive(path, initial, deps) {
     let alive = true
     const load = () => apiGet(path).then(d => { if (alive) setData(d) }, () => {})
     load()
-    const timer = setInterval(load, 60000)
+    const timer = setInterval(() => { if (!document.hidden) load() }, 60000) // nothing is fetched for a tab nobody is looking at
     window.addEventListener('tx:changed', load)
     return () => { alive = false; clearInterval(timer); window.removeEventListener('tx:changed', load) }
   }, deps)
@@ -362,7 +369,7 @@ function Bell({ onGo }) {
         {bell.unread > 0 && <button onClick={readAll}>Mark all read</button>}
       </div>
     </Dropdown>
-    {all && <AllUpdates onGo={onGo} onClose={() => { setAll(false); apiGet('/api/work/notifications').then(setBell, () => {}) }} />}
+    {all && <Suspense fallback={null}><AllUpdates onGo={onGo} onClose={() => { setAll(false); apiGet('/api/work/notifications').then(setBell, () => {}) }} /></Suspense>}
     </>
   )
 }
@@ -399,7 +406,7 @@ function Screen({ screen, me, onGo, onTitle, badges }) {
   const Built = detailId ? DETAIL[base] : (me.role === 'client' ? CLIENT_BUILT[screen] : (me.role === 'support' && SUPPORT_BUILT[screen]) || (me.role === 'billing' && BILLING_BUILT[screen]) || (me.role === 'process' && PROCESS_BUILT[screen]) || BUILT[screen])
   return (
     <div className="view">
-      {Built ? <Built head={head} me={me} onGo={onGo} id={detailId} screen={screen} onTitle={onTitle} /> : <>
+      {Built ? <Suspense fallback={<div aria-busy="true"><div className="skel" style={{ height: 24, width: '40%', marginBottom: 16 }} /><div className="skel" style={{ height: 160 }} /></div>}><Built head={head} me={me} onGo={onGo} id={detailId} screen={screen} onTitle={onTitle} /></Suspense> : <>
         {head()}
         <div className="panel">
           <div className="empty">
