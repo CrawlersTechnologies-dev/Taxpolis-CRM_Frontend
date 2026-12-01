@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiDownload, apiGet } from '../api'
+import { kmoney } from '../caseutil'
 import { Kpis } from '../parts'
 import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 
@@ -31,15 +32,19 @@ export default function OwnerDashboard({ head, onGo }) {
   return (
     <>
       {head(actions)}
-      <Kpis items={[{ l: 'Revenue this month', v: usd(d.revenue.month), d: `${usd(d.revenue.week)} this week` },
-        { l: 'Outstanding', v: usd(d.revenue.outstanding), d: `${d.revenue.outstanding_count} invoices · ${d.revenue.overdue} overdue` },
-        { l: 'Payments to confirm', v: d.revenue.to_confirm, d: 'Billing assigns the CPA' }]} />
-      <Kpis items={[{ l: 'Leads → cases', v: `${k.leads} → ${k.cases}`, d: `${k.conversion}% conversion` }, { l: 'Open cases', v: k.open_cases, d: `${k.overdue_cases} overdue` },
+      <div className="btns" style={{ marginBottom: 14 }}>
+        <button className="btn" onClick={() => onGo('teamrep')}><Icon name="chart" />Team report</button>
+        <button className="btn" onClick={() => onGo('health')}><Icon name="user" />Employee health</button>
+        <button className="btn" onClick={() => onGo('allboard')}><Icon name="star" />Leaderboards</button>
+        <button className="btn" onClick={() => onGo('cact')}><Icon name="eye" />Client activity</button>
+      </div>
+      <Kpis items={[{ l: 'Revenue this month', v: kmoney(d.revenue.month), d: 'month to date' },
+        { l: 'Outstanding invoices', v: kmoney(d.revenue.outstanding), d: `${d.revenue.outstanding_count} unpaid` },
+        { l: 'Leads → cases', v: `${k.leads} → ${k.cases}`, d: `${k.conversion}% conversion` },
+        { l: 'Open cases', v: k.open_cases, d: `${k.overdue_cases ? '▼ ' : ''}${k.overdue_cases} overdue`, t: k.overdue_cases ? 'down' : 'n' },
         { l: 'Tickets open', v: k.tickets_open }, { l: 'Avg cycle time', v: k.cycle_days != null ? k.cycle_days + ' d' : '—', d: 'link → closed' }]} />
-      <div className="grid g21">
-        <Panel title="Open cases by step" right={<button className="btn xs ghost" onClick={() => onGo('cases')}>Tracker</button>}>
-          {d.by_step.length ? <Bars rows={d.by_step.map(s => [s.label, s.n])} tone="warn" /> : <Empty title="No open cases" />}
-        </Panel>
+      <div className="grid g31">
+        <Panel title="Weekly revenue" right={<span className="muted" style={{ fontSize: 12 }}>Last 12 weeks · all payments</span>}><WeekChart weeks={d.revenue.chart} /></Panel>
         <Panel title="Exceptions needing you" right={<Pill tone={E.length ? 'red' : 'green'}>{E.length}</Pill>}>
           {E.length ? (
             <div className="list">
@@ -54,11 +59,10 @@ export default function OwnerDashboard({ head, onGo }) {
           ) : <Empty title="No exceptions">Everything is on track.</Empty>}
         </Panel>
       </div>
-      <Panel title="Money received per week" right={<span className="muted" style={{ fontSize: 12 }}>last 8 weeks · {usd(d.revenue.total)} in total</span>}>
-        {d.revenue.total > 0 ? <Bars rows={d.revenue.chart.map(w => [w.label, w.amount])} tone="ok" fmt={usd} /> : <Empty title="No payments yet">Payments appear here as Billing records them or clients pay by card.</Empty>}
-      </Panel>
-      <div style={{ height: 16 }} />
-      <div className="grid g2">
+      <div className="grid g3" style={{ marginTop: 16 }}>
+        <Panel title="Open cases by step" right={<button className="btn xs ghost" onClick={() => onGo('cases')}>Tracker</button>}>
+          {d.by_step.length ? <Bars rows={d.by_step.map(s => [s.label, s.n])} tone="warn" /> : <Empty title="No open cases" />}
+        </Panel>
         <Panel title="Cases opened by agent">{d.by_agent.length ? <Bars rows={d.by_agent.map(a => [a.name, a.n])} tone="ok" /> : <Empty title="No cases yet" />}</Panel>
         <Panel title="Leads">
           <div className="kv">{Object.entries(d.leads_split).map(([key, v]) => <div className="row sb" key={key}><span className="fg2">{key}</span><b className="num">{v}</b></div>)}</div>
@@ -66,5 +70,30 @@ export default function OwnerDashboard({ head, onGo }) {
         </Panel>
       </div>
     </>
+  )
+}
+
+// Twelve bars, one per week, the latest in the brand colour. Hover a bar for the exact amount.
+function WeekChart({ weeks }) {
+  const W = 640, H = 200, pl = 38, pb = 26, pt = 14
+  const max = Math.ceil(Math.max(...weeks.map(w => w.amount), 1000) / 2000) * 2000
+  const bw = (W - pl - 8) / weeks.length
+  const y = v => pt + (H - pt - pb) * (1 - v / max)
+  const tick = t => (t >= 1000 ? '$' + t / 1000 + 'k' : '$' + t)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Weekly revenue, last 12 weeks">
+      {[0, 1, 2, 3, 4].map(i => { const t = max / 4 * i; return <g key={i}><line x1={pl} x2={W - 4} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeDasharray={t ? '3 4' : undefined} />
+        <text x={pl - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{tick(t)}</text></g> })}
+      {weeks.map((w, i) => {
+        const x = pl + i * bw + bw * 0.18, bar = bw * 0.64, last = i === weeks.length - 1
+        return (
+          <g key={i}><title>{`Week of ${w.label}: ${usd(w.amount)}`}</title>
+            <rect x={x} y={y(w.amount)} width={bar} height={Math.max(0, y(0) - y(w.amount))} rx="4" fill={last ? 'var(--brand)' : 'var(--brand-line)'} />
+            {i % 2 === 1 && <text x={x + bar / 2} y={H - 8} textAnchor="middle" fontSize="10.5" fill="var(--muted)">{w.label}</text>}
+            {last && <text x={x + bar / 2} y={y(w.amount) - 6} textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--fg)">{kmoney(w.amount)}</text>}
+          </g>
+        )
+      })}
+    </svg>
   )
 }

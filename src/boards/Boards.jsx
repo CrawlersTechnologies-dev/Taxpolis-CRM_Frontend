@@ -165,3 +165,29 @@ export function Health({ head }) {
     </>
   )
 }
+
+// Owner → Leaderboards: the top three of every team for the period. "Open" goes to that team's full ranking.
+const OPEN_BOARD = { agents: 'lbag', billing: 'lbbil', process: 'lbproc', cpa: 'lbcpa', support: 'lbsup' }
+export function AllBoards({ head, onGo }) {
+  const [period, setPeriod] = useState('30')
+  const [d, setD] = useState(null)
+  const [error, setError] = useState(null)
+  useEffect(() => { setD(null); apiGet('/api/boards/all?period=' + period).then(setD, setError) }, [period])
+  if (error) return <>{head()}<Empty title="Leaderboards aren’t available">{error.message}</Empty></>
+  if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
+  return (
+    <>
+      {head()}
+      <div className="filt"><select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Period" value={d.period} onChange={e => setPeriod(e.target.value)}>{d.periods.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></div>
+      <div className="tb-grid">
+        {d.cards.map(c => (
+          <div className="tb-card" key={c.title}>
+            <h4>{c.title}<button className="btn xs ghost" onClick={() => onGo(OPEN_BOARD[c.team])}>Open</button></h4>
+            {c.rows.length ? c.rows.map((r, i) => <div className="r" key={r.name}><span>{MEDAL[i]} {r.name}</span><b className="num">{show(r.value, c.kind)}</b></div>) : <div className="muted" style={{ fontSize: 12.5 }}>No one yet</div>}
+            <div className="tb-top">{c.label}</div>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}

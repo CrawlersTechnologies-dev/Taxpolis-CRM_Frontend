@@ -34,6 +34,7 @@ const DailyReport = lazy(() => import('./owner/DailyReport.jsx'))
 const Scorecards = lazy(() => import('./owner/Scorecards.jsx'))
 const Health = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.Health })))
 const Leaderboard = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.Leaderboard })))
+const AllBoards = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.AllBoards })))
 const TeamReport = lazy(() => import('./boards/Boards.jsx').then(m => ({ default: m.TeamReport })))
 const AllUpdates = lazy(() => import('./work/AllUpdates.jsx'))
 const LoginAlerts = lazy(() => import('./admin/LoginAlerts.jsx'))
@@ -452,6 +453,7 @@ const BUILT = {
   analytics: Analytics,
   agrefs: AgentReferrals,
   health: Health,
+  allboard: AllBoards,
   lbag: Leaderboard,
   lbbil: Leaderboard,
   lbproc: Leaderboard,

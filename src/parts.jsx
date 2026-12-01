@@ -7,7 +7,7 @@ export function Kpis({ items }) {
       {items.map(k => (
         <div className="kpi" key={k.l}>
           <div className="l">{k.l}</div><div className="v">{k.v}</div>
-          {k.d && <div className="d n">{k.d}</div>}
+          {k.d && <div className={'d ' + (k.t || 'n')}>{k.d}</div>}
         </div>
       ))}
     </div>
