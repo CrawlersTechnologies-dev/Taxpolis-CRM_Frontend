@@ -23,6 +23,7 @@ export default function MyAttendance({ head, onGo }) {
 
   const onBreak = a.status === 'break'
   const clockedIn = a.clock_in && ['online', 'break', 'late'].includes(a.status)
+  const st = a.shift_done && !clockedIn ? ['Shift completed', 'green'] : ST[a.status]
   const b = a.break
   const d = new Date()
   const first = new Date(d.getFullYear(), d.getMonth(), 1)
@@ -48,11 +49,12 @@ export default function MyAttendance({ head, onGo }) {
       </div></div>
       <div className="grid g12">
         <Panel title={'Today · ' + d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}>
-          <div className="row sb"><span className="muted" style={{ fontSize: 12.5 }}>{clockedIn ? 'Clocked in ' + ftime(a.clock_in) : 'Not clocked in'}</span><Pill tone={ST[a.status][1]}>{ST[a.status][0]}</Pill></div>
+          <div className="row sb"><span className="muted" style={{ fontSize: 12.5 }}>{clockedIn ? 'Clocked in ' + ftime(a.clock_in) : a.shift_done ? 'Clocked out for today' : 'Not clocked in'}</span><Pill tone={st[1]}>{st[0]}</Pill></div>
           <div className="big mono" style={{ fontSize: 38, margin: '8px 0' }}>{hms(workedSeconds(a))}</div>
           <div className="muted" style={{ fontSize: 12, marginBottom: 14 }}>worked today{a.break_minutes ? ` · ${a.break_minutes}m on break` : ''}</div>
           <div className="btns">
-            {!clockedIn ? <button className="btn pri" onClick={() => act('clock-in', null, 'Clocked in')}>Clock in</button>
+            {!clockedIn ? (a.shift_done ? <span className="muted" style={{ fontSize: 13 }}>Today’s shift is complete. See you at your next shift.</span>
+              : <button className="btn pri" onClick={() => act('clock-in', null, 'Clocked in')}>Clock in</button>)
               : <>
                 <button className="btn pri" onClick={() => setOut(true)}>Clock out</button>
                 {onBreak ? <button className="btn soft" onClick={() => act('break/end', null, { text: 'Break ended · welcome back', icon: 'play' })}>End break</button>

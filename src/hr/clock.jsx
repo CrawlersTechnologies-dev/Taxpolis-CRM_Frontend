@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { Dropdown, Field, Icon, Modal, Note, toast } from '../ui'
+import { Dropdown, Field, Icon, Modal, Note, Pill, toast } from '../ui'
 
 const SHORT_MINUTES = 8 * 60
 export const ftime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -131,6 +131,10 @@ export function ClockMenu({ onGo, canAttendance }) {
 
   if (clock === null || clock === false) return null
   const on = clock.clock_in && ['online', 'break', 'late'].includes(clock.status)
+  if (!on && clock.shift_done) {
+    // Today's shift is over: no button to press and no error to show.
+    return <div id="ddClock"><Pill tone="green">Shift completed</Pill></div>
+  }
   if (!on) {
     return (
       <>
