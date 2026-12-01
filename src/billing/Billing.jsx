@@ -5,6 +5,7 @@ import { DataTable, Kpis } from '../parts'
 import { CaseTable, StPill, useCases } from '../cases/parts'
 import { digits, pretty } from '../phone'
 import { EstimateCell, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
+import { BankCell, useBankFlags } from './bank.jsx'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const WORKING = { billing: 0, invoiced: 1, paid: 2 } // Billing's own leads: estimate from the CPA, sent to the client, payment to confirm
@@ -24,6 +25,7 @@ export default function Billing({ head, me, onGo }) {
       extra={[{ h: col[0], r: true, cell: col[1] }]} />
   )
   const leads = K.filter(k => k.status in WORKING).sort((a, b) => WORKING[a.status] - WORKING[b.status] || a.statusSince - b.statusSince)
+  const bank = useBankFlags()
   return (
     <>
       {head()}
@@ -40,6 +42,7 @@ export default function Billing({ head, me, onGo }) {
             { h: 'Estimate', cell: k => <EstimateCell k={k} /> },
             { h: 'Sent to client', cell: k => <EstimateSentCell k={k} /> },
             { h: 'Fee', cell: k => <span className="num">{k.feeHidden || !k.quote ? '—' : money(quoteTotal(k), 1)}</span> },
+            { h: 'Bank details', cell: k => <BankCell fl={bank[k.id]} /> },
             { h: 'Status', cell: k => <StPill k={k} /> },
           ]} />
         {sec('Invoices to review', by('billing'), ['Fee', k => <span className="num">{money(quoteTotal(k), 1)}</span>], 'Files appear here when the CPA sends the estimate.')}

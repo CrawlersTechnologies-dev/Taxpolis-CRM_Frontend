@@ -7,6 +7,7 @@ import { Icon, toast } from '../ui'
 import { pretty, telHref } from '../phone'
 import { EstimateCell, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
 import { money, quoteTotal } from '../caseutil'
+import { BankCell, useBankFlags } from './bank.jsx'
 
 // What Billing marks after talking to the client (same list as the backend's BILL_DISPOSITIONS).
 const DISP = [['interested', 'Interested'], ['discussed', 'Discussed · thinking'], ['callback', 'Call back'], ['noanswer', 'No answer'], ['willpay', 'Will pay on date'],
@@ -14,13 +15,15 @@ const DISP = [['interested', 'Interested'], ['discussed', 'Discussed · thinking
 const WORKING = ['billing', 'invoiced', 'paid'] // the CPA's estimate is with Billing, sent and waiting for payment, or paid
 const BEFORE = ['link_shared', 'resubmission', 'submitted', 'returned', 'cpa_review']
 const SETS = [['all', 'All', () => true], ['send', 'Estimate to send', k => k.status === 'billing' && (k.est?.versions.length ? needsSend(k) : !k.invoice?.sharedAt)],
-  ['wait', 'Waiting for payment', k => k.status === 'invoiced'], ['paid', 'Paid', k => k.status === 'paid']]
+  ['wait', 'Waiting for payment', k => k.status === 'invoiced'], ['paid', 'Paid', k => k.status === 'paid'],
+  ['nobank', 'No bank details', (k, fl) => !!fl?.bank_missing]]
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago` }
 const save = (k, body, ok) => apiPost(`/api/cases/${k.id}/billing-note`, body).then(() => { if (ok) toast(ok, 'check'); return true }, e => { toast(e.message, 'alert'); return false })
 
 // Billing → Leads: clients whose estimate the CPA has prepared. Send it, take payment, note what the client said.
 export default function BillingLeads({ head, me, onGo }) {
+  const bank = useBankFlags()
   const { mine: K, byStatus } = useCases(me, { status: WORKING.join(','), counts: true }) // only the files with an estimate; the rest is counted by the server
   const [set, setSet] = useState('all')
   const [f, setF] = useState({ q: '', ft: '', d: '' })
@@ -32,7 +35,7 @@ export default function BillingLeads({ head, me, onGo }) {
   const base = K.filter(k => WORKING.includes(k.status))
   const types = [...new Set(base.flatMap(k => k.fileTypes || []))].sort()
   const q = f.q.trim().toLowerCase()
-  const rows = base.filter(SETS.find(s => s[0] === set)[2])
+  const rows = base.filter(k => SETS.find(s => s[0] === set)[2](k, bank[k.id]))
     .filter(k => (!q || `${k.clientName} ${k.email} ${k.phone} ${k.fileNo || ''} ${k.leadId} ${k.id}`.toLowerCase().includes(q))
       && (!f.ft || (f.ft === '__none' ? !(k.fileTypes || []).length : (k.fileTypes || []).includes(f.ft)))
       && (!f.d || (f.d === '__none' ? !k.billDisposition : k.billDisposition === f.d)))
@@ -55,7 +58,7 @@ export default function BillingLeads({ head, me, onGo }) {
       {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => setReferring(false)} />}
       <Kpis items={[{ l: 'With estimates', v: base.length }, { l: 'Estimate to send', v: base.filter(SETS[1][2]).length, d: 'new or revised' },
         { l: 'Waiting for payment', v: base.filter(SETS[2][2]).length }, { l: 'Call backs due', v: base.filter(k => k.billDisposition === 'callback').length, d: 'marked call back' }]} />
-      <FilterBar q={f.q} onQ={v => setF({ ...f, q: v })} placeholder="Search client, mobile number, file no or lead ID" value={set} onValue={setSet} chips={SETS.map(([k, l, fn]) => [k, l, base.filter(fn).length])}>
+      <FilterBar q={f.q} onQ={v => setF({ ...f, q: v })} placeholder="Search client, mobile number, file no or lead ID" value={set} onValue={setSet} chips={SETS.map(([k, l, fn]) => [k, l, base.filter(x => fn(x, bank[x.id])).length])}>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="File type" value={f.ft} onChange={e => setF({ ...f, ft: e.target.value })}><option value="">All file types</option>{types.map(t => <option key={t}>{t}</option>)}<option value="__none">File type not set</option></select>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Disposition filter" value={f.d} onChange={e => setF({ ...f, d: e.target.value })}><option value="">Disposition: any</option><option value="__none">Not set</option>{DISP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       </FilterBar>
@@ -65,6 +68,7 @@ export default function BillingLeads({ head, me, onGo }) {
         { h: 'File no', cell: k => (k.fileNo ? <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span> : <span className="muted">—</span>) },
         { h: 'Estimate · Fee', cell: k => <><EstimateCell k={k} />{!k.feeHidden && k.quote && <div className="muted" style={{ fontSize: 11.5 }}>Fee {money(quoteTotal(k), 1)}</div>}</> },
         { h: 'Sent', cell: k => <EstimateSentCell k={k} /> },
+        { h: 'Bank', cell: k => <BankCell fl={bank[k.id]} /> },
         { h: 'Disposition', cell: k => (
           <select className="inp" style={{ height: 32, width: 'auto' }} aria-label={'Disposition for ' + k.clientName} value={k.billDisposition || ''} onClick={e => e.stopPropagation()}
             onChange={e => save(k, { disposition: e.target.value })}><option value="">Select…</option>{DISP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>) },
