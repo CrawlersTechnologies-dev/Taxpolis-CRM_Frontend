@@ -21,6 +21,13 @@ export default function Conversations({ head, id }) {
   useEffect(() => { if (id) setSel(id) }, [id])
   const loadList = useCallback(() => apiGet('/api/conversations' + qs({ q, channel: chan })).then(setList, setError), [q, chan])
   useEffect(() => { const t = setTimeout(loadList, q ? 250 : 0); return () => clearTimeout(t) }, [loadList, q])
+  // New WhatsApp messages: ask Invytra now and every 20 seconds, and refresh the list when something arrives.
+  useEffect(() => {
+    const check = () => apiPost('/api/whatsapp/pull', {}).then(r => { if (r.new) loadList() }, () => {})
+    check()
+    const id = setInterval(() => { if (!document.hidden) check() }, 20000)
+    return () => clearInterval(id)
+  }, [loadList])
 
   const selected = sel || list?.conversations[0]?.lead_id || null
   const loadDetail = useCallback(() => {
