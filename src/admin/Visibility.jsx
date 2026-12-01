@@ -7,8 +7,9 @@ const GRACE = { 0: 'Hide as soon as the case closes', 3: 'Keep visible for 3 day
 const INHOUSE = { mine: 'Raised by or to them', team: 'Also everything sent to their team', all: 'All internal tickets' }
 const IRS = { edit: 'Can update', view: 'View only', none: 'Hidden' }
 
-// Admin → Who sees what: clients' fees, closed cases and the IRS status. Owner only; the server removes hidden items before sending.
-export default function Visibility({ head }) {
+// Admin → Fee visibility, Closed cases and IRS status access. Owner only; the server removes hidden items before sending.
+export default function Visibility({ head, screen }) {
+  const part = screen === 'ccvis' ? 'closed' : screen === 'irsacc' ? 'irs' : 'fee'
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => { apiGet('/api/admin/visibility').then(setD, setError) }, [])
@@ -19,6 +20,7 @@ export default function Visibility({ head }) {
     try { setD(await apiPut('/api/admin/visibility', { [part]: value })); toast(msg, 'lock') } catch (e) { toast(e.message, 'alert') }
   }
   const fee = d.fee.settings
+  const setAllFees = on => save('fee', Object.fromEntries(d.teams.map(t => [t.role, { cur: d.fee.locks[t.role]?.cur ? true : on, prev: on }])), on ? 'Every team sees fees' : 'Fees are hidden from the teams')
   const setFee = (role, kind, on) => save('fee', { ...fee, [role]: { ...fee[role], [kind]: on } }, (on ? 'Shown: ' : 'Hidden: ') + (kind === 'cur' ? 'current fee' : 'previous fee') + ' · ' + role)
   const C = d.closed
   const putClosed = (patch, msg) => save('closed', { teams: C.teams, users: C.users, grace: C.grace, ...patch }, msg)
@@ -32,7 +34,7 @@ export default function Visibility({ head }) {
       <Note icon="lock">Hidden items are removed on the server, so they never reach the person’s browser. The Owner always sees everything. Every change is written to the audit log.</Note>
       <div className="grid g31" style={{ alignItems: 'start', marginTop: 14 }}>
         <div className="stack">
-          <Panel title="Clients’ fees" right={<span className="muted" style={{ fontSize: 12 }}>current = this year · previous = last year, from the linked old file</span>}>
+          {part === 'fee' && <Panel title="Clients’ fees" right={<span className="btns"><button className="btn sm" onClick={() => setAllFees(false)}>Hide all fees from teams</button><button className="btn sm ghost" onClick={() => setAllFees(true)}>Show all fees to teams</button></span>} right={<span className="muted" style={{ fontSize: 12 }}>current = this year · previous = last year, from the linked old file</span>}>
             <table className="t dense">
               <thead><tr><th>Team</th><th>Current fee</th><th>Previous fee</th></tr></thead>
               <tbody>
@@ -45,7 +47,8 @@ export default function Visibility({ head }) {
                 ))}
               </tbody>
             </table>
-          </Panel>
+          </Panel>}
+          {part === 'closed' && <>
           <Panel title="Closed cases · by team">
             {d.teams.map(t => (
               <div className="row sb" key={t.role} style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
@@ -79,15 +82,16 @@ export default function Visibility({ head }) {
               }}>Add exception</button>
             </div>
           </Panel>
+          </>}
         </div>
         <div className="stack">
-          <Panel title="Grace period">
+          {part === 'closed' && <Panel title="Grace period">
             <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Recently closed cases can stay visible for a few days so teams can finish follow-ups.</div>
             <select className="inp" aria-label="Grace period" value={C.grace} onChange={e => putClosed({ grace: +e.target.value }, GRACE[e.target.value])}>
               {C.graces.map(g => <option key={g} value={g}>{GRACE[g]}</option>)}
             </select>
-          </Panel>
-          <Panel title="Internal tickets">
+          </Panel>}
+          {part === 'fee' && <Panel title="Internal tickets">
             <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Everyone always sees tickets they raised and tickets raised to them. Choose if a team should see more.</div>
             {d.inhouse.roles.map(r => (
               <div className="row sb" key={r.role} style={{ padding: '6px 0' }}>
@@ -97,8 +101,8 @@ export default function Visibility({ head }) {
                 </select>
               </div>
             ))}
-          </Panel>
-          <Panel title="IRS status access">
+          </Panel>}
+          {part === 'irs' && <Panel title="IRS status access">
             <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Who can change a filed return’s IRS and refund status and inform the client. Compliance is read-only.</div>
             {d.teams.map(t => (
               <div className="row sb" key={t.role} style={{ padding: '6px 0' }}>
@@ -108,7 +112,7 @@ export default function Visibility({ head }) {
                 </select>
               </div>
             ))}
-          </Panel>
+          </Panel>}
         </div>
       </div>
     </>

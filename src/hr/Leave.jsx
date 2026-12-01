@@ -49,7 +49,7 @@ export default function Leave({ head }) {
             </form>
           </Panel>
           <div className="stack">
-            <DataTable dense title="My balances (this year)" rows={d.balances.map(b => ({ ...b, id: b.kind }))} cols={[
+            <DataTable dense title="My balances" rows={d.balances.map(b => ({ ...b, id: b.kind }))} cols={[
               { h: 'Type', cell: r => r.kind }, { h: 'Quota', r: true, cell: r => <span className="num">{r.quota}</span> },
               { h: 'Used', r: true, cell: r => <span className="num">{r.used}</span> }, { h: 'Left', r: true, cell: r => <span className="num b">{r.left}</span> }]} />
             <DataTable title="My requests" rows={d.mine} empty="No requests yet" cols={[

@@ -131,7 +131,7 @@ export default function InhouseTickets({ head, me, onGo, param }) {
         { l: 'Overdue', v: c.late, d: 'past the due time', t: c.late ? 'down' : 'n' }, { l: 'Closed', v: c.resolved, d: 'resolved' }]} />
       <div className="filt">
         <div className="chips">{FILTERS.map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '') + (k === 'late' && c.late ? ' red' : '')} onClick={() => setFilter(k)}>{l} <span className="count">{c[k]}</span></button>)}</div>
-        <div className="chips">{[['all', d.mode === 'all' ? 'Everyone' : 'Everything'], ['mine', 'Assigned to me'], ['raised', 'Raised by me']].map(([k, l]) => <button key={k} className={'chip' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l} <span className="count">{d.views[k]}</span></button>)}</div>
+        <div className="chips">{[['all', d.mode === 'all' ? 'Everyone' : d.mode === 'team' ? 'Mine and my team' : 'Raised by me or to me'], ['mine', 'Assigned to me'], ['raised', 'Raised by me']].map(([k, l]) => <button key={k} className={'chip' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l} <span className="count">{d.views[k]}</span></button>)}</div>
       </div>
       <Panel flush title="In-house tickets · requests between teams" sub="Most urgent first; overdue rows are highlighted. Support tickets you raised are worked by Support in Ticket leads; follow them here.">
         {d.rows.length ? (

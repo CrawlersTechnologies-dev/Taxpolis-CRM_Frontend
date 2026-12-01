@@ -41,7 +41,7 @@ export default function MyHr({ head }) {
               {b.beyond > 0 && <> <b className="bad">You are {b.beyond} min over: {d.policy.mode === 'lop' ? b.lop + ' day loss of pay' : inr(b.penalty) + ' deduction'} this month.</b></>}</div>
           </Panel>
           {d.incentives?.length > 0 && (
-            <Panel title="Incentives">
+            <Panel title="My incentives">
               {d.incentives.map((i, n) => (
                 <div key={n} className="row sb" style={{ padding: '6px 0', fontSize: 13 }}>
                   <span>{i.type} · {i.label}<div className="muted" style={{ fontSize: 12 }}>{i.reason}</div></span>

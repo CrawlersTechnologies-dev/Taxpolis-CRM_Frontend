@@ -84,6 +84,7 @@ const ClientInbox = lazy(() => import('./portal/ClientInbox.jsx'))
 const ClientReferrals = lazy(() => import('./portal/ClientReferrals.jsx'))
 const ReferralLeads = lazy(() => import('./admin/ReferralLeads.jsx'))
 const InhouseTickets = lazy(() => import('./inhouse/InhouseTickets.jsx'))
+const TeamTickets = lazy(() => import('./inhouse/TeamTickets.jsx'))
 const Incentives = lazy(() => import('./hr/Incentives.jsx'))
 const TicketDialer = lazy(() => import('./support/TicketLeads.jsx').then(m => ({ default: m.TicketDialer })))
 const TicketLeads = lazy(() => import('./support/TicketLeads.jsx').then(m => ({ default: m.TicketLeads })))
@@ -485,12 +486,17 @@ const BUILT = {
   refrules: ReferralRules,
   reflds: ReferralLeads,
   inhouse: InhouseTickets,
+  itk_billing: TeamTickets,
+  itk_process: TeamTickets,
+  itk_cpa: TeamTickets,
   efiled: FiledReturns,
   farchive: FiledArchive,
   cpamove: CpaMove,
   cpafirms: CpaFirms,
   docfields: DocFields,
-  visibility: Visibility,
+  feevis: Visibility,
+  ccvis: Visibility,
+  irsacc: Visibility,
   irsdues: IrsDues,
   signups: NewSignups,
   loginalerts: LoginAlerts,
