@@ -10,6 +10,7 @@ const ChPill = ({ c }) => <Pill tone={CH[c][2]}>{CH[c][0]}</Pill>
 const STATE = {
   draft: <Pill>Draft</Pill>, awaiting_approval: <Pill tone="amber">Awaiting WhatsApp approval</Pill>,
   channel_off: <Pill tone="red">Channel off</Pill>, active: <Pill tone="green">Active</Pill>,
+  rejected: <Pill tone="red">Rejected by WhatsApp</Pill>,
 }
 
 // Templates: reusable email, WhatsApp and SMS messages, and who can use each. Managers change them;
@@ -34,10 +35,20 @@ export default function Templates({ head }) {
   const text = q.toLowerCase()
   const rows = all.filter(t => (!ch || t.channel === ch) && (!team || t.teams.includes(team)) && (!text || `${t.name} ${t.body} ${t.category}`.toLowerCase().includes(text)))
   const act = async (call, done) => { try { await call(); await load(); if (done) toast(done) } catch (e) { toast(e.message, 'alert') } }
+  const fetchFromInvytra = async () => {
+    try {
+      const r = await apiPost('/api/templates/sync', {})
+      await load()
+      toast(`From Invytra: ${r.created} new, ${r.updated} updated, ${r.unchanged} unchanged` + (r.skipped.length ? `, ${r.skipped.length} skipped (${r.skipped.join(', ')})` : ''))
+    } catch (e) { toast(e.message, 'alert') }
+  }
 
   return (
     <>
-      {head(mg && <button className="btn pri" onClick={() => setDialog({ edit: {} })}><Icon name="plus" />New template</button>)}
+      {head(mg && <>
+        {data.channels.whatsapp.connected && <button className="btn" onClick={fetchFromInvytra}>Fetch from Invytra</button>}
+        <button className="btn pri" onClick={() => setDialog({ edit: {} })}><Icon name="plus" />New template</button>
+      </>)}
       {!mg && <div style={{ marginBottom: 14 }}><Note icon="shield">{data.read_only ? <><b>Read-only access.</b> You can view every template. Only people allowed to manage templates can create, edit or delete them.</>
         : <><b>Team access.</b> You can use these templates when messaging a lead. Only people allowed to manage templates can create, edit or delete them.</>}</Note></div>}
       <div className="tp-int">
@@ -69,7 +80,7 @@ export default function Templates({ head }) {
         { h: 'Last edited', cell: t => <span className="muted">{ago(t.updated_at)}</span> },
         { h: '', r: true, cell: t => (mg ? (
           <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }} onClick={e => e.stopPropagation()}>
-            {t.channel === 'whatsapp' && t.approval !== 'approved' && <button className="btn xs soft" title="Mark as approved once Meta has approved the exact words" onClick={() => act(() => apiPost(`/api/templates/${t.id}/approve`, {}), 'Marked approved by WhatsApp · teams can now use it')}>Approve</button>}
+            {t.channel === 'whatsapp' && t.approval !== 'approved' && !t.from_invytra && <button className="btn xs soft" title="Mark as approved once Meta has approved the exact words" onClick={() => act(() => apiPost(`/api/templates/${t.id}/approve`, {}), 'Marked approved by WhatsApp · teams can now use it')}>Approve</button>}
             <button className="btn xs" onClick={() => setDialog({ edit: t })}>Edit</button>
             <button className="btn xs ghost" aria-label="Duplicate" title="Duplicate" onClick={() => act(() => apiPost(`/api/templates/${t.id}/duplicate`, {}), 'Copy saved as draft')}><Icon name="copy" style={{ width: 13, height: 13 }} /></button>
             <button className="btn xs ghost" aria-label="Delete" title="Delete" onClick={() => setDialog({ del: t })}><Icon name="trash" style={{ width: 13, height: 13 }} /></button>
