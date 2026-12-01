@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { Kpis } from '../parts'
-import { Empty, Field, Modal, Panel, Pill, ago, toast } from '../ui'
+import { Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 import RaiseTicket from './RaiseTicket.jsx'
 
 const ST = { open: ['Open', 'amber'], working: ['In progress', 'blue'], resolved: ['Resolved', 'green'] }
@@ -85,10 +85,20 @@ export function CaseTickets({ kind, refId, onGo }) {
   )
 }
 
-const FILTERS = [['open', 'Open'], ['unassigned', 'Unassigned'], ['late', 'Overdue'], ['resolved', 'Resolved'], ['all', 'All']]
+const FILTERS = [['open', 'Open'], ['notstarted', 'Not started yet'], ['late', 'Overdue'], ['resolved', 'Closed'], ['all', 'All tickets']]
+const HOUR = 3600000, DAY = 86400000
+const within = ms => { const a = Math.abs(ms); return a < HOUR ? Math.max(1, Math.round(a / 60000)) + 'm' : a < DAY ? Math.round(a / HOUR) + 'h' : Math.round(a / DAY) + 'd' }
+// How urgent a ticket is: overdue, due soon (under 3 hours or Urgent) or on time.
+const urgency = t => {
+  if (t.status === 'resolved') return { c: 'ok', l: 'Completed' }
+  const d = Date.parse(t.due_at) - Date.now()
+  if (d < 0) return { c: 'late', l: 'Overdue ' + within(d) }
+  return { c: d < 3 * HOUR || t.priority === 'Urgent' ? 'soon' : 'ok', l: 'Due in ' + within(d) }
+}
+const rowStatus = t => (t.status === 'resolved' ? <Pill tone="green">Closed</Pill> : t.status === 'working' ? <Pill tone="blue">In progress</Pill> : t.owner ? <Pill tone="amber">Open</Pill> : <Pill tone="red">Not picked up</Pill>)
 
-// Internal tickets: what you asked other teams for, and what was asked of you and your team.
-export default function InhouseTickets({ head, onGo, param }) {
+// My in-house tickets: what other teams asked you for, and what you asked other teams. Most urgent first.
+export default function InhouseTickets({ head, me, onGo, param }) {
   const [view, setView] = useState('all')
   const [filter, setFilter] = useState('open')
   const [d, setD] = useState(null)
@@ -97,37 +107,57 @@ export default function InhouseTickets({ head, onGo, param }) {
   const [raising, setRaising] = useState(false)
   const load = useCallback(() => apiGet(`/api/inhouse?view=${view}&filter=${filter}`).then(setD, setError), [view, filter])
   useEffect(() => { load() }, [load])
-  if (error) return <>{head()}<Empty title="Internal tickets aren’t available">{error.message}</Empty></>
+  if (error) return <>{head()}<Empty title="In-house tickets aren’t available">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 280 }} /></>
-  const VIEWS = [['all', 'Everything I can see'], ['mine', 'Assigned to me'], ['raised', 'Raised by me'], ...(d.my_team ? [['team', 'My team']] : [])]
-  const note = d.mode === 'all' ? 'You see every internal ticket.' : d.mode === 'team' ? 'You see tickets you raised, tickets raised to you, and everything sent to your team.' : 'You see tickets you raised and tickets raised to you, including ones sent to your team that nobody has picked up yet.'
+  const c = d.counts
+  const act = (id, path, body, msg) => e => { e.stopPropagation(); apiPost(path, body).then(() => { toast(msg, 'check'); load() }, err => toast(err.message, 'alert')) }
+  const buttons = t => {
+    const mine = t.raised_by_me
+    const out = [<button key="o" className="btn xs ghost" onClick={e => { e.stopPropagation(); setOpen(t.id) }}>Open</button>]
+    if (t.status === 'resolved') { if (mine || t.work) out.push(<button key="r" className="btn xs ghost" onClick={act(t.id, '/api/inhouse/' + t.id, { status: 'open' }, 'Reopened')}>Reopen</button>); return out }
+    if (t.work && !t.owner && me?.profile_id) out.push(<button key="t" className="btn xs" onClick={act(t.id, '/api/inhouse/' + t.id, { owner: me.profile_id }, 'It’s yours · ' + t.id)}>Take it</button>)
+    else if (t.work && t.status === 'open') out.push(<button key="s" className="btn xs" onClick={act(t.id, '/api/inhouse/' + t.id, { status: 'working' }, 'Started · ' + t.raised_by + ' can see it')}>Start</button>)
+    if (!t.work && mine) out.push(<button key="m" className="btn xs" onClick={act(t.id, `/api/inhouse/${t.id}/remind`, {}, 'Reminder sent')}><Icon name="bolt" />Remind</button>)
+    if (t.work) out.push(<button key="d" className="btn xs pri" onClick={e => { e.stopPropagation(); setOpen(t.id) }}><Icon name="check" />Resolve</button>)
+    return out
+  }
+  const totalNote = view === 'raised' ? 'raised by you' : view === 'mine' ? 'assigned to you' : d.mode === 'all' ? 'all teams' : 'for you and by you'
 
   return (
     <>
-      {head(d.can_raise && <button className="btn pri" onClick={() => setRaising(true)}>Raise ticket</button>)}
-      <div className="muted" style={{ fontSize: 12.5, margin: '-4px 0 12px' }}>{note}</div>
-      <Kpis items={[{ l: 'Open', v: d.counts.open }, { l: 'Unassigned', v: d.counts.unassigned }, { l: 'Overdue', v: d.counts.late, d: d.counts.late ? 'past their due time' : '' }, { l: 'Resolved', v: d.counts.resolved }]} />
-      <div className="filt"><div className="chips">{VIEWS.map(([k, l]) => <button key={k} className={'chip' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l} <span className="count">{d.views[k]}</span></button>)}</div></div>
-      <div className="filt"><div className="chips">{FILTERS.map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{l}</button>)}</div></div>
-      <Panel flush>
+      {head(d.can_raise && <button className="btn pri" onClick={() => setRaising(true)}><Icon name="plus" />Raise ticket</button>)}
+      <div className="muted" style={{ fontSize: 12.5, margin: '-4px 0 12px' }}>{d.mode === 'all' ? 'You see every in-house ticket.' : d.mode === 'team' ? 'You see tickets you raised, tickets raised to you, and everything sent to your team.' : 'You see only tickets you raised and tickets raised to you, including ones sent to your team that nobody has picked up yet.'}{me?.role === 'owner' && <> <a className="lnk" onClick={() => onGo('roles')}>Change who sees what</a></>}</div>
+      <Kpis items={[{ l: 'Total tickets', v: c.all, d: totalNote }, { l: 'Open', v: c.open, d: `${c.notstarted} not started yet` },
+        { l: 'Overdue', v: c.late, d: 'past the due time', t: c.late ? 'down' : 'n' }, { l: 'Closed', v: c.resolved, d: 'resolved' }]} />
+      <div className="filt">
+        <div className="chips">{FILTERS.map(([k, l]) => <button key={k} className={'chip' + (filter === k ? ' on' : '') + (k === 'late' && c.late ? ' red' : '')} onClick={() => setFilter(k)}>{l} <span className="count">{c[k]}</span></button>)}</div>
+        <div className="chips">{[['all', d.mode === 'all' ? 'Everyone' : 'Everything'], ['mine', 'Assigned to me'], ['raised', 'Raised by me']].map(([k, l]) => <button key={k} className={'chip' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l} <span className="count">{d.views[k]}</span></button>)}</div>
+      </div>
+      <Panel flush title="In-house tickets · requests between teams" sub="Most urgent first; overdue rows are highlighted. Support tickets you raised are worked by Support in Ticket leads; follow them here.">
         {d.rows.length ? (
           <div className="tw"><table className="t dense">
-            <thead><tr><th>Ticket</th><th>Client</th><th>Raised by</th><th>To</th><th>Assigned to</th><th>Due</th><th>Status</th></tr></thead>
+            <thead><tr><th>Client</th><th>Request</th><th>Raised by</th><th>Sent to</th><th>Assigned</th><th>Due</th><th>Status</th><th /></tr></thead>
             <tbody>
-              {d.rows.map(t => (
-                <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => setOpen(t.id)}>
-                  <td><span className="mono b" style={{ fontSize: 12.5 }}>{t.id}</span><div style={{ fontSize: 12 }}>{t.category} {PR[t.priority] && <Pill tone={PR[t.priority]}>{t.priority}</Pill>}</div></td>
-                  <td><span className="nm">{t.client}</span><div className="mono muted" style={{ fontSize: 11 }}>{t.ref}</div></td>
-                  <td>{t.raised_by}<div className="muted" style={{ fontSize: 11.5 }}>{t.raised_role} · {ago(t.created_at)}</div></td>
-                  <td>{t.team_label}</td>
-                  <td>{t.owner ? t.owner.name : <span className="warn b">Unassigned</span>}</td>
-                  <td>{t.status === 'resolved' ? <span className="muted">Done</span> : t.overdue ? <span className="bad b">Overdue</span> : <span className="muted">{fdt(t.due_at)}</span>}</td>
-                  <td><StatusPill t={t} /></td>
-                </tr>
-              ))}
+              {d.rows.map(t => {
+                const u = urgency(t)
+                return (
+                  <tr key={t.id} className={t.status !== 'resolved' && t.overdue ? 'lb-me' : ''} style={{ cursor: 'pointer' }} onClick={() => setOpen(t.id)}>
+                    <td><span className="nm">{t.client || '—'}</span><div className="mono muted" style={{ fontSize: 11 }}>{t.ref}</div></td>
+                    <td><b>{t.category}</b> <span className="mono muted" style={{ fontSize: 11 }}>{t.id}</span> {PR[t.priority] && <Pill tone={PR[t.priority]}>{t.priority}</Pill>}
+                      <div className="muted" style={{ fontSize: 12, maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.first}</div>
+                      {t.replies > 0 && <div className="muted" style={{ fontSize: 11, maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>↳ {t.last_by ? t.last_by + ': ' : ''}{t.last}</div>}</td>
+                    <td>{t.raised_by}{t.raised_by_me && <span className="muted"> (you)</span>}<div className="muted" style={{ fontSize: 11.5 }}>{t.raised_role} · {ago(t.created_at)}</div></td>
+                    <td>{t.team_label}</td>
+                    <td>{t.owner ? <>{t.owner.name}{t.mine && <span className="muted"> (you)</span>}</> : <span className="warn b">Unassigned</span>}</td>
+                    <td><span className={'mt-u ' + u.c}>{u.l}</span></td>
+                    <td>{rowStatus(t)}</td>
+                    <td className="r"><span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>{buttons(t)}</span></td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table></div>
-        ) : <Empty title="Nothing here">Tickets between teams show up here. Use “Raise ticket” to ask another team for something about a client.</Empty>}
+        ) : <Empty title={filter === 'open' ? 'No open in-house tickets' : 'Nothing here'}>{view === 'raised' ? 'Tickets you raise from a case or lead (Raise ticket) show here.' : 'Tickets other teams raise for you show here.'}</Empty>}
       </Panel>
       {open && <TicketModal id={open} onClose={() => setOpen(null)} onChanged={load} onGo={onGo} />}
       {raising && <RaiseTicket meta={d} onClose={() => setRaising(false)} onRaised={() => { setRaising(false); load() }} />}
