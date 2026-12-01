@@ -75,7 +75,7 @@ function Field({ f, value, onChange, error, vals, setVals, disabled, marked }) {
 }
 
 // "A few questions": the tax questionnaire. Saves a draft on its own a moment after each change, so the client can leave and come back.
-export default function UploadQuestionnaire({ call, token, locked, onComplete, onData }) {
+export default function UploadQuestionnaire({ call, token, locked, onComplete, onData, title = 'A few questions', intro = 'These help your CPA prepare the return. Your answers are saved as you go and stored encrypted.', lockedLabel = 'Submitted' }) {
   const [q, setQ] = useState(null)
   const [vals, setVals] = useState({})
   const [errors, setErrors] = useState({})
@@ -125,10 +125,10 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete, o
   return (
     <section style={{ marginTop: 22 }}>
       <div className="row sb" style={{ alignItems: 'baseline' }}>
-        <h2 style={{ fontSize: 17, margin: 0 }}>A few questions</h2>
-        {locked ? <Pill tone="green">Submitted</Pill> : left ? <Pill tone="amber">{left} required left</Pill> : <Pill tone="green" dot>All answered</Pill>}
+        <h2 style={{ fontSize: 17, margin: 0 }}>{title}</h2>
+        {locked ? <Pill tone="green">{lockedLabel}</Pill> : left ? <Pill tone="amber">{left} required left</Pill> : <Pill tone="green" dot>All answered</Pill>}
       </div>
-      <p className="muted" style={{ fontSize: 13, margin: '4px 0 10px' }}>These help your CPA prepare the return. Your answers are saved as you go and stored encrypted.</p>
+      <p className="muted" style={{ fontSize: 13, margin: '4px 0 10px' }}>{intro}</p>
       {q.sections.filter(s => applies(s, vals)).map(s => {
         const isOpen = open === s.id
         const todo = s.fields.filter(f => f.required && applies(f, vals) && empty(vals[f.key])).length
