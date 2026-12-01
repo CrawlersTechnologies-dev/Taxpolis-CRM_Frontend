@@ -4,6 +4,7 @@ import { DataTable } from '../parts'
 import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
 import { Banner } from '../admin/PortalControl.jsx'
 import SignForm from './SignForm.jsx'
+import { EstTable } from '../cases/Estimate.jsx'
 import AddDocument from './AddDocument.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -88,6 +89,12 @@ export default function ClientCase({ head, onGo }) {
               {k.invoice.note && <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{k.invoice.note}</div>}
               {k.invoice.can_pay && <button className="btn pri" style={{ marginTop: 10 }} onClick={() => pay(k.id)}><Icon name="receipt" />Pay {usd(k.invoice.balance)} by card</button>}
               {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{k.invoice.can_pay ? 'You pay on a secure Stripe page. ' : 'Our billing team will share the ways to pay. '}Your CPA starts your return once the payment is confirmed.</div>}
+            </Panel>
+          )}
+          {k.estimate && (
+            <Panel title="Your tax estimate" right={k.estimate.updated ? <Pill tone="amber">Updated</Pill> : null}>
+              <div className="est-grid">{k.estimate.tables.map((t, i) => <EstTable key={i} t={t} />)}</div>
+              <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>Amounts in brackets are payable. Estimates are based on the documents you shared.</div>
             </Panel>
           )}
           {k.refund && (
