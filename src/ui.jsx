@@ -40,10 +40,11 @@ export function Pill({ tone = '', dot, children }) {
   return <span className={'pill ' + tone}>{dot && <span className="d" />}{children}</span>
 }
 
-export function Panel({ title, right, flush, children, className = '' }) {
+export function Panel({ title, right, sub, flush, children, className = '' }) {
   return (
     <section className={'panel ' + className}>
       {title && <div className="panel-h"><h3>{title}</h3>{right && <div className="r">{right}</div>}</div>}
+      {sub && <div className="panel-sub">{sub}</div>}
       <div className={'panel-b' + (flush ? ' flush' : '')}>{children}</div>
     </section>
   )
