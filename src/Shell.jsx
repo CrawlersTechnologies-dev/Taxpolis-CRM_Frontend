@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost } from './api'
 import { Avatar, Dropdown, Icon, ago, toast } from './ui'
 import { taxYear } from './util'
+import { installCopyGuard } from './copyGuard.js'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import TeamAccounts from './admin/TeamAccounts.jsx'
 import Roles from './admin/Roles.jsx'
@@ -149,6 +150,15 @@ export default function Shell({ me, onSignOut }) {
   const current = screens.find(s => s.key === baseOf(screen))
   const isDetail = baseOf(screen) !== screen
   useEffect(() => { setDetailTitle('') }, [screen])
+
+  // Staff can't copy phone numbers out of the CRM (copying other text works as usual). Clients see their own details, so it is off for them.
+  useEffect(() => {
+    if (me.role === 'client') return undefined
+    let lastNotice = 0
+    return installCopyGuard(() => {
+      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers can’t be copied', 'alert') }
+    })
+  }, [me.role])
 
   useEffect(() => {
     const onHash = () => setScreen(fromHash())
