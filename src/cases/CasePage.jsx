@@ -19,7 +19,7 @@ import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
 import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import IrsPanel from './IrsPanel.jsx'
-import EstimatePanel from './Estimate.jsx'
+import EstimatePanel, { EstimateSteps } from './Estimate.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', `Wrong tax year. We need the ${taxYear()} document.`,
@@ -181,7 +181,7 @@ export default function CasePage({ head, me, onGo, id }) {
         </div>
         <div className="stack">
           <FamilyNote k={k} me={me} />
-          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} />
+          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} onGo={onGo} />
           {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
             <div className="kv">
@@ -262,7 +262,7 @@ function FamilyNote({ k, me }) {
   )
 }
 
-function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog }) {
+function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog, onGo }) {
   const s = k.status
   const c = k.clientName
   const first = c.split(' ')[0]
@@ -281,7 +281,7 @@ function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog }) {
   if (s === 'returned') return <Returned k={k} run={run} by={by} />
   if (s === 'submitted') return <ProcessReview k={k} run={run} by={by} />
   if (s === 'cpa_review') return <PrepareEstimate k={k} run={run} />
-  if (s === 'billing') return <Billing k={k} run={run} by={by} />
+  if (s === 'billing') return <Billing k={k} run={run} by={by} onGo={onGo} />
   if (s === 'invoiced') {
     const d = Math.floor((Date.now() - k.invoice.sharedAt) / 86400000)
     return (
@@ -494,7 +494,7 @@ function ClientCopy({ k, run, onClose }) {
   )
 }
 
-function Billing({ k, run, by }) {
+function Billing({ k, run, by, onGo }) {
   const [editing, setEditing] = useState(false)
   const [discount, setDiscount] = useState(0)
   const [ch, setCh] = useState('Email + portal')
@@ -504,7 +504,8 @@ function Billing({ k, run, by }) {
   const min = k.quote.feeMin, max = k.quote.feeMax
   const floorMsg = min != null && fee - d < min - 0.005 ? `Discount too big: the client would pay ${money(fee - d, 1)}, below the minimum fee ${money(min)}. The most you can take off is ${money(Math.max(0, fee - min), 1)}.` : ''
   return (
-    <Panel title="Review invoice and send payment link">
+    <Panel title="Estimate, fee and payment link">
+      <EstimateSteps k={k} run={run} onGo={onGo} />
       <div className="tw"><table className="t dense"><thead><tr><th>Fee</th><th className="r">Amount</th></tr></thead>
         <tbody>{k.quote.lines.map(l => <tr key={l.svc}><td>{l.svc}</td><td className="r"><span className="num">{money(l.amt, 1)}</span></td></tr>)}</tbody></table></div>
       <div className="kv" style={{ marginTop: 12 }}>
