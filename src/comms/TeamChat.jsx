@@ -18,10 +18,11 @@ function Fmt({ text, openable, names, onGo }) {
 
 // Team chat: one-to-one and group messages between staff. Only members of a chat can read it. The screen checks for
 // new messages every few seconds while it is open.
-export default function TeamChat({ head, onGo }) {
+export default function TeamChat({ head, onGo, id }) {
   const [list, setList] = useState(null)
   const [error, setError] = useState(null)
-  const [sel, setSel] = useState(null)
+  const [sel, setSel] = useState(id ? Number(id) : null) // a bell item opens the chat it is about (address "chat/12")
+  useEffect(() => { if (id) setSel(Number(id)) }, [id])
   const [detail, setDetail] = useState(null)
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState('')
