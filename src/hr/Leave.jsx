@@ -23,10 +23,10 @@ export default function Leave({ head }) {
   const submit = async e => {
     e.preventDefault()
     if (f.to < f.from) return toast('End date is before the start date', 'alert')
-    try { await apiPost('/api/hr/leave', { kind: f.kind, from_date: f.from, to_date: f.half ? f.from : f.to, half: f.half, reason: f.reason }); toast('Request sent to HR'); load() } catch (err) { toast(err.message) }
+    try { await apiPost('/api/hr/leave', { kind: f.kind, from_date: f.from, to_date: f.half ? f.from : f.to, half: f.half, reason: f.reason }); toast('Request sent to HR'); load() } catch (err) { toast(err.message, 'alert') }
   }
   const decide = async (l, approve) => {
-    try { await apiPost(`/api/hr/leave/${l.id}/decide`, { approve }); toast(approve ? 'Approved · balance updated' : 'Request rejected'); load() } catch (err) { toast(err.message) }
+    try { await apiPost(`/api/hr/leave/${l.id}/decide`, { approve }); toast(approve ? 'Approved · balance updated' : 'Request rejected'); load() } catch (err) { toast(err.message, 'alert') }
   }
 
   return (

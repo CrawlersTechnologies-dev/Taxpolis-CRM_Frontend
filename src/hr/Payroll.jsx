@@ -55,7 +55,7 @@ export default function Payroll({ head }) {
       const r = await apiPost('/api/hr/payroll/send', { month: d.month, employees: ids })
       toast(r.failed.length ? `${r.sent} sent, ${r.failed.length} could not be emailed: ${r.failed.join(', ')}` : `${r.sent} payslip${r.sent === 1 ? '' : 's'} sent`, 'send')
       load()
-    } catch (e) { toast(e.message) }
+    } catch (e) { toast(e.message, 'alert') }
   }
   const sendAll = () => (d.running ? toast('This month is still running. Pick a finished month.', 'alert') : pending.length ? setDialog({ all: true }) : toast('All payslips for this month are already sent', 'check'))
 

@@ -25,7 +25,7 @@ export default function TeamAccounts({ head, me }) {
   }, [])
   useEffect(() => { load() }, [load])
   const flip = async on => {
-    try { setPolicy(await apiPut('/api/admin/security', { require_totp: on })); toast(on ? 'Everyone must now use the authenticator app at their next sign-in' : 'The authenticator app is optional again', 'shield') } catch (e) { toast(e.message) }
+    try { setPolicy(await apiPut('/api/admin/security', { require_totp: on })); toast(on ? 'Everyone must now use the authenticator app at their next sign-in' : 'The authenticator app is optional again', 'shield') } catch (e) { toast(e.message, 'alert') }
   }
 
   const actions = <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />New account</button>

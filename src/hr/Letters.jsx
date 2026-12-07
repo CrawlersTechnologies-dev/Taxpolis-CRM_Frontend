@@ -60,7 +60,7 @@ export function LetterModal({ pk, onClose, onChanged }) {
   const [l, setL] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => { apiGet('/api/hr/letters/' + pk).then(setL, setError) }, [pk])
-  const act = async (path, body, msg) => { try { const r = await apiPost(`/api/hr/letters/${pk}/${path}`, body || {}); setL(r); toast(msg, 'check'); onChanged?.() } catch (e) { toast(e.message) } }
+  const act = async (path, body, msg) => { try { const r = await apiPost(`/api/hr/letters/${pk}/${path}`, body || {}); setL(r); toast(msg, 'check'); onChanged?.() } catch (e) { toast(e.message, 'alert') } }
   if (error) return <Modal title="Letter" submit="Close" onClose={onClose} onSubmit={() => {}}><Empty title="Couldn’t open the letter">{error.message}</Empty></Modal>
   if (!l) return <Modal title="Letter" submit="Close" onClose={onClose} onSubmit={() => {}}><div className="skel" style={{ height: 200 }} /></Modal>
   const open = ['Sent', 'Viewed'].includes(l.status)

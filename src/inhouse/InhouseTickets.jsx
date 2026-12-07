@@ -32,7 +32,7 @@ export function TicketModal({ id, onClose, onChanged, onGo }) {
     onChanged?.()
   }
   return (
-    <Modal title={`${t.id} · ${t.category}`} wide submit={t.can.note ? 'Save' : 'Close'} onClose={onClose} onSubmit={t.can.note ? save : onClose}>
+    <Modal title={`${t.id} · ${t.category}`} wide portal submit={t.can.note ? 'Save' : 'Close'} onClose={onClose} onSubmit={t.can.note ? save : onClose}>
       <div className="kv" style={{ fontSize: 13 }}>
         <div className="row sb"><span className="muted">Client</span><span>{t.client} · <span className="mono">{t.ref}</span></span></div>
         <div className="row sb"><span className="muted">Raised by</span><span>{t.raised_by} ({t.raised_role}) · {fdt(t.created_at)}</span></div>
@@ -44,6 +44,38 @@ export function TicketModal({ id, onClose, onChanged, onGo }) {
         <div className="row sb"><span className="muted">Priority</span><span>{t.priority} · due {fdt(t.due_at)} {t.overdue && <Pill tone="red">Overdue</Pill>}</span></div>
         <div className="row sb"><span className="muted">Status</span><StatusPill t={t} /></div>
       </div>
+      {t.case_details && <Panel title="Case documents and filing" flush>
+        <div className="kv" style={{ padding: '8px 14px', fontSize: 12.5 }}>
+          <div className="row sb"><span className="muted">Case stage</span><span>{t.case_details.status}</span></div>
+          <div className="row sb"><span className="muted">File / tax year</span><span>{t.case_details.file_no} · {t.case_details.tax_year}</span></div>
+          <div className="row sb"><span className="muted">Return</span><span>{t.case_details.return_type} · {t.case_details.return_kind}{t.case_details.extension_filed ? ' · extension filed' : ''}</span></div>
+          <div className="row sb"><span className="muted">File types</span><span>{t.case_details.file_types.length ? t.case_details.file_types.join(', ') : 'Not set'}</span></div>
+          <div className="row sb"><span className="muted">Refund status</span><span>{t.case_details.refund_status || 'Not set'}</span></div>
+        </div>
+        <div style={{ padding: '4px 14px 12px' }}>
+          <b style={{ fontSize: 12 }}>Documents · {t.case_details.documents.length}</b>
+          {t.case_details.documents.length ? <div className="tw" style={{ marginTop: 6 }}><table className="t dense">
+            <thead><tr><th>Document</th><th>Status</th><th>Received</th><th>Remarks</th></tr></thead>
+            <tbody>{t.case_details.documents.map((doc, i) => <tr key={i}>
+              <td>{doc.name}{doc.optional && <span className="muted"> · optional</span>}</td>
+              <td>{doc.status}</td>
+              <td>{doc.uploaded_at ? `${fdt(doc.uploaded_at)}${doc.via ? ` · ${doc.via}` : ''}` : '—'}</td>
+              <td style={{ whiteSpace: 'normal' }}>{doc.remark || '—'}</td>
+            </tr>)}</tbody>
+          </table></div> : <div className="muted" style={{ marginTop: 4 }}>No documents are listed on this case.</div>}
+        </div>
+        <div style={{ padding: '0 14px 12px' }}>
+          <b style={{ fontSize: 12 }}>Filing</b>
+          {t.case_details.filing ? <div className="kv" style={{ marginTop: 6, fontSize: 12.5 }}>
+            <div className="row sb"><span className="muted">Filed</span><span>{fdt(t.case_details.filing.filed_at)} · {t.case_details.filing.method}{t.case_details.filing.filed_by ? ` by ${t.case_details.filing.filed_by}` : ''}</span></div>
+            {t.case_details.filing.irs_visible ? <>
+              <div className="row sb"><span className="muted">Federal IRS</span><span>{t.case_details.filing.federal_status} · updated {fdt(t.case_details.filing.federal_updated_at)}</span></div>
+              <div className="row sb"><span className="muted">State IRS</span><span>{t.case_details.filing.state_status ? `${t.case_details.filing.state_status} · updated ${fdt(t.case_details.filing.state_updated_at)}` : 'Not applicable'}</span></div>
+              <div className="row sb"><span className="muted">Client informed</span><span>{t.case_details.filing.client_informed.length ? t.case_details.filing.client_informed.map(x => `${fdt(x.at)}${x.by ? ` · ${x.by}` : ''}${x.emailed ? ' · emailed' : ''}`).join('; ') : 'Not recorded'}</span></div>
+            </> : <div className="muted">IRS tracking details are hidden for your role.</div>}
+          </div> : <div className="muted" style={{ marginTop: 4 }}>Return not filed yet.</div>}
+        </div>
+      </Panel>}
       <div style={{ maxHeight: 260, overflow: 'auto', margin: '12px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {t.messages.map((m, i) => <div key={i} style={{ background: 'var(--surface)', borderRadius: 10, padding: '8px 10px', fontSize: 13 }}><b>{m.by}</b><div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div><small className="muted">{fdt(m.at)}</small></div>)}
       </div>

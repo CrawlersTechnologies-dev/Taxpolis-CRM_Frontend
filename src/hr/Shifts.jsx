@@ -9,7 +9,7 @@ function Rules() {
   useEffect(() => { apiGet('/api/hr/attendance-rules').then(setR, () => {}) }, [])
   if (!r) return null
   const save = async next => {
-    try { setR(await apiPut('/api/hr/attendance-rules', next)); toast('Attendance rules saved') } catch (e) { toast(e.message) }
+    try { setR(await apiPut('/api/hr/attendance-rules', next)); toast('Attendance rules saved') } catch (e) { toast(e.message, 'alert') }
   }
   const num = (k, label) => (
     <div className="row sb" style={{ padding: '6px 0' }}>
@@ -47,10 +47,10 @@ export default function Shifts({ head }) {
   if (!d || !draft) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const edit = (i, k, v) => setDraft(rows => rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
   const save = async () => {
-    try { await apiPut('/api/hr/shifts', draft.map(({ team, start, end, days }) => ({ team, start, end, days }))); toast('Shifts saved'); load() } catch (e) { toast(e.message) }
+    try { await apiPut('/api/hr/shifts', draft.map(({ team, start, end, days }) => ({ team, start, end, days }))); toast('Shifts saved'); load() } catch (e) { toast(e.message, 'alert') }
   }
   const decide = async (p, approve) => {
-    try { await apiPost(`/api/hr/punch/${p.id}/decide`, { approve }); toast(approve ? 'Punch corrected · attendance updated' : 'Request rejected'); load() } catch (e) { toast(e.message) }
+    try { await apiPost(`/api/hr/punch/${p.id}/decide`, { approve }); toast(approve ? 'Punch corrected · attendance updated' : 'Request rejected'); load() } catch (e) { toast(e.message, 'alert') }
   }
 
   return (

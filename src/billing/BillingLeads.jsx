@@ -5,7 +5,7 @@ import { DataTable, FilterBar, Kpis } from '../parts'
 import { StPill, useCases } from '../cases/parts'
 import { Icon, toast } from '../ui'
 import { pretty, telHref } from '../phone'
-import { EstimateCell, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
+import { EstimateCell, EstimateSendAction, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
 import { money, quoteTotal } from '../caseutil'
 import { BankCell, useBankFlags } from './bank.jsx'
 
@@ -68,6 +68,7 @@ export default function BillingLeads({ head, me, onGo }) {
         { h: 'File no', cell: k => (k.fileNo ? <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span> : <span className="muted">—</span>) },
         { h: 'Estimate · Fee', cell: k => <><EstimateCell k={k} />{!k.feeHidden && k.quote && <div className="muted" style={{ fontSize: 11.5 }}>Fee {money(quoteTotal(k), 1)}</div>}</> },
         { h: 'Sent', cell: k => <EstimateSentCell k={k} /> },
+        { h: 'Action', cell: k => <EstimateSendAction k={k} /> },
         { h: 'Bank', cell: k => <BankCell fl={bank[k.id]} /> },
         { h: 'Disposition', cell: k => (
           <select className="inp" style={{ height: 32, width: 'auto' }} aria-label={'Disposition for ' + k.clientName} value={k.billDisposition || ''} onClick={e => e.stopPropagation()}

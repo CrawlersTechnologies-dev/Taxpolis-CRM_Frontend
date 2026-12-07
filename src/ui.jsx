@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ICONS } from './iconPaths'
 
 // Same markup as the prototype's ic(): <svg class="i"> with the icon's paths.
@@ -82,7 +83,7 @@ export function ago(iso) {
 
 /* The prototype's modal(): a form in a centred window. onSubmit gets the form
    values; return a string to show it as an error, or a promise. */
-export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose, children }) {
+export function Modal({ title, submit = 'Save', danger, wide, portal = false, onSubmit, onClose, children }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [out, setOut] = useState(false)
@@ -115,7 +116,7 @@ export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose,
     }
   }
 
-  return (
+  const modal = (
     <div className={'mdl-wrap' + (out ? ' out' : '')}>
       <div className="mdl-scrim" onClick={close} />
       <form ref={form} className={'mdl' + (wide ? ' wide' : '')} noValidate onSubmit={submitForm}>
@@ -131,6 +132,7 @@ export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose,
       </form>
     </div>
   )
+  return portal ? createPortal(modal, document.body) : modal
 }
 
 /* Dropdown like the prototype's .dd: opens on its button, closes on outside click or Escape. */

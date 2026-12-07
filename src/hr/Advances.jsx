@@ -41,7 +41,7 @@ export default function Advances({ head }) {
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const k = d.kpis
   const decide = async (a, approve) => {
-    try { await apiPost(`/api/hr/advances/${a.id}/decide`, { approve }); toast(approve ? 'Approved · employee notified' : 'Rejected · employee notified'); load() } catch (e) { toast(e.message) }
+    try { await apiPost(`/api/hr/advances/${a.id}/decide`, { approve }); toast(approve ? 'Approved · employee notified' : 'Rejected · employee notified'); load() } catch (e) { toast(e.message, 'alert') }
   }
   return (
     <>

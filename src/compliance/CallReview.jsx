@@ -30,7 +30,7 @@ export default function CallReview({ head }) {
   const cur = rows.find(i => key(i) === sel) || rows.find(i => i.state === 'open') || rows[0]
   const k = data.kpis
   const verdict = async (status, note, msg) => {
-    try { await apiPost(`/api/compliance/review/${cur.kind}/${cur.ref}`, { status, note }); toast(msg); load() } catch (e) { toast(e.message) }
+    try { await apiPost(`/api/compliance/review/${cur.kind}/${cur.ref}`, { status, note }); toast(msg); load() } catch (e) { toast(e.message, 'alert') }
   }
 
   return (

@@ -387,11 +387,11 @@ textarea.inp{height:auto;min-height:72px;padding:10px 12px;resize:vertical;line-
 /* modal */
 .mdl-wrap{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:16px}
 .mdl-scrim{position:absolute;inset:0;background:var(--overlay);animation:fadein .2s both}
-.mdl{position:relative;width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);animation:mdlin .26s var(--ease) both}
+.mdl{position:relative;width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);animation:mdlin .26s var(--ease) both}
 .mdl.wide{width:min(720px,100%)}
 .mdl-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
 .mdl-h h3{margin:0;font-size:17px;letter-spacing:-.01em}
-.mdl-b{padding:6px 18px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.mdl-b{padding:6px 18px 8px;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
 .mdl-f{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 18px 16px;border-top:1px solid var(--line);margin-top:8px}
 .mdl-f .err{margin-right:auto}
 .mdl-wrap.out .mdl{opacity:0;transform:translateY(6px) scale(.98);transition:all .18s}

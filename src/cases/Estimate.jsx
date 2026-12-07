@@ -60,10 +60,10 @@ export function EstimateCell({ k }) {
   return <><span className="num">{v.tables.length} est. · <b className={sum < 0 ? 'amt-neg' : ''}>{fa(sum)}</b></span>{k.est.versions.length > 1 && <div><Pill tone="amber">Revised v{v.v}</Pill></div>}</>
 }
 export function EstimateSentCell({ k }) {
-  if (!k.est?.versions.length) return k.invoice?.sharedAt ? <>Sent {fdt(k.invoice.sharedAt)}{k.invoice.channel && <div className="muted" style={{ fontSize: 11.5 }}>{k.invoice.channel}</div>}</> : <span className="muted">Not sent yet</span>
+  if (!k.est?.versions.length) return <span className="muted">No estimate</span>
   const v = latest(k.est), sv = sentV(k.est)
   if (!sv) return <span className="muted">Not sent yet</span>
-  return sv >= v.v ? <>v{sv} sent<div className="muted" style={{ fontSize: 11.5 }}>{ago(k.est.sent[k.est.sent.length - 1].t)}</div></> : <span className="bad">v{sv} · resend v{v.v}</span>
+  return sv >= v.v ? <>v{sv} sent<div className="muted" style={{ fontSize: 11.5 }}>{ago(k.est.sent[k.est.sent.length - 1].t)}</div></> : <span className="bad">v{sv} - resend v{v.v}</span>
 }
 
 // Billing sends the latest estimate: pick how, edit the message, send. The usual messaging rules apply (consent, no SSNs).
@@ -80,7 +80,7 @@ function SendModal({ k, run, onClose }) {
     }, () => setChans({}))
   }, [k.leadId])
   return (
-    <Modal title={'Send estimate to ' + k.clientName} wide submit="Send estimate" onClose={onClose} onSubmit={async () => {
+    <Modal title={'Send estimate message to ' + k.clientName} wide submit="Send estimate" onClose={onClose} onSubmit={async () => {
       if (!ch) return 'Choose how to send it.'
       if (!body.trim()) return 'The message is empty.'
       const res = await apiPost(`/api/cases/${k.id}/estimate/send`, { channel: ch, subject, body })
@@ -93,6 +93,7 @@ function SendModal({ k, run, onClose }) {
         })}</div></div>
       {ch === 'email' && <div className="field"><label>Subject</label><input className="inp" value={subject} onChange={e => setSubject(e.target.value)} /></div>}
       <div className="field"><label>Message</label><textarea className="inp mono" style={{ minHeight: 240, fontSize: 12.5 }} value={body} onChange={e => setBody(e.target.value)} /></div>
+      <p className="muted" style={{ fontSize: 12, margin: '0 0 10px' }}>This sends the estimate as a client message. It does not create or send an invoice.</p>
       <div className="row sb"><span className="muted" style={{ fontSize: 12 }}>Sending estimate v{v.v}. The fee is not in this message.</span>
         <button type="button" className="btn xs ghost" onClick={() => copyText(body, 'Estimate copied')}><Icon name="file" />Copy text</button></div>
     </Modal>
@@ -118,6 +119,24 @@ function useEstimateActions(k, run) {
   const [dlg, setDlg] = useState(null)
   const modals = <>{dlg === 'send' && <SendModal k={k} run={run} onClose={() => setDlg(null)} />}{dlg === 'preview' && <PreviewModal k={k} onClose={() => setDlg(null)} />}</>
   return [setDlg, modals]
+}
+
+// Billing can send the latest estimate directly from its client lists.
+export function EstimateSendAction({ k }) {
+  const run = async (action, message) => {
+    await action.api()
+    toast(message, 'check')
+  }
+  const [setDlg, modals] = useEstimateActions(k, run)
+  if (!k.est?.can.send) return null
+  const pending = needsSend(k)
+  return <>
+    {modals}
+    <button type="button" className={'btn xs ' + (pending ? 'pri' : '')} style={{ marginTop: 5 }}
+      onClick={e => { e.stopPropagation(); setDlg('send') }}>
+      <Icon name="send" />{pending ? 'Send estimate' : 'Send again'}
+    </button>
+  </>
 }
 
 // Billing, step 1 to 3: send the estimate, talk to the client, then send the payment link (the invoice panel below).

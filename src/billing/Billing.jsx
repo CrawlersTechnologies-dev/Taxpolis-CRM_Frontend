@@ -4,7 +4,7 @@ import { invPaid, invTotal, kmoney, money, quoteTotal } from '../caseutil'
 import { DataTable, Kpis } from '../parts'
 import { CaseTable, StPill, useCases } from '../cases/parts'
 import { digits, pretty } from '../phone'
-import { EstimateCell, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
+import { EstimateCell, EstimateSendAction, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
 import { BankCell, useBankFlags } from './bank.jsx'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -41,6 +41,7 @@ export default function Billing({ head, me, onGo }) {
               : <span className="mono nocopy">{k.phone || '—'}</span>) },
             { h: 'Estimate', cell: k => <EstimateCell k={k} /> },
             { h: 'Sent to client', cell: k => <EstimateSentCell k={k} /> },
+            { h: 'Action', cell: k => <EstimateSendAction k={k} /> },
             { h: 'Fee', cell: k => <span className="num">{k.feeHidden || !k.quote ? '—' : money(quoteTotal(k), 1)}</span> },
             { h: 'Bank details', cell: k => <BankCell fl={bank[k.id]} /> },
             { h: 'Status', cell: k => <StPill k={k} /> },
