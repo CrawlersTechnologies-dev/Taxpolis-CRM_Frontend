@@ -40,6 +40,9 @@ export default function OwnerDashboard({ head, onGo }) {
       </div>
       <Kpis items={[{ l: 'Revenue this month', v: kmoney(d.revenue.month), d: 'month to date' },
         { l: 'Outstanding invoices', v: kmoney(d.revenue.outstanding), d: `${d.revenue.outstanding_count} unpaid` },
+        // Cases where the money came in but nobody has confirmed it and assigned the CPA yet.
+        { l: 'Payments to confirm', v: d.revenue.to_confirm, d: 'Billing assigns the CPA',
+          onClick: () => onGo('billing'), title: 'Open Invoices & payments' },
         { l: 'Leads → cases', v: `${k.leads} → ${k.cases}`, d: `${k.conversion}% conversion` },
         { l: 'Open cases', v: k.open_cases, d: `${k.overdue_cases ? '▼ ' : ''}${k.overdue_cases} overdue`, t: k.overdue_cases ? 'down' : 'n' },
         { l: 'Tickets open', v: k.tickets_open }, { l: 'Avg cycle time', v: k.cycle_days != null ? k.cycle_days + ' d' : '—', d: 'link → closed' }]} />
