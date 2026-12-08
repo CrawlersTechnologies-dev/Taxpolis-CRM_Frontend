@@ -60,10 +60,11 @@ export function EstimateCell({ k }) {
   return <><span className="num">{v.tables.length} est. · <b className={sum < 0 ? 'amt-neg' : ''}>{fa(sum)}</b></span>{k.est.versions.length > 1 && <div><Pill tone="amber">Revised v{v.v}</Pill></div>}</>
 }
 export function EstimateSentCell({ k }) {
-  if (!k.est?.versions.length) return <span className="muted">No estimate</span>
+  // No estimate (older cases): show when the invoice went out instead, as before.
+  if (!k.est?.versions.length) return k.invoice?.sharedAt ? <>Sent {fdt(k.invoice.sharedAt)}{k.invoice.channel && <div className="muted" style={{ fontSize: 11.5 }}>{k.invoice.channel}</div>}</> : <span className="muted">No estimate</span>
   const v = latest(k.est), sv = sentV(k.est)
   if (!sv) return <span className="muted">Not sent yet</span>
-  return sv >= v.v ? <>v{sv} sent<div className="muted" style={{ fontSize: 11.5 }}>{ago(k.est.sent[k.est.sent.length - 1].t)}</div></> : <span className="bad">v{sv} - resend v{v.v}</span>
+  return sv >= v.v ? <>v{sv} sent<div className="muted" style={{ fontSize: 11.5 }}>{ago(k.est.sent[k.est.sent.length - 1].t)}</div></> : <span className="bad">v{sv} · resend v{v.v}</span>
 }
 
 // Billing sends the latest estimate: pick how, edit the message, send. The usual messaging rules apply (consent, no SSNs).
@@ -126,6 +127,7 @@ export function EstimateSendAction({ k }) {
   const run = async (action, message) => {
     await action.api()
     toast(message, 'check')
+    window.dispatchEvent(new Event('tx:changed')) // the list reloads, so the row shows it was sent
   }
   const [setDlg, modals] = useEstimateActions(k, run)
   if (!k.est?.can.send) return null

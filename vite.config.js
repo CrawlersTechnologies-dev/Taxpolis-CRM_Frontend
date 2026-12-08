@@ -8,10 +8,9 @@ export default defineConfig({
   server: {
     port: 5180,
     strictPort: true,
-    // Vite passes /api calls on to Django, so the browser only ever talks to
-    // this one address. That lets a single tunnel link (see below) reach both.
+    // With VITE_API_URL empty, Vite passes /api calls on to Django on port 8001
+    // (start it with: python manage.py runserver 8001). No public tunnel hosts are
+    // allowed here: the dev site must not be reachable from the internet.
     proxy: { '/api': { target: 'http://127.0.0.1:8001', changeOrigin: true } },
-    // Allow visits through a temporary Cloudflare tunnel link (*.trycloudflare.com).
-    allowedHosts: ['.trycloudflare.com'],
   },
 })
