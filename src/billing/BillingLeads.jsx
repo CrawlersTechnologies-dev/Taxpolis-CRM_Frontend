@@ -8,6 +8,7 @@ import { pretty, telHref } from '../phone'
 import { EstimateCell, EstimateSendAction, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
 import { money, quoteTotal } from '../caseutil'
 import { BankCell, useBankFlags } from './bank.jsx'
+import { LogResponse, followText } from './LogResponse.jsx'
 
 // What Billing marks after talking to the client (same list as the backend's BILL_DISPOSITIONS).
 const DISP = [['interested', 'Interested'], ['discussed', 'Discussed · thinking'], ['callback', 'Call back'], ['noanswer', 'No answer'], ['willpay', 'Will pay on date'],
@@ -31,6 +32,7 @@ export default function BillingLeads({ head, me, onGo }) {
   const [text, setText] = useState('')
   const [canRef, setCanRef] = useState(false) // may this person add a friend a client referred
   const [referring, setReferring] = useState(false)
+  const [logging, setLogging] = useState(null) // { k, st }: the Log response pop-up
   useEffect(() => { apiGet('/api/leads/meta').then(m => setCanRef(!!m.can?.ref_add), () => {}) }, [])
   const base = K.filter(k => WORKING.includes(k.status))
   const types = [...new Set(base.flatMap(k => k.fileTypes || []))].sort()
@@ -71,8 +73,13 @@ export default function BillingLeads({ head, me, onGo }) {
         { h: 'Action', cell: k => <EstimateSendAction k={k} /> },
         { h: 'Bank', cell: k => <BankCell fl={bank[k.id]} /> },
         { h: 'Disposition', cell: k => (
-          <select className="inp" style={{ height: 32, width: 'auto' }} aria-label={'Disposition for ' + k.clientName} value={k.billDisposition || ''} onClick={e => e.stopPropagation()}
-            onChange={e => save(k, { disposition: e.target.value })}><option value="">Select…</option>{DISP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>) },
+          <div onClick={e => e.stopPropagation()}>
+            {/* "Will pay on date" needs the date, so it opens Log response; the others save straight away */}
+            <select className="inp" style={{ height: 32, width: 'auto' }} aria-label={'Disposition for ' + k.clientName} value={k.billDisposition || ''}
+              onChange={e => (e.target.value === 'willpay' ? setLogging({ k, st: 'willpay' }) : save(k, { disposition: e.target.value }))}><option value="">Select…</option>{DISP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            {k.billNextAt && <div className={new Date(k.billNextAt) < new Date() ? 'bad' : 'muted'} style={{ fontSize: 11 }}>Follow up {followText(k.billNextAt)}</div>}
+            <div><a className="lnk" style={{ fontSize: 12 }} onClick={() => setLogging({ k, st: k.billDisposition || 'estsent' })}>Log response</a></div>
+          </div>) },
         { h: 'Remarks', cell: k => {
           const last = (k.billRemarks || []).slice(-1)[0]
           return (
@@ -87,6 +94,7 @@ export default function BillingLeads({ head, me, onGo }) {
             </div>) } },
         { h: 'Status', cell: k => <StPill k={k} /> },
       ]} />
+      {logging && <LogResponse k={logging.k} initial={logging.st} onClose={() => setLogging(null)} onSaved={() => setLogging(null)} />}
       <p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{moved} file{moved === 1 ? '' : 's'} moved on to filing or closed. See Case tracker and Filed returns.</p>
     </>
   )

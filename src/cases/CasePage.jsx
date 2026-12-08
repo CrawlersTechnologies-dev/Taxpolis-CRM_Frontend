@@ -20,6 +20,7 @@ import RaiseTicket from '../inhouse/RaiseTicket.jsx'
 import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import IrsPanel from './IrsPanel.jsx'
 import EstimatePanel, { EstimateSteps } from './Estimate.jsx'
+import { BillingResponses } from '../billing/LogResponse.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', `Wrong tax year. We need the ${taxYear()} document.`,
@@ -182,6 +183,7 @@ export default function CasePage({ head, me, onGo, id }) {
         <div className="stack">
           <FamilyNote k={k} me={me} />
           <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} onGo={onGo} />
+          <BillingResponses k={k} me={me} onSaved={r => r && update(k.id, () => r)} />
           {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
             <div className="kv">
