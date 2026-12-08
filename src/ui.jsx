@@ -126,7 +126,7 @@ export function Modal({ title, submit = 'Save', danger, wide, portal = false, on
         <div className="mdl-b">{children}</div>
         <div className="mdl-f">
           {error && <span className="err" role="alert">{error}</span>}
-          <button type="button" className="btn ghost" onClick={close}>Cancel</button>
+          <button type="button" className="btn ghost" onClick={close}>{submit ? 'Cancel' : 'Close'}</button>
           {submit && <button type="submit" className={'btn ' + (danger ? 'dan' : 'pri')} disabled={busy}>{submit}</button>}
         </div>
       </form>

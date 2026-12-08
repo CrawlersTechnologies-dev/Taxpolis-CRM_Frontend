@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiDownload, apiGet } from '../api'
 import { Kpis } from '../parts'
 import { Empty, Panel, Pill, toast } from '../ui'
+import PersonPopup from './PersonPopup.jsx'
 
 const TEAM_OF = { lbag: 'agents', lbbil: 'billing', lbproc: 'process', lbcpa: 'cpa', lbsup: 'support' }
 const MEDAL = ['🥇', '🥈', '🥉']
@@ -84,8 +85,9 @@ export function Leaderboard({ head, screen }) {
 }
 
 // Owner → Team report: every team, person by person, for a day or a period, with an Excel download.
-export function TeamReport({ head }) {
+export function TeamReport({ head, onGo }) {
   const [period, setPeriod] = useState('1')
+  const [who, setWho] = useState(null)
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => { apiGet('/api/owner/team-report?period=' + period).then(setD, setError) }, [period])
@@ -109,7 +111,7 @@ export function TeamReport({ head }) {
                   <thead><tr><th>Person</th>{t.columns.map(c => <th key={c.key} className="r">{c.label}</th>)}</tr></thead>
                   <tbody>
                     {t.rows.map(r => (
-                      <tr key={r.id}><td><span className="nm">{r.name}</span>{best && best.id === r.id && (r[t.main] || 0) > 0 ? ' 🥇' : ''}</td>
+                      <tr key={r.id} style={{ cursor: 'pointer' }} title={'Open ' + r.name} onClick={() => setWho(r.id)}><td><span className="nm">{r.name}</span>{best && best.id === r.id && (r[t.main] || 0) > 0 ? ' 🥇' : ''}</td>
                         {t.columns.map(c => <td key={c.key} className="r"><span className={'num' + (c.key === t.main ? ' b' : '')}>{show(r[c.key], c.kind)}</span></td>)}</tr>
                     ))}
                     <tr><td><b>Team total</b></td>{t.columns.map(c => <td key={c.key} className="r"><b className="num">{show(t.total[c.key], c.kind)}</b></td>)}</tr>
@@ -120,6 +122,7 @@ export function TeamReport({ head }) {
           )
         })}
       </div>
+      {who && <PersonPopup id={who} onGo={onGo} onClose={() => setWho(null)} />}
     </>
   )
 }
@@ -127,8 +130,9 @@ export function TeamReport({ head }) {
 const band = s => (s >= 80 ? ['Healthy', 'green'] : s >= 60 ? ['Watch', 'amber'] : ['At risk', 'red'])
 
 // Owner → Employee health: attendance 40%, output against the team 40%, overdue work 20%, last 30 days.
-export function Health({ head }) {
+export function Health({ head, onGo }) {
   const [d, setD] = useState(null)
+  const [who, setWho] = useState(null)
   const [error, setError] = useState(null)
   const [team, setTeam] = useState('')
   const load = useCallback(() => apiGet('/api/owner/health').then(setD, setError), [])
@@ -143,14 +147,14 @@ export function Health({ head }) {
       <Kpis items={[{ l: 'Healthy', v: n(80, 101), d: 'score 80+' }, { l: 'Watch', v: n(60, 80), d: '60 to 79' }, { l: 'At risk', v: n(0, 60), d: 'below 60' },
         { l: 'Average', v: H.length ? Math.round(H.reduce((a, x) => a + x.score, 0) / H.length) : '—' }]} />
       <div className="filt"><div className="chips">{[{ key: '', label: 'All teams' }, ...d.teams].map(t => <button key={t.key} className={'chip' + (team === t.key ? ' on' : '')} onClick={() => setTeam(t.key)}>{t.label}</button>)}</div></div>
-      <Panel flush title="Leaderboard" right={<span className="muted" style={{ fontSize: 12 }}>last 30 days</span>}>
+      <Panel flush title="Leaderboard" sub="Click a person to see their numbers, attendance and recent work." right={<span className="muted" style={{ fontSize: 12 }}>last 30 days</span>}>
         {H.length ? (
           <div className="tw"><table className="t dense">
             <thead><tr><th>#</th><th>Person</th><th>Team</th><th>Health</th><th>Attendance</th><th>Output</th><th>Overdue work</th></tr></thead>
             <tbody>{H.map((x, i) => {
               const b = band(x.score)
               return (
-                <tr key={x.id}>
+                <tr key={x.id} style={{ cursor: 'pointer' }} title={'Open ' + x.name} onClick={() => setWho(x.id)}>
                   <td><Rank i={i} /></td><td><span className="nm">{x.name}</span></td><td>{x.team_label}</td>
                   <td><span style={{ display: 'inline-block', width: 70, height: 8, borderRadius: 4, background: 'var(--line)', verticalAlign: 'middle', marginRight: 8 }}><i style={{ display: 'block', height: 8, borderRadius: 4, width: x.score + '%', background: `var(--${b[1]}, #888)` }} /></span><b className="num">{x.score}</b> <Pill tone={b[1]}>{b[0]}</Pill></td>
                   <td><span className="num">{x.days}</span> days · {x.hours} h/day{x.late ? <> · <span className="warn">{x.late} late</span></> : ''}{x.auto ? <> · <span className="bad">{x.auto} auto clock-out</span></> : ''}</td>
@@ -162,6 +166,7 @@ export function Health({ head }) {
           </table></div>
         ) : <Empty title="Nobody here" />}
       </Panel>
+      {who && <PersonPopup id={who} onGo={onGo} onClose={() => setWho(null)} />}
     </>
   )
 }
