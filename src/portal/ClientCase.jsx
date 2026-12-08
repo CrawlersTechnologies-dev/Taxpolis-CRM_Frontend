@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
+import { apiDownload, apiGet, apiPost } from '../api'
 import { DataTable } from '../parts'
-import { Empty, Icon, Note, Panel, Pill, toast } from '../ui'
+import { Empty, Icon, Modal, Note, Panel, Pill, toast } from '../ui'
 import { Banner } from '../admin/PortalControl.jsx'
 import SignForm from './SignForm.jsx'
 import { EstTable } from '../cases/Estimate.jsx'
@@ -23,6 +23,36 @@ function Steps({ list, cur }) {
 const pay = id => apiPost('/api/portal/invoice/pay', { case: id }).then(r => { window.location.href = r.url }, e => toast(e.message, 'alert'))
 
 // My case (client portal): where the return is, what is needed, and the emails Taxpolis sent. Shows only this client's own case.
+const day = iso => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—')
+
+// A filed (or closed) return: a short summary and the copy of the return to download. The download is logged.
+function FiledReturn({ f, id }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const get = () => {
+    setBusy(true)
+    apiDownload(`/api/portal/cases/${id}/return-copy`, `Taxpolis_return_${f.tax_year}_${f.file_no}.pdf`).then(() => toast('Your return is downloading', 'check'), e => toast(e.message, 'alert')).finally(() => setBusy(false))
+  }
+  const rows = [['Taxpayer', f.taxpayer], ['SSN', f.ssn_last4 ? '•••-••-' + f.ssn_last4 : '—'], ['Tax year · form', `${f.tax_year} · ${f.return_type}`], ['File number', f.file_no],
+    ['Filed on', day(f.filed_at) + (f.method ? ' · ' + f.method : '')], ['IRS status', f.fed_status || '—'], ...(f.state_status ? [['State status', f.state_status]] : []), ['Prepared by', f.prepared_by ? f.prepared_by + ', CPA' : 'Taxpolis']]
+  return (
+    <Panel title="Your filed return" right={f.accepted ? <Pill tone="green" dot>Accepted by the IRS</Pill> : <Pill tone="blue">Filed</Pill>}>
+      <div className="fg2" style={{ fontSize: 13 }}>{f.copy.available ? 'A copy of your return is available below.' : 'Your copy will be added soon. We will let you know when it is here.'}</div>
+      <button className="btn pri sm" style={{ marginTop: 10 }} onClick={() => setOpen(true)}><Icon name="file" />{f.copy.available ? 'Download copy' : 'View summary'}</button>
+      {open && (
+        <Modal title={`Your ${f.tax_year} return`} submit={null} onClose={() => setOpen(false)}>
+          <div className="kv" style={{ fontSize: 13 }}>{rows.map(([l, v]) => <div key={l} className="row sb"><span className="muted">{l}</span><b>{v}</b></div>)}</div>
+          {f.accepted && <Note icon="check" tone="ok">Accepted by the IRS</Note>}
+          {f.copy.available
+            ? <button className="btn pri" style={{ marginTop: 12 }} disabled={busy} onClick={get}><Icon name="down" />{busy ? 'Preparing…' : 'Download PDF'}</button>
+            : <div className="muted" style={{ fontSize: 12.5, marginTop: 12 }}>Your copy will be added soon.</div>}
+          <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>The PDF has your full SSN and bank details. Keep it somewhere safe and don’t forward it by email.</div>
+        </Modal>
+      )}
+    </Panel>
+  )
+}
+
 export default function ClientCase({ head, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -70,6 +100,7 @@ export default function ClientCase({ head, onGo }) {
       </section>
       <div className="grid g31">
         <div className="stack">
+          {k.filed && <FiledReturn f={k.filed} id={k.id} />}
           {k.sign?.waiting && <SignForm k={k} onSigned={() => apiGet('/api/portal/case').then(setD, () => {})} />}
           {d.sections.docs && !['filed', 'closed'].includes(k.status) && <AddDocument k={k} onAdded={() => apiGet('/api/portal/case').then(setD, () => {})} />}
           {d.sections.docs && <DataTable title="Your documents" sub="Never send your SSN by email, chat or in a ticket. Your agent takes it on a secure call." rows={k.docs} empty="Your document list will appear here." cols={[
