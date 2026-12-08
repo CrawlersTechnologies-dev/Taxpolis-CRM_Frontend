@@ -57,8 +57,9 @@ export default function ReferralPayouts({ head, me, onGo }) {
         { h: 'Status', cell: r => <Pill tone={REF_ST[r.state][1]}>{REF_ST[r.state][0]}</Pill> },
       ]} />
           <div style={{ height: 16 }} />
-      <DataTable title="Referrals by agent" sub="Every referral link carries the agent who asked, so each signup is credited to that agent." rows={(agents || []).map(a => ({ ...a, id: a.name }))} empty="No referrals credited to an agent yet" cols={[
+      <DataTable title="Referrals by agent" sub="Every referral link carries the agent who asked, so each signup is credited to that agent." rows={(agents || []).map(a => ({ ...a, id: a.id }))} empty="No referrals credited to an agent yet" cols={[
         { h: 'Agent', cell: a => <span className="nm">{a.name}</span> },
+        { h: 'Links sent', r: true, cell: a => <span className="num">{a.asks}</span> },
         { h: 'Friends signed up', r: true, cell: a => <span className="num">{a.friends}</span> },
         { h: 'Became clients', r: true, cell: a => <span className="num">{a.won}</span> },
       ]} />
