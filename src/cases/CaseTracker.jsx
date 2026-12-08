@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { docsOk, docsUp, invTotal, money, quoteTotal, STEPS } from '../caseutil'
 import { ST } from '../caseutil'
 import { FilterBar } from '../parts'
-import { Note, Panel } from '../ui'
-import { apiGet } from '../api'
+import { Icon, Note, Panel, toast } from '../ui'
+import { apiGet, qs } from '../api'
+import MessageAll from '../leads/MessageAll.jsx'
 import { CaseTable, PagerBar, useCases } from './parts'
 
 const FILTERS = [['open', 'Open'], ['mine', 'Needs my action'], ['late', 'Overdue'], ['agent', 'With agent'], ['client', 'With client'], ['process', 'Process'],
-  ['cpa', 'CPA'], ['billing', 'Billing'], ['support', 'E-signature'], ['closed', 'Closed']]
+  ['cpa', 'CPA'], ['billing', 'Billing'], ['support', 'E-signature'], ['closed', 'Closed'], ['ret', '↺ Returning'], ['newc', 'New clients']]
 
 // Case tracker: every case from document link to closure, with who it's waiting on.
 // The server filters, counts and pages the cases (one page at a time), so it stays fast with thousands of cases.
@@ -16,16 +17,25 @@ export default function CaseTracker({ head, me, onGo }) {
   const [q, setQ] = useState('')
   const [qd, setQd] = useState('') // the search text, after a short pause in typing
   const [ft, setFt] = useState('') // file type
-  const [who, setWho] = useState('') // returning or new client
+  const [bulk, setBulk] = useState(null) // the lead IDs for Message all
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(50)
   const [types, setTypes] = useState([])
   useEffect(() => { apiGet('/api/cases/meta').then(m => setTypes(m.file_types || []), () => {}) }, [])
   useEffect(() => { const t = setTimeout(() => setQd(q.trim()), 300); return () => clearTimeout(t) }, [q])
-  useEffect(() => { setPage(1) }, [filter, qd, ft, who, size])
-  const { all, loading, total, pages, page: shown, byStatus, chips } = useCases(me, {
-    exclude: 'link_shared', chip: filter, q: qd, fileType: ft, returning: who === 'ret' ? 'yes' : who === 'new' ? 'no' : '', page, pageSize: size, counts: true,
+  useEffect(() => { setPage(1) }, [filter, qd, ft, size])
+  const { all, loading, total, pages, page: shown, byStatus, chips, canMessageAll } = useCases(me, {
+    exclude: 'link_shared', chip: filter, q: qd, fileType: ft, page, pageSize: size, counts: true,
   })
+  // Message all: every client in the list as filtered now (all pages), each checked for consent on its own.
+  const messageAll = async () => {
+    try {
+      const r = await apiGet('/api/cases' + qs({ exclude: 'link_shared', chip: filter, q: qd, file_type: ft, lead_ids: true }))
+      if (!r.lead_ids.length) return toast('No clients in this list', 'alert')
+      if (r.total > r.max) toast(`Only the first ${r.max} of ${r.total} clients can be messaged at once. Narrow the list to reach the rest.`, 'alert')
+      setBulk(r.lead_ids)
+    } catch (e) { toast(e.message, 'alert') }
+  }
   const waiting = byStatus.link_shared || 0
   const flow = STEPS.slice(2, 10).map((s, i) => [s, Object.entries(byStatus).filter(([st]) => ST[st]?.step === i + 2).reduce((a, [, n]) => a + n, 0)])
   const pg = { rows: all, page: shown, pages, size, setPage, setSize, total }
@@ -46,8 +56,9 @@ export default function CaseTracker({ head, me, onGo }) {
       <FilterBar q={q} onQ={setQ} placeholder="Search name, email, phone, file no, old file no or lead ID" value={filter} onValue={setFilter}
         chips={FILTERS.map(([k, l]) => [k, l, chips[k] ?? 0])}>
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="File type" value={ft} onChange={e => setFt(e.target.value)}><option value="">All file types</option>{types.map(t => <option key={t}>{t}</option>)}<option value="__none">File type not set</option></select>
-        <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Client" value={who} onChange={e => setWho(e.target.value)}><option value="">All clients</option><option value="ret">↺ Returning</option><option value="new">New clients</option></select>
+        {canMessageAll && total > 0 && <button className="btn sm" onClick={messageAll}><Icon name="send" />Message all {total}</button>}
       </FilterBar>
+      {bulk && <MessageAll ids={bulk} onClose={() => setBulk(null)} />}
       {loading && !all.length ? <div className="skel" style={{ height: 240 }} /> : (
         <CaseTable me={me} rows={all} onGo={onGo} empty={filter === 'mine' ? 'Nothing needs your action right now.' : 'No cases here'}
           extra={[

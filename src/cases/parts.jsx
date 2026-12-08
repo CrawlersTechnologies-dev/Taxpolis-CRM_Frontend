@@ -48,7 +48,7 @@ export function useCases(me, opts = {}) {
   const all = data.results
   const setAll = fn => setData(d => ({ ...d, results: typeof fn === 'function' ? fn(d.results) : fn }))
   const update = (id, fn) => setAll(list => list.map(k => (k.id === id ? fn(k) : k)))
-  return { all, mine: all, update, setAll, loading, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {} }
+  return { all, mine: all, update, setAll, loading, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {}, canMessageAll: !!data.can_message_all }
 }
 
 const caseCell = k => (
@@ -68,7 +68,7 @@ const caseCell = k => (
 // Case, Client, Return, Status, With, In stage (+ extra columns), as in the prototype's caseRow().
 export const caseCols = (extra = [], me = null) => [
   { h: 'Case', cell: caseCell },
-  { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
+  { h: 'Client', cell: k => <><span className="nm">{k.clientName}</span>{k.oldFileNos?.length > 0 && <> <span className="pv-yr" title={'Returning client · old file ' + k.oldFileNos.join(', ')}>↺ returning</span></>}</> },
   { h: 'Return', cell: k => <>{k.ret}<div><FileTypeTags k={k} /></div></> },
   { h: 'Status', cell: k => <StPill k={k} /> },
   me
