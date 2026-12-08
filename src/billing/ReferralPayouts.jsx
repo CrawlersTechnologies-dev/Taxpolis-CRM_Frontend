@@ -38,7 +38,7 @@ export default function ReferralPayouts({ head, me, onGo }) {
       <Kpis items={[{ l: 'Fee refunded after', v: d.rule.fee_back_at + ' friends', d: `then ${money(d.rule.rates.student)} / ${money(d.rule.rates.pro)} / ${money(d.rule.rates.biz)} by friend type` }, { l: 'Earned · unpaid', v: money(d.totals.earned) },
         { l: 'Pending', v: money(d.totals.pending), d: 'referred client hasn’t paid yet' }, { l: 'Paid out', v: money(d.totals.paid) }]} />
       <DataTable title="By referrer" rows={d.by_referrer} empty="No referrals yet. Agents add a referral code on the lead page." cols={[
-        { h: 'Client', cell: b => <span className="nm">{b.name}</span> },
+        { h: 'Client', cell: b => <><span className="nm">{b.name}</span><div style={{ fontSize: 11.5 }}>{b.payout ? <span className="muted">{b.payout}</span> : <span className="bad">No payout method yet</span>}</div></> },
         { h: 'Code', cell: b => <span className="mono">{b.code}</span> },
         { h: 'Referred', r: true, cell: b => <span className="num">{b.referred}</span> },
         { h: 'Successful', r: true, cell: b => <><span className="num">{b.successful}</span>{b.fee_back && <div className="muted" style={{ fontSize: 11 }}>fee refund reached</div>}</> },
@@ -86,7 +86,14 @@ export default function ReferralPayouts({ head, me, onGo }) {
           load()
         }}>
           <div className="fg2" style={{ fontSize: 13, marginBottom: 8 }}>Pay these people first (bank transfer, Zelle or Wise), then mark them paid. Each person gets an email, and it is recorded in the audit log.</div>
-          {owing.map(b => <div key={b.id} className="row sb" style={{ padding: '4px 0', fontSize: 13 }}><span>{b.name} <span className="mono muted">{b.code}</span></span><b className="num">{money(b.earned)}</b></div>)}
+          {owing.map(b => (
+            <div key={b.id} className="row sb" style={{ padding: '6px 0', fontSize: 13, borderBottom: '1px solid var(--line)' }}>
+              <span>{b.name} <span className="mono muted">{b.code}</span>
+                <div style={{ fontSize: 12 }}>{b.payout ? <span className="muted">{b.payout}</span> : <span className="bad">No payout method yet · they choose it in the portal</span>}</div></span>
+              <b className="num">{money(b.earned)}</b>
+            </div>
+          ))}
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>For a bank transfer the client gives only the last 4 digits. Confirm the full bank details with them by phone before paying.</div>
         </Modal>
       )}
     </>

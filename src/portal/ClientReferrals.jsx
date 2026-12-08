@@ -1,16 +1,39 @@
 import { useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
+import { apiGet, apiPost, apiPut } from '../api'
 import { DataTable, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 
 const money = v => '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const TYPE = { student: 'Student', pro: 'Professional', biz: 'Business' }
+const METHODS = ['Zelle', 'PayPal', 'Bank transfer (US)']
+const DETAIL = { Zelle: ['Zelle email or US mobile number', 'you@example.com or (408) 555-0100'], PayPal: ['PayPal email', 'you@example.com'], 'Bank transfer (US)': ['Last 4 digits of the account', '1234'] }
+const day = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+// Where the client wants rewards sent. A bank transfer takes only the last 4 digits; Billing confirms the rest by phone.
+function PayoutModal({ cur, onClose, onSaved }) {
+  const [m, setM] = useState(cur?.method || 'Zelle')
+  const [label, hint] = DETAIL[m]
+  return (
+    <Modal title="Reward payout method" submit="Save" onClose={onClose} onSubmit={async v => {
+      if (!v.d.trim()) return 'Enter where to send the reward.'
+      if (m === 'Bank transfer (US)' && !/^\d{4}$/.test(v.d.trim())) return 'Enter only the last 4 digits of the account.'
+      onSaved(await apiPut('/api/portal/referrals/payout', { method: m, detail: v.d.trim() }))
+      toast('Payout method saved', 'check')
+    }}>
+      <Field label="Method"><select className="inp" value={m} onChange={e => setM(e.target.value)}>{METHODS.map(x => <option key={x}>{x}</option>)}</select></Field>
+      <Field label={label + ' *'}><input key={m} className="inp" name="d" maxLength={m === 'Bank transfer (US)' ? 4 : 100} inputMode={m === 'Bank transfer (US)' ? 'numeric' : undefined}
+        defaultValue={cur?.method === m && m !== 'Bank transfer (US)' ? cur.detail : ''} placeholder={hint} /></Field>
+      <div className="muted" style={{ fontSize: 12 }}>{m === 'Bank transfer (US)' ? 'Never type your full account or routing number here. Our billing team confirms the bank details with you by phone before the first payment.' : 'We send your rewards here once they are earned.'}</div>
+    </Modal>
+  )
+}
 
 // Referrals & earnings (client portal): your link, how close you are to your fee back, and what each friend earns you.
 export default function ClientReferrals({ head }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [inviting, setInviting] = useState(false)
+  const [paying, setPaying] = useState(false)
   const load = () => apiGet('/api/portal/referrals').then(setD, setError)
   useEffect(() => { load() }, [])
   if (error) return <>{head()}<Empty title="Couldn’t load your referrals">{error.message}</Empty></>
@@ -70,9 +93,25 @@ export default function ClientReferrals({ head }) {
             ))}
             <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The reward depends on who you refer. It is added once their payment clears.</div>
           </Panel>
+          <Panel title="Where should we send your rewards?">
+            {d.payout ? (
+              <div className="row sb" style={{ fontSize: 13 }}><span><b>{d.payout.method}</b> · {d.payout.detail}</span><button className="btn xs ghost" onClick={() => setPaying(true)}>Change</button></div>
+            ) : <>
+              <div className="fg2" style={{ fontSize: 13, marginBottom: 10 }}>Add a payout method so we can pay your rewards.</div>
+              <button className="btn sm pri" onClick={() => setPaying(true)}>Add payout method</button>
+            </>}
+          </Panel>
+          <Panel title="Payout history" flush={d.payouts.length > 0}>
+            {d.payouts.length ? (
+              <div className="tw"><table className="t dense"><thead><tr><th>Date</th><th>Referrals</th><th>Method</th><th className="r">Amount</th></tr></thead><tbody>
+                {d.payouts.map(p => <tr key={p.at}><td>{day(p.at)}</td><td><span className="num">{p.count}</span></td><td>{p.method}</td><td className="r"><b className="num">{money(p.amount)}</b></td></tr>)}
+              </tbody></table></div>
+            ) : <div className="muted" style={{ fontSize: 13 }}>No payouts yet.</div>}
+          </Panel>
         </div>
       </div>
-          {inviting && (
+      {paying && <PayoutModal cur={d.payout} onClose={() => setPaying(false)} onSaved={p => { setPaying(false); setD(x => ({ ...x, payout: p })) }} />}
+      {inviting && (
         <Modal title="Invite a friend" submit="Send invite" onClose={() => setInviting(false)} onSubmit={async v => {
           if (v.name.trim().length < 2) return 'Enter your friend’s name.'
           if (v.phone.replace(/\D/g, '').length < 10) return 'Enter a mobile number with at least 10 digits.'
