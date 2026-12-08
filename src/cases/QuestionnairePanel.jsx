@@ -30,6 +30,17 @@ export default function QuestionnairePanel({ k, role }) {
             <div className="btns" style={{ marginTop: 10 }}><button className="btn sm" onClick={() => setOpen(true)}><Icon name="file" />View answers</button><button className="btn sm" title="SSN numbers are masked. The download is logged." onClick={() => apiDownload(`/api/cases/${k.id}/questionnaire/export`, `${k.id}_tax_notes.xlsx`).catch(e => toast(e.message, 'alert'))}><Icon name="down" />Excel</button></div>
           </>
         ) : <div className="fg2" style={{ fontSize: 13 }}>The client hasn’t started the questionnaire yet. It is on their upload page.</div>}
+        {d.link_questions?.length > 0 && (
+          <div style={{ marginTop: 14, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+            <div className="b" style={{ fontSize: 13, marginBottom: 4 }}>Questions on the link</div>
+            {d.link_questions.map((x, i) => (
+              <div key={i} className="row sb" style={{ fontSize: 13, padding: '3px 0', gap: 12 }}>
+                <span className="muted">{x.label}{!x.required && ' (optional)'}</span>
+                <span style={{ textAlign: 'right' }}>{x.value ? (x.kind === 'date' ? new Date(x.value + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : x.value) : <span className={x.required ? 'warn' : 'muted'}>Not answered</span>}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </Panel>
       {open && shown && (
         <Modal title={'Questionnaire · ' + k.clientName} submit="Close" onClose={close} onSubmit={() => {}}>

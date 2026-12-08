@@ -146,14 +146,46 @@ export default function UploadPage() {
           </div>
         </>
       )}
+      {d.questions?.length > 0 && <LinkQuestions d={d} token={token} onSaved={setD} />}
       <UploadQuestionnaire call={call} token={token} locked={!d.can_upload} onComplete={onComplete} />
       {msg && <span className="err" role="alert" style={{ display: 'block', marginTop: 10 }}>{msg}</span>}
       {d.can_upload && (
-        <button className="btn pri au-btn" style={{ marginTop: 16 }} disabled={busy !== null || d.needed > 0 || !d.questionnaire_complete} onClick={submit}>
-          <Icon name="send" />{busy === 'submit' ? 'Submitting…' : d.needed > 0 ? `Upload ${d.needed} more to submit` : !d.questionnaire_complete ? 'Finish the questions to submit' : 'Submit my documents'}
+        <button className="btn pri au-btn" style={{ marginTop: 16 }} disabled={busy !== null || d.needed > 0 || d.questions_left > 0 || !d.questionnaire_complete} onClick={submit}>
+          <Icon name="send" />{busy === 'submit' ? 'Submitting…' : d.needed > 0 ? `Upload ${d.needed} more to submit` : d.questions_left > 0 ? `Answer ${d.questions_left} more question${d.questions_left > 1 ? 's' : ''} to submit` : !d.questionnaire_complete ? 'Finish the questions to submit' : 'Submit my documents'}
         </button>
       )}
       <p className="muted" style={{ fontSize: 12.5, marginTop: 14, textAlign: 'center' }}><Icon name="lock" style={{ width: 13, height: 13 }} /> Your files are encrypted. Never send your SSN by email or chat. Link works until {new Date(d.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.</p>
     </AuthLayout>
+  )
+}
+
+// The short questions on this link (Admin → Document fields). Each answer is saved as soon as it is entered.
+function LinkQuestions({ d, token, onSaved }) {
+  const [vals, setVals] = useState(() => Object.fromEntries(d.questions.map(q => [q.id, q.value])))
+  const [err, setErr] = useState({})
+  const [saving, setSaving] = useState(null)
+  const locked = !d.can_upload
+  const save = async (q, value) => {
+    if ((value || '') === (d.questions.find(x => x.id === q.id)?.value || '')) return
+    setSaving(q.id); setErr(e => ({ ...e, [q.id]: '' }))
+    try { onSaved(await call('POST', token, '/answers', undefined, { answers: { [q.id]: value } })) } catch (e) { setErr(x => ({ ...x, [q.id]: e.message })) } finally { setSaving(null) }
+  }
+  const set = (q, v, now) => { setVals(x => ({ ...x, [q.id]: v })); if (now) save(q, v) }
+  return (
+    <div style={{ marginTop: 20 }}>
+      <div className="row sb"><div className="b" style={{ fontSize: 15 }}>Quick questions</div>{d.questions_left > 0 && !locked && <Pill tone="amber">{d.questions_left} required left</Pill>}</div>
+      <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>{locked ? 'Your answers' : 'Your answers save as you go.'}</div>
+      {d.questions.map(q => (
+        <div className="field" key={q.id} style={{ marginTop: 10 }}>
+          <label htmlFor={'lq' + q.id}>{q.label}{q.required && <span className="bad"> *</span>}{!q.required && <span className="muted" style={{ fontWeight: 500 }}> (optional)</span>}{saving === q.id && <span className="muted" style={{ fontWeight: 500 }}> · saving…</span>}</label>
+          {q.kind === 'select'
+            ? <select className="inp" id={'lq' + q.id} disabled={locked} value={vals[q.id] || ''} onChange={e => set(q, e.target.value, true)}><option value="">Choose…</option>{q.options.map(o => <option key={o}>{o}</option>)}</select>
+            : <input className="inp" id={'lq' + q.id} disabled={locked} type={q.kind === 'date' ? 'date' : 'text'} inputMode={q.kind === 'number' ? 'decimal' : undefined} maxLength={200}
+                value={vals[q.id] || ''} onChange={e => set(q, e.target.value, q.kind === 'date')} onBlur={e => q.kind !== 'date' && save(q, e.target.value.trim())} />}
+          {q.help && <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>{q.help}</div>}
+          {err[q.id] && <div className="err" role="alert" style={{ fontSize: 12.5 }}>{err[q.id]}</div>}
+        </div>
+      ))}
+    </div>
   )
 }
