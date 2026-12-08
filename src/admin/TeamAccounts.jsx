@@ -143,7 +143,7 @@ export default function TeamAccounts({ head, me }) {
           <Field label="Email"><input className="inp" value={editing.email} disabled aria-label="Email (cannot be changed)" /></Field>
           <div className="muted" style={{ fontSize: 12, margin: '-6px 0 10px' }}>The email cannot change: their Google sign-in is matched to it. To use another email, add a new account and deactivate this one.</div>
           <Field label="Role *">
-            <select className="inp" name="role" defaultValue={editing.role}>{data.roles.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}</select>
+            <select className="inp" name="role" defaultValue={editing.role}>{data.roles.map(r => <option key={r.key} value={r.key}>{r.label}{r.custom ? ` (custom · ${r.base_label})` : ''}</option>)}</select>
           </Field>
           <Note icon="shield">A role change applies at their next request. Leads and cases already given to them stay with them until you hand them over. It is recorded in the audit log and they are told.</Note>
         </Modal>
@@ -188,7 +188,7 @@ function AddStaff({ roles, onClose, onAdded }) {
       <Field label="Work email *"><input className="inp" name="email" type="email" placeholder="name@taxpolis.com" /></Field>
       <Field label="Role *">
         <select className="inp" name="role" defaultValue="caller">
-          {roles.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+          {roles.map(r => <option key={r.key} value={r.key}>{r.label}{r.custom ? ` (custom · ${r.base_label})` : ''}</option>)}
         </select>
       </Field>
       <Note icon="shield">
