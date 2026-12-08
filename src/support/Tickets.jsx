@@ -3,6 +3,7 @@ import { apiGet, apiPatch, apiPost, qs } from '../api'
 import { DataTable, FilterBar, Kpis } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { PagerBar } from '../cases/parts'
+import { Resolve } from './TicketLeads.jsx'
 
 const HR = 3600000
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -110,6 +111,7 @@ export function TicketPage({ head, onGo, id }) {
   const [kb, setKb] = useState([]) // canned answers: the Knowledge base articles
   const [reply, setReply] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resolving, setResolving] = useState(false)
   useTick()
 
   useEffect(() => {
@@ -139,6 +141,10 @@ export function TicketPage({ head, onGo, id }) {
   return (
     <>
       {head(back, <>{t.id} · {t.subject}</>)}
+      {work && t.status === 'open' && <div style={{ marginBottom: 12 }}><Note icon="check" tone="blue">When you’ve helped the client, <a className="lnk" onClick={() => setResolving(true)}>resolve with a note</a>. The client sees it in their portal.</Note></div>}
+      {t.resolution && <div style={{ marginBottom: 12 }}><Note icon="check" tone="ok"><b>Resolved</b> by {t.resolution.by} · {t.resolution.channel} · {t.resolution.note}</Note></div>}
+      {resolving && <Resolve t={{ id: t.id, client: t.client, text: (t.messages.find(m => m.kind === 'client') || {}).text }} channels={meta.resolve_channels} onClose={() => setResolving(false)}
+        onSaved={() => { setResolving(false); apiGet('/api/tickets/' + id).then(setT) }} />}
       <div className="grid g31">
         <div className="stack">
           <div className="grid g3" style={{ margin: 0 }}>
