@@ -16,7 +16,7 @@ export const StPill = ({ k }) => (
 // The case list from the real backend API. `opts` narrows it on the server (status, exclude, chip, q, fileType, returning, returnKind, extension, year, sort)
 // and can ask for one page (page, pageSize) and the counts behind the chips (counts: true), so a screen never downloads cases it will not show.
 // With no opts it loads every case (only the few small lists should do that).
-const PARAM = { status: 'status', exclude: 'exclude', chip: 'chip', q: 'q', page: 'page', pageSize: 'page_size', fileType: 'file_type', returning: 'returning', returnKind: 'return_kind', extension: 'extension', year: 'year', sinceDays: 'since_days', filedCounts: 'filed_counts', sort: 'sort', counts: 'counts' }
+const PARAM = { status: 'status', exclude: 'exclude', chip: 'chip', q: 'q', page: 'page', pageSize: 'page_size', fileType: 'file_type', returning: 'returning', returnKind: 'return_kind', extension: 'extension', year: 'year', sinceDays: 'since_days', filedCounts: 'filed_counts', sort: 'sort', counts: 'counts', typeCounts: 'type_counts' }
 export function useCases(me, opts = {}) {
   const [data, setData] = useState({ results: [], total: 0, page: 1, pages: 1, by_status: {}, chips: {} })
   const [loading, setLoading] = useState(true)
@@ -48,7 +48,7 @@ export function useCases(me, opts = {}) {
   const all = data.results
   const setAll = fn => setData(d => ({ ...d, results: typeof fn === 'function' ? fn(d.results) : fn }))
   const update = (id, fn) => setAll(list => list.map(k => (k.id === id ? fn(k) : k)))
-  return { all, mine: all, update, setAll, loading, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {} }
+  return { all, mine: all, update, setAll, loading, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {}, typeCounts: data.file_type_counts || {}, canMessageAll: !!data.can_message_all }
 }
 
 const caseCell = k => (
@@ -68,7 +68,7 @@ const caseCell = k => (
 // Case, Client, Return, Status, With, In stage (+ extra columns), as in the prototype's caseRow().
 export const caseCols = (extra = [], me = null) => [
   { h: 'Case', cell: caseCell },
-  { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
+  { h: 'Client', cell: k => <><span className="nm">{k.clientName}</span>{k.oldFileNos?.length > 0 && <> <span className="pv-yr" title={'Returning client · old file ' + k.oldFileNos.join(', ')}>↺ returning</span></>}</> },
   { h: 'Return', cell: k => <>{k.ret}<div><FileTypeTags k={k} /></div></> },
   { h: 'Status', cell: k => <StPill k={k} /> },
   me

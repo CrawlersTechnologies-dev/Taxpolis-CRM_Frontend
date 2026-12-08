@@ -18,7 +18,7 @@ export function nextStep(k, me) {
     case 'submitted': o.text = k.cpaBack ? `CPA sent it back: ${k.cpaBack.remarks} · ${k.cpaBack.want === 'agent' ? 'return it to the agent' : 'check it and send it back'}` : 'Check the documents, then approve and assign a CPA or return to the agent'; o.late = !!k.cpaBack && Date.now() - Date.parse(k.cpaBack.at) > 8 * 3600000; break
     case 'returned': { const rv = (k.reviews || []).slice(-1)[0]; o.text = 'Fix what Process returned' + (rv?.remarks ? ': ' + rv.remarks : ''); break }
     case 'resubmission': o.text = `Waiting for ${fn} to re-upload (${docsUp(k)}/${k.docs.length})`; break
-    case 'cpa_review': o.text = 'Prepare the quote'; break
+    case 'cpa_review': o.text = 'Prepare the tax estimate and quote'; break
     case 'billing': o.text = `Send ${fn} the estimate and payment link`; break
     case 'invoiced': o.text = `Waiting for ${fn} to pay` + (due != null ? ' ' + money(due) : '') + (k.invoice?.sharedAt ? ' · link sent ' + AGE(k.invoice.sharedAt) : ''); o.late = !!(k.invoice?.sharedAt && Date.now() - k.invoice.sharedAt > 3 * DAY); break
     case 'paid': o.text = 'Confirm the payment and move the file to the CPA'; break

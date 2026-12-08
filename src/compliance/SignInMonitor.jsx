@@ -21,7 +21,7 @@ export default function SignInMonitor({ head }) {
   if (!data) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const k = data.kpis
   const confirm = async x => {
-    try { await apiPost(`/api/compliance/signins/${x.id}/review`, { action: 'ok' }); toast('Marked as reviewed', 'check'); load() } catch (e) { toast(e.message) }
+    try { await apiPost(`/api/compliance/signins/${x.id}/review`, { action: 'ok' }); toast('Marked as reviewed', 'check'); load() } catch (e) { toast(e.message, 'alert') }
   }
 
   return (

@@ -23,6 +23,9 @@ export default function WhatsAppInbox({ head, onGo }) {
   const load = useCallback(() => apiGet('/api/whatsapp/inbox' + qs({ filter: filter === 'all' ? '' : filter, q })).then(setData, setError), [filter, q])
   useEffect(() => { const t = setTimeout(load, q ? 250 : 0); return () => clearTimeout(t) }, [load, q])
   useEffect(() => { const id = setInterval(() => { if (!document.hidden) load() }, 5000); return () => clearInterval(id) }, [load])
+  // Ask Invytra for new messages now and every 20 seconds, then show them. (The server's webhook delivers instantly when it can; this covers the rest.)
+  const checkNew = useCallback(() => apiPost('/api/whatsapp/pull', {}).then(r => { if (r.new) load(); return r }, () => null), [load])
+  useEffect(() => { checkNew(); const id = setInterval(() => { if (!document.hidden) checkNew() }, 20000); return () => clearInterval(id) }, [checkNew])
   useEffect(() => { apiGet('/api/articles').then(r => setArticles(r.articles), () => {}) }, [])
 
   const threads = data?.threads || []
@@ -55,7 +58,10 @@ export default function WhatsAppInbox({ head, onGo }) {
   if (error) return <>{head()}<Empty title="Couldn’t load the WhatsApp inbox">{error.message}</Empty></>
   if (!data) return <>{head()}<div className="skel" style={{ height: 500 }} /></>
 
-  const actions = data.can_simulate && <button className="btn soft" onClick={() => setSim(true)}>Simulate incoming message</button>
+  const actions = <>
+    {data.connected && <button className="btn" onClick={async () => { const r = await checkNew(); toast(r ? (r.new ? `${r.new} new message${r.new === 1 ? '' : 's'} from WhatsApp` : 'No new messages') : 'Couldn’t reach WhatsApp', r ? undefined : 'alert') }}>Check for new messages</button>}
+    {data.can_simulate && <button className="btn soft" onClick={() => setSim(true)}>Simulate incoming message</button>}
+  </>
   const msgs = !thread || thread.error ? [] : thread.kind === 'lead'
     ? thread.d.messages.filter(m => m.channel === 'whatsapp').map(m => ({ id: m.id, mine: m.direction === 'out', text: m.body, at: m.at, by: m.by }))
     : thread.d.messages.map(m => ({ id: m.id, mine: false, text: m.body, at: m.at }))

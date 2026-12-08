@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiDownload, apiGet, apiPost } from '../api'
 import { DataTable, Kpis } from '../parts'
-import { Avatar, Empty, Icon, Pill, toast } from '../ui'
+import { Avatar, Dropdown, Empty, Icon, Pill, toast } from '../ui'
 
 const ftime = t => (t ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '')
 const dur = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`)
@@ -10,8 +10,8 @@ const ago = (t, now) => {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`
 }
 // state: what the person is doing right now. working = online or late.
-const ST = { online: ['Working', 'green'], late: ['Working · late', 'red'], break: ['On break', 'amber'], idle: ['Away (idle)', 'amber'], out: ['Clocked out', 'blue'], absent: ['Absent', 'red'], notin: ['Not in yet', ''] }
-const TABS = [['all', 'Everyone'], ['working', 'Working'], ['break', 'On break'], ['idle', 'Away (idle)'], ['out', 'Clocked out'], ['notin', 'Not in'], ['absent', 'Absent']]
+const ST = { online: ['Working', 'green'], late: ['Working · late', 'red'], break: ['On break', 'amber'], idle: ['Away (idle)', 'amber'], out: ['Clocked out', 'blue'], absent: ['Absent', 'red'], leave: ['On leave', 'blue'], notin: ['Not in yet', ''] }
+const TABS = [['all', 'Everyone'], ['working', 'Working'], ['break', 'On break'], ['idle', 'Away (idle)'], ['out', 'Clocked out'], ['notin', 'Not in'], ['absent', 'Absent'], ['leave', 'On leave']]
 const inTab = (r, tab) => tab === 'all' || (tab === 'working' ? ['online', 'late'].includes(r.state) : r.state === tab)
 
 // Team live board for the Owner and HR: who is working, on a break, away, clocked out or not in. Refreshes every 30 seconds.
@@ -32,20 +32,28 @@ export default function LiveBoard({ head, onGo }) {
   if (error) return <>{head()}<Empty title="Couldn’t load the live board">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const c = d.counts
-  const report = (name, label) => apiDownload(`/api/hr/reports/${name}?month=${month}`, `taxpolis_${name}_${month}.xlsx`).catch(e => toast(e.message, 'alert'))
+  const report = (name, pdf) => apiDownload(`/api/hr/reports/${name}?month=${month}${pdf ? '&as=pdf' : ''}`, `taxpolis_${name}_${month}.${pdf ? 'pdf' : 'xlsx'}`)
+    .then(() => toast(`taxpolis_${name}_${month}.${pdf ? 'pdf' : 'xlsx'} ready`, 'down'), e => toast(e.message, 'alert'))
   const actions = <>
     <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="Report month" value={month} onChange={e => setMonth(e.target.value)}>{months.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}</select>
-    <button className="btn" disabled={!month} onClick={() => report('payroll')}><Icon name="down" />Payroll export</button>
-    <button className="btn" disabled={!month} onClick={() => report('payable-days')}><Icon name="down" />Payable days (Excel)</button>
-    <button className="btn" disabled={!month} onClick={() => report('overtime')}><Icon name="down" />Overtime report</button>
-    <button className={'btn' + (todo.length ? ' pri' : '')} onClick={() => onGo(todo[0]?.go || 'leave')}>Approvals ({todo.length})</button>
+    <Dropdown id="ddPayExport" button={({ toggle }) => <button className="btn" disabled={!month} onClick={toggle}><Icon name="down" />Payroll export</button>}>
+      <div className="menu right">
+        <button onClick={() => report('payable-days')}><Icon name="file" />Payable days (Excel)</button>
+        <button onClick={() => report('payable-days', true)}><Icon name="file" />Payable days (PDF)</button>
+        <button onClick={() => report('overtime')}><Icon name="clock" />Overtime report</button>
+        <div className="sep" />
+        <button onClick={() => report('payroll')}><Icon name="file" />Payroll sheet (Excel)</button>
+      </div>
+    </Dropdown>
+    <button className="btn pri" onClick={() => onGo(todo[0]?.go || 'leave')}>Approvals ({todo.length})</button>
   </>
   const count = k => (k === 'all' ? d.total : k === 'working' ? c.working : k === 'break' ? c.on_break : c[k])
   const rows = d.rows.filter(r => inTab(r, tab))
   return (
     <>
       {head(actions)}
-      <Kpis items={[{ l: 'Working now', v: c.working, d: 'of ' + d.total }, { l: 'On break', v: c.on_break }, { l: 'Away (idle)', v: c.idle, d: 'CRM idle or closed' }, { l: 'Clocked out', v: c.out, d: 'finished today' }]} />
+      <Kpis items={[{ l: 'Online', v: c.working, d: 'of ' + d.total }, { l: 'On break', v: c.on_break, d: c.idle ? c.idle + ' away (idle)' : '' }, { l: 'Late', v: c.late, d: 'this shift', t: c.late ? 'down' : 'n' },
+        { l: 'Absent / leave', v: (c.absent || 0) + (c.leave || 0), d: `${c.absent || 0} absent · ${c.leave || 0} on leave` }]} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 12px' }} role="tablist" aria-label="Filter by status">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={'chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{label} <span className="muted">{count(k)}</span></button>
@@ -53,7 +61,7 @@ export default function LiveBoard({ head, onGo }) {
       </div>
       <DataTable rows={rows} empty={tab === 'all' ? 'No employees yet' : 'Nobody in this group right now'} cols={[
         { h: 'Employee', cell: r => <span className="row gap4" style={{ flexWrap: 'nowrap' }}><Avatar name={r.name} small /><span className="nm">{r.name}</span></span> },
-        { h: 'Role', cell: r => r.designation },
+        { h: 'Team', cell: r => <>{r.team}{r.designation && <div className="muted" style={{ fontSize: 11.5 }}>{r.designation}</div>}</> },
         { h: 'Status', cell: r => (
           <>
             <Pill tone={ST[r.state][1]} dot>{ST[r.state][0]}</Pill>

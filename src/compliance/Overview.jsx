@@ -29,7 +29,7 @@ export default function Overview({ head, onGo }) {
         {card('Messages to review', k.to_review, `${k.violations} violations so far`, 'callreview', 1)}
         {card('Leads untouched 24h+', k.untouched, `${k.callbacks} missed call backs`, 'cmpleads', 1)}
         {card('Replies overdue', k.overdue, `${k.risk} about to breach`, 'cmpsla', 1)}
-        {card('Suspicious sign-ins', k.suspicious, 'last 7 days', 'cmplogins', 1)}
+        {card('Suspicious logins', k.suspicious, 'last 7 days', 'cmplogins', 1)}
         {card('Warnings not acknowledged', k.unacknowledged, `${k.warnings} issued in total`, 'cmpwarn')}
       </div>
       <div className="grid g21">

@@ -19,6 +19,13 @@ export default function ClientSignUp({ onBack }) {
   const [locked, setLocked] = useState(false)
   const [wait, setWait] = useState(0)
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
+  // A referral link was opened: tell the agent's Referrals page (once per browser visit).
+  useEffect(() => {
+    const code = f.ref.trim()
+    if (!code || sessionStorage.getItem('tx_ref_open') === code) return
+    sessionStorage.setItem('tx_ref_open', code)
+    apiPost('/api/portal/ref-open', { code }).catch(() => {})
+  }, [])
   useEffect(() => {
     if (wait <= 0) return
     const t = setInterval(() => setWait(w => Math.max(0, w - 1)), 1000)

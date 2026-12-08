@@ -5,9 +5,10 @@ export function Kpis({ items }) {
   return (
     <div className="kpis">
       {items.map(k => (
-        <div className="kpi" key={k.l}>
+        // A card with onClick opens a screen: works with a mouse, and with Tab + Enter.
+        <div className="kpi" key={k.l} {...(k.onClick && { role: 'button', tabIndex: 0, title: k.title, style: { cursor: 'pointer' }, onClick: k.onClick, onKeyDown: e => e.key === 'Enter' && k.onClick() })}>
           <div className="l">{k.l}</div><div className="v">{k.v}</div>
-          {k.d && <div className="d n">{k.d}</div>}
+          {k.d && <div className={'d ' + (k.t || 'n')}>{k.d}</div>}
         </div>
       ))}
     </div>

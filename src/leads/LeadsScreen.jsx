@@ -6,6 +6,7 @@ import { LeadFields, altPart, checkLead } from './LeadForm.jsx'
 import ReferredLead from './ReferredLead.jsx'
 import MessageAll from './MessageAll.jsx'
 import StatusPicker from './StatusPicker.jsx'
+import RemarkCell from './RemarkCell.jsx'
 import { STATUS_TONE, emptyFilters, filterCount, filterParams, filterTags } from './leadUtils'
 import { pretty } from '../phone'
 import CallLead from './CallLead.jsx'
@@ -183,7 +184,7 @@ export default function LeadsScreen({ head, me, onGo }) {
                     ? <StatusPicker lead={l} statuses={statuses} onChanged={u => { replaceRow(u); load() }} />
                     : <Pill tone={STATUS_TONE[l.status]}>{l.status_label}</Pill>}</td>
                   <td>{l.owner ? l.owner.name : <span className="warn b">Unassigned</span>}</td>
-                  <td>{l.source ? l.source.name : <span className="muted" style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }} title={l.remarks}>{l.remarks || '—'}</span>}</td>
+                  <td>{l.source ? l.source.name : <RemarkCell lead={l} onSaved={load} />}</td>
                   <td><span className="muted">{ago(l.last_touch_at)}</span></td>
                   <td className="r">
                     {l.status === 'dnc' ? <span className="muted" style={{ fontSize: 12 }}>blocked</span> : (

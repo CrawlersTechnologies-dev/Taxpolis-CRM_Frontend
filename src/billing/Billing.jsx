@@ -4,6 +4,8 @@ import { invPaid, invTotal, kmoney, money, quoteTotal } from '../caseutil'
 import { DataTable, Kpis } from '../parts'
 import { CaseTable, StPill, useCases } from '../cases/parts'
 import { digits, pretty } from '../phone'
+import { EstimateCell, EstimateSendAction, EstimateSentCell, needsSend } from '../cases/Estimate.jsx'
+import { BankCell, useBankFlags } from './bank.jsx'
 
 const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const WORKING = { billing: 0, invoiced: 1, paid: 2 } // Billing's own leads: estimate from the CPA, sent to the client, payment to confirm
@@ -23,20 +25,25 @@ export default function Billing({ head, me, onGo }) {
       extra={[{ h: col[0], r: true, cell: col[1] }]} />
   )
   const leads = K.filter(k => k.status in WORKING).sort((a, b) => WORKING[a.status] - WORKING[b.status] || a.statusSince - b.statusSince)
+  const bank = useBankFlags()
   return (
     <>
       {head()}
       <Kpis items={[{ l: 'Collected this month', v: sum ? kmoney(sum.collected_month) : '…' }, { l: 'Outstanding', v: sum ? kmoney(sum.outstanding) : '…', d: sum ? `${sum.outstanding_count} invoices` : '' },
         { l: 'Discounts given', v: sum ? kmoney(sum.discounts) : '…', d: 'all invoices' }, { l: 'Payments to confirm', v: sum ? sum.to_confirm : by('paid').length }]} />
       <div className="stack">
-        <DataTable title="Estimates from CPA" sub={`${leads.length} client${leads.length === 1 ? '' : 's'} · send each estimate to the client, discuss it, then send the payment link`} rows={leads} onRow={k => onGo('case/' + k.id)}
+        <DataTable title="Estimates from CPA" sub={`${leads.length} client${leads.length === 1 ? '' : 's'}${leads.filter(needsSend).length ? ` · ${leads.filter(needsSend).length} new or revised, send it` : ''} · send each estimate to the client, discuss it, then send the payment link`} rows={leads} onRow={k => onGo('case/' + k.id)}
           empty="Estimates from the CPA appear here." cols={[
             { h: 'Case', cell: k => (k.fileNo ? <><span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span><div className="mono muted" style={{ fontSize: 11 }}>{k.leadId}</div></> : <span className="mono muted">{k.leadId}</span>) },
             { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
             { h: 'Mobile number', cell: k => (digits(k.phone).length >= 10
               ? <a className="mono nocopy" href={'tel:' + (digits(k.phone).length === 10 ? '+1' : '+') + digits(k.phone)} onClick={e => e.stopPropagation()}>{pretty(k.phone)}</a>
               : <span className="mono nocopy">{k.phone || '—'}</span>) },
-            { h: 'Sent to client', cell: k => (k.invoice?.sharedAt ? <>Sent {fdate(k.invoice.sharedAt)}{k.invoice.channel && <div className="muted" style={{ fontSize: 11.5 }}>{k.invoice.channel}</div>}</> : <span className="muted">Not sent yet</span>) },
+            { h: 'Estimate', cell: k => <EstimateCell k={k} /> },
+            { h: 'Sent to client', cell: k => <EstimateSentCell k={k} /> },
+            { h: 'Action', cell: k => <EstimateSendAction k={k} /> },
+            { h: 'Fee', cell: k => <span className="num">{k.feeHidden || !k.quote ? '—' : money(quoteTotal(k), 1)}</span> },
+            { h: 'Bank details', cell: k => <BankCell fl={bank[k.id]} /> },
             { h: 'Status', cell: k => <StPill k={k} /> },
           ]} />
         {sec('Invoices to review', by('billing'), ['Fee', k => <span className="num">{money(quoteTotal(k), 1)}</span>], 'Files appear here when the CPA sends the estimate.')}

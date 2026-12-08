@@ -16,7 +16,7 @@ export default function Appraisals({ head }) {
   if (error) return <>{head()}<Empty title="Couldn’t load appraisals">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const c = d.counts
-  const rate = async (r, n) => { try { await apiPost(`/api/hr/appraisals/${r.id}/rate`, { rating: n }); load() } catch (e) { toast(e.message) } }
+  const rate = async (r, n) => { try { await apiPost(`/api/hr/appraisals/${r.id}/rate`, { rating: n }); load() } catch (e) { toast(e.message, 'alert') } }
 
   return (
     <>

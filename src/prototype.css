@@ -387,11 +387,11 @@ textarea.inp{height:auto;min-height:72px;padding:10px 12px;resize:vertical;line-
 /* modal */
 .mdl-wrap{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:16px}
 .mdl-scrim{position:absolute;inset:0;background:var(--overlay);animation:fadein .2s both}
-.mdl{position:relative;width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);animation:mdlin .26s var(--ease) both}
+.mdl{position:relative;width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);animation:mdlin .26s var(--ease) both}
 .mdl.wide{width:min(720px,100%)}
 .mdl-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
 .mdl-h h3{margin:0;font-size:17px;letter-spacing:-.01em}
-.mdl-b{padding:6px 18px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.mdl-b{padding:6px 18px 8px;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
 .mdl-f{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 18px 16px;border-top:1px solid var(--line);margin-top:8px}
 .mdl-f .err{margin-right:auto}
 .mdl-wrap.out .mdl{opacity:0;transform:translateY(6px) scale(.98);transition:all .18s}
@@ -434,7 +434,8 @@ textarea.inp{height:auto;min-height:72px;padding:10px 12px;resize:vertical;line-
 .fsel:focus-within{box-shadow:0 0 0 3px var(--brand-soft)}
 .fcount{margin-left:auto;font-size:12px}
 /* copy restriction */
-.pii-lock .nocopy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.nocopy,.pii-lock .nocopy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+a[href^="tel:"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* collapsible sidebar */
 .app{transition:grid-template-columns .25s var(--ease)}
 .side-tg{display:flex;align-items:center;gap:8px;justify-content:flex-start}
@@ -1071,3 +1072,21 @@ mark.kb-m{background:#FFF3B0;color:inherit;border-radius:3px;padding:0 1px}
   .au-main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:calc(16px + env(safe-area-inset-top,0px)) 24px}
   .au-form{padding-block:24px;margin-top:8px}
 }
+
+/* A closed sidebar section shows the total of its counters */
+.grp-h .grp-b{margin-left:auto;margin-right:6px}
+.grp-h .grp-b+.chev{margin-left:0}
+.app.mini .grp-h>.grp-b{display:grid}
+
+/* Owner → Leaderboards: one card per team */
+.tb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.tb-card{border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:14px 16px}
+.tb-card h4{margin:0 0 10px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tb-card .r{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.tb-card .r:last-of-type{border-bottom:0}
+.tb-card .tb-top{margin-top:8px;font-size:11.5px;color:var(--muted)}
+
+/* In-house tickets: how urgent a ticket is, and an overdue row */
+.mt-u{font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.mt-u.late{background:var(--bad);color:#fff}.mt-u.soon{background:#fdecc8;color:#8a5a00}.mt-u.ok{background:var(--surface);color:var(--fg-2)}
+tr.lb-me td{background:var(--brand-soft)}

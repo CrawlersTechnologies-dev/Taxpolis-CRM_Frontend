@@ -11,6 +11,7 @@ import ActivityPanel from '../cases/ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
 import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import StatusPicker from './StatusPicker.jsx'
+import TakeDetails from './TakeDetails.jsx'
 import CallLead from './CallLead.jsx'
 import { STATUS_TONE } from './leadUtils'
 
@@ -91,6 +92,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
     <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
     {can.call && callBtn('Call', '')}
     {(can.link || (collecting && can.reshare)) && (!lead.case || collecting) && <button className="btn" onClick={generateLink}><Icon name="link" />{linkLabel}</button>}
+    {can.link && lead.case && <button className="btn" onClick={() => setDialog('details')}><Icon name="file" />Take details</button>}
     {can.to_process && <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>}
     {can.notify && lead.owner && <button className="btn" onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>}
     {can.message && <button className="btn" onClick={() => onGo('conversation/' + lead.lead_id)}><Icon name="msg" />Message</button>}
@@ -212,6 +214,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
           <Field label="What you know about this client"><textarea className="inp" name="notes" maxLength={2000} defaultValue={lead.notes || ''} placeholder="e.g. NRE accounts, rental in India, prefers evening calls" style={{ minHeight: 120 }} /></Field>
         </Modal>
       )}
+      {dialog === 'details' && lead.case && <TakeDetails lead={lead} onClose={() => setDialog(null)} onChanged={load} />}
       {dialog === 'alt' && <AltContactModal lead={lead} onClose={() => setDialog(null)} onSaved={r => setLead(l => ({ ...l, alt_phone: r.alt_phone, alt_email: r.alt_email }))} />}
       {dialog === 'edit' && (
         <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {

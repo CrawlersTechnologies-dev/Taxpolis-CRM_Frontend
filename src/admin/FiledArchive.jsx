@@ -66,8 +66,8 @@ export default function FiledArchive({ head }) {
           </span>) },
       ]} />
       {view && (
-        <Modal title={'Case file ' + view.file_no} wide submit="Download" onClose={() => setView(null)} onSubmit={() => download(fileName(view), snap(view), 'text/html')}>
-          <iframe title="Case file" sandbox="" style={{ width: '100%', height: '60vh', border: '1px solid var(--line)', borderRadius: 10, background: '#fff' }} srcDoc={snap(view)} />
+        <Modal title={'Case file ' + view.file_no} wide portal submit="Download" onClose={() => setView(null)} onSubmit={() => download(fileName(view), snap(view), 'text/html')}>
+          <iframe title="Case file" sandbox="" style={{ width: '100%', height: 'min(50vh, 560px)', border: '1px solid var(--line)', borderRadius: 10, background: '#fff' }} srcDoc={snap(view)} />
         </Modal>
       )}
     </>

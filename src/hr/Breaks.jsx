@@ -26,9 +26,9 @@ export default function Breaks({ head }) {
   const set = p => setDraft(d => ({ ...d, ...p }))
   const save = async () => {
     if (!(draft.daily >= 0 && draft.extra >= 0)) return toast('Enter minutes as numbers', 'alert')
-    try { await apiPut('/api/hr/breaks', { daily: +draft.daily, extra: +draft.extra, mode: draft.mode, block: +draft.block }); toast('Break policy saved', 'clock'); load() } catch (e) { toast(e.message) }
+    try { await apiPut('/api/hr/breaks', { daily: +draft.daily, extra: +draft.extra, mode: draft.mode, block: +draft.block }); toast('Break policy saved', 'clock'); load() } catch (e) { toast(e.message, 'alert') }
   }
-  const notify = async r => { try { await apiPost(`/api/hr/employees/${r.id}/break-notify`, {}); toast('Reminder sent to ' + r.name, 'send') } catch (e) { toast(e.message) } }
+  const notify = async r => { try { await apiPost(`/api/hr/employees/${r.id}/break-notify`, {}); toast('Reminder sent to ' + r.name, 'send') } catch (e) { toast(e.message, 'alert') } }
 
   return (
     <>

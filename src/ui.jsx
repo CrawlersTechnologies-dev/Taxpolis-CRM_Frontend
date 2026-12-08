@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ICONS } from './iconPaths'
 
 // Same markup as the prototype's ic(): <svg class="i"> with the icon's paths.
@@ -40,10 +41,11 @@ export function Pill({ tone = '', dot, children }) {
   return <span className={'pill ' + tone}>{dot && <span className="d" />}{children}</span>
 }
 
-export function Panel({ title, right, flush, children, className = '' }) {
+export function Panel({ title, right, sub, flush, children, className = '' }) {
   return (
     <section className={'panel ' + className}>
       {title && <div className="panel-h"><h3>{title}</h3>{right && <div className="r">{right}</div>}</div>}
+      {sub && <div className="panel-sub">{sub}</div>}
       <div className={'panel-b' + (flush ? ' flush' : '')}>{children}</div>
     </section>
   )
@@ -81,7 +83,7 @@ export function ago(iso) {
 
 /* The prototype's modal(): a form in a centred window. onSubmit gets the form
    values; return a string to show it as an error, or a promise. */
-export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose, children }) {
+export function Modal({ title, submit = 'Save', danger, wide, portal = false, onSubmit, onClose, children }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [out, setOut] = useState(false)
@@ -114,7 +116,7 @@ export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose,
     }
   }
 
-  return (
+  const modal = (
     <div className={'mdl-wrap' + (out ? ' out' : '')}>
       <div className="mdl-scrim" onClick={close} />
       <form ref={form} className={'mdl' + (wide ? ' wide' : '')} noValidate onSubmit={submitForm}>
@@ -124,12 +126,13 @@ export function Modal({ title, submit = 'Save', danger, wide, onSubmit, onClose,
         <div className="mdl-b">{children}</div>
         <div className="mdl-f">
           {error && <span className="err" role="alert">{error}</span>}
-          <button type="button" className="btn ghost" onClick={close}>Cancel</button>
+          <button type="button" className="btn ghost" onClick={close}>{submit ? 'Cancel' : 'Close'}</button>
           {submit && <button type="submit" className={'btn ' + (danger ? 'dan' : 'pri')} disabled={busy}>{submit}</button>}
         </div>
       </form>
     </div>
   )
+  return portal ? createPortal(modal, document.body) : modal
 }
 
 /* Dropdown like the prototype's .dd: opens on its button, closes on outside click or Escape. */

@@ -19,6 +19,9 @@ import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
 import { CaseTickets } from '../inhouse/InhouseTickets.jsx'
 import IrsPanel from './IrsPanel.jsx'
+import EstimatePanel, { EstimateSteps } from './Estimate.jsx'
+import { BillingResponses } from '../billing/LogResponse.jsx'
+import ReturnCopy from './ReturnCopy.jsx'
 
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const FLAG_REASONS = ['Image is blurry. Upload a clear scan.', 'Page cropped or missing. Upload every page.', `Wrong tax year. We need the ${taxYear()} document.`,
@@ -119,6 +122,7 @@ export default function CasePage({ head, me, onGo, id }) {
           <DocLinkPanel k={k} />
           <QuestionnairePanel k={k} role={me.role} />
           {k.filing && k.irs && <IrsPanel k={k} me={me} run={run} />}
+          <EstimatePanel k={k} run={run} />
           <Panel title="Documents" flush right={<span className="muted num">{docsOk(k)} approved · {docsUp(k)}/{k.docs.length} uploaded</span>}>
             <div className="tw"><table className="t">
               <thead><tr><th>Document</th><th>Status</th><th>File</th><th>Remarks</th><th className="r">{procAct ? 'Review' : ''}</th></tr></thead>
@@ -179,7 +183,9 @@ export default function CasePage({ head, me, onGo, id }) {
         </div>
         <div className="stack">
           <FamilyNote k={k} me={me} />
-          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} />
+          <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} onGo={onGo} />
+          <BillingResponses k={k} me={me} onSaved={r => r && update(k.id, () => r)} />
+          <ReturnCopy k={k} />
           {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
             <div className="kv">
@@ -260,7 +266,7 @@ function FamilyNote({ k, me }) {
   )
 }
 
-function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog }) {
+function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog, onGo }) {
   const s = k.status
   const c = k.clientName
   const first = c.split(' ')[0]
@@ -278,8 +284,8 @@ function ActionPanel({ k, me, by, acts, extOk, billingActs, run, setDialog }) {
   if (s === 'link_shared' || s === 'resubmission') return <TrackSubmission k={k} run={run} by={by} setDialog={setDialog} />
   if (s === 'returned') return <Returned k={k} run={run} by={by} />
   if (s === 'submitted') return <ProcessReview k={k} run={run} by={by} />
-  if (s === 'cpa_review') return <Quote k={k} run={run} by={by} />
-  if (s === 'billing') return <Billing k={k} run={run} by={by} />
+  if (s === 'cpa_review') return <PrepareEstimate k={k} run={run} />
+  if (s === 'billing') return <Billing k={k} run={run} by={by} onGo={onGo} />
   if (s === 'invoiced') {
     const d = Math.floor((Date.now() - k.invoice.sharedAt) / 86400000)
     return (
@@ -454,50 +460,13 @@ function SendBack({ k, run, onClose }) {
   )
 }
 
-function Quote({ k, run, by }) {
+// The estimate itself is prepared in the panel above Documents; this is the CPA's side panel while it is waiting.
+function PrepareEstimate({ k, run }) {
   const [back, setBack] = useState(false)
-  const base = [['Federal 1040', 220], ...(/State/.test(k.ret) ? [[k.state + ' state return', 90]] : []), ...(/FBAR/.test(k.ret) ? [['FBAR (FinCEN 114)', 120]] : []),
-    ...(/FATCA/.test(k.ret) ? [['FATCA 8938', 150]] : []), ...(/Business/.test(k.ret) ? [['Schedule C business', 190]] : [])]
-  const [lines, setLines] = useState(base.map(([svc, amt]) => ({ svc, amt })))
-  const [note, setNote] = useState('Based on the approved documents. No amendments needed.')
-  const [range, setRange] = useState({ min: '', max: '', last: '' }) // the fee range for negotiating, and last year's fee if known
-  const set = (i, p) => setLines(l => l.map((x, n) => (n === i ? { ...x, ...p } : x)))
   return (
-    <Panel title="Prepare quotation" right={<button className="btn xs" onClick={() => setBack(true)}>Send back to Process</button>}>
+    <Panel title="Prepare estimate" right={<button className="btn xs" onClick={() => setBack(true)}>Send back to Process</button>}>
       {back && <SendBack k={k} run={run} onClose={() => setBack(false)} />}
-      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Review the approved documents, then price the work. Billing sends the invoice. Something missing or wrong? Send it back to Process.</div>
-      <div className="kv">
-        {lines.map((l, i) => (
-          <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
-            <input className="inp" placeholder="Service" title={l.svc} value={l.svc} onChange={e => set(i, { svc: e.target.value })} style={{ flex: 1, minWidth: 0 }} />
-            <input className="inp num" type="number" min="0" value={l.amt} onChange={e => set(i, { amt: +e.target.value || 0 })} style={{ width: 76, flex: 'none', textAlign: 'right' }} />
-            <button className="icon-btn" type="button" aria-label="Remove" onClick={() => (lines.length < 2 ? toast('Keep at least one line', 'alert') : setLines(lines.filter((_, n) => n !== i)))}><Icon name="x" /></button>
-          </div>
-        ))}
-      </div>
-      <div className="row sb" style={{ marginTop: 8 }}>
-        <button className="btn xs ghost" onClick={() => setLines([...lines, { svc: '', amt: 0 }])}><Icon name="plus" />Add line</button>
-        <b className="num">Total {money(lines.reduce((a, l) => a + l.amt, 0), 1)}</b>
-      </div>
-      <div className="kv2" style={{ marginTop: 8 }}>
-        <Field label="Minimum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.min} onChange={e => setRange({ ...range, min: e.target.value })} placeholder="Lowest" title="The lowest fee we accept" /></Field>
-        <Field label="Maximum fee ($)"><input className="inp num" type="number" min="0" step="1" value={range.max} onChange={e => setRange({ ...range, max: e.target.value })} placeholder="Highest" title="Where the pitch starts" /></Field>
-      </div>
-      <Field label="Last year’s fee ($, if you know it)"><input className="inp num" type="number" min="0" step="1" value={range.last} onChange={e => setRange({ ...range, last: e.target.value })} /></Field>
-      <Field label="Note for billing"><textarea className="inp" value={note} onChange={e => setNote(e.target.value)} /></Field>
-      <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
-        const ok = lines.filter(l => l.svc.trim())
-        if (!ok.length || ok.some(l => !(l.amt > 0))) return toast('Every line needs a service name and an amount', 'alert')
-        const total = ok.reduce((a, l) => a + l.amt, 0)
-        const mn = range.min === '' ? null : +range.min, mx = range.max === '' ? null : +range.max
-        if (mn != null && mx != null && mn > mx) return toast('The minimum fee can’t be more than the maximum fee', 'alert')
-        if (mn != null && total < mn) return toast('The estimation fee is below the minimum fee', 'alert')
-        if (mx != null && total > mx) return toast('The estimation fee is above the maximum fee', 'alert')
-        run({
-          api: () => apiPost(`/api/cases/${k.id}/quote`, { lines: ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note: note.trim(), fee_min: mn, fee_max: mx, last_fee: range.last === '' ? null : +range.last }),
-          fn: x => flow.submitQuote(x, ok.map(l => ({ svc: l.svc.trim(), amt: l.amt })), note.trim(), by)
-        }, 'Invoice submitted to billing')
-      }}>Submit invoice to billing</button>
+      <div className="muted" style={{ fontSize: 12.5 }}>Review the approved documents, then fill in the <b>Tax planning estimate</b> above the Documents list and send it to Billing. Something missing or wrong? Send it back to Process.</div>
     </Panel>
   )
 }
@@ -529,7 +498,7 @@ function ClientCopy({ k, run, onClose }) {
   )
 }
 
-function Billing({ k, run, by }) {
+function Billing({ k, run, by, onGo }) {
   const [editing, setEditing] = useState(false)
   const [discount, setDiscount] = useState(0)
   const [ch, setCh] = useState('Email + portal')
@@ -539,7 +508,8 @@ function Billing({ k, run, by }) {
   const min = k.quote.feeMin, max = k.quote.feeMax
   const floorMsg = min != null && fee - d < min - 0.005 ? `Discount too big: the client would pay ${money(fee - d, 1)}, below the minimum fee ${money(min)}. The most you can take off is ${money(Math.max(0, fee - min), 1)}.` : ''
   return (
-    <Panel title="Review invoice and send payment link">
+    <Panel title="Estimate, fee and payment link">
+      <EstimateSteps k={k} run={run} onGo={onGo} />
       <div className="tw"><table className="t dense"><thead><tr><th>Fee</th><th className="r">Amount</th></tr></thead>
         <tbody>{k.quote.lines.map(l => <tr key={l.svc}><td>{l.svc}</td><td className="r"><span className="num">{money(l.amt, 1)}</span></td></tr>)}</tbody></table></div>
       <div className="kv" style={{ marginTop: 12 }}>

@@ -26,7 +26,7 @@ export default function CpaDesk({ head, me, onGo }) {
     <>
       {head()}
       <Kpis items={[{ l: 'To quote', v: by('cpa_review').length }, { l: 'Filing work', v: by('in_progress').length },
-        { l: 'Ready to file', v: by('verified').length }, { l: 'Closed', v: byStatus.closed || 0 }]} />
+        { l: 'Ready to close', v: by('verified').length }, { l: 'Closed', v: byStatus.closed || 0 }]} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="search-in" style={{ flex: 1, minWidth: 220 }}><Icon name="search" /><input placeholder="Search client, file no, old file no or lead ID" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></div>
         {sel('Kind of return', 'rk', <><option value="">All filings ({All.length})</option><option value="REG">Regular (REG) ({All.filter(k => k.returnKind !== 'AMD').length})</option><option value="AMD">Amendment (AMD) ({All.filter(k => k.returnKind === 'AMD').length})</option></>)}
@@ -39,7 +39,7 @@ export default function CpaDesk({ head, me, onGo }) {
       <div className="stack">
         {sec('1 · Review documents and quote', by('cpa_review'), 'Approved cases from Process appear here.')}
         {sec('2 · Filing work (payment confirmed)', by('in_progress'), 'Cases appear here after billing confirms payment.')}
-        {sec('3 · Ready to file (signature verified)', by('verified'), 'Support verifies signatures before cases land here.')}
+        {sec('3 · Ready to close (signature verified)', by('verified'), 'Support verifies signatures before cases land here.')}
         {sec('Waiting on billing, client or support', K.filter(k => ['billing', 'invoiced', 'paid', 'esign', 'filed'].includes(k.status)))}
       </div>
     </>

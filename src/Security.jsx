@@ -60,7 +60,7 @@ export default function Security({ onClose }) {
 
   const begin = async () => {
     setView('setup')
-    try { setSetup(await apiPost('/api/me/security/setup')) } catch (e) { toast(e.message); setView('home') }
+    try { setSetup(await apiPost('/api/me/security/setup')) } catch (e) { toast(e.message, 'alert'); setView('home') }
   }
   return (
     <Modal title="Security" submit="Close" onClose={onClose} onSubmit={() => {}}>

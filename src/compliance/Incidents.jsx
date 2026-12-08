@@ -18,7 +18,7 @@ export default function Incidents({ head, me }) {
   if (!data) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
 
   const setStatus = async (id, status) => {
-    try { await apiPost(`/api/compliance/incidents/${id}/status`, { status }); toast('Incident updated'); load() } catch (e) { toast(e.message) }
+    try { await apiPost(`/api/compliance/incidents/${id}/status`, { status }); toast('Incident updated'); load() } catch (e) { toast(e.message, 'alert') }
   }
 
   return (

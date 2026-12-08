@@ -12,7 +12,7 @@ export default function DailyReport({ head, onGo }) {
 
   const send = async () => {
     setBusy(true)
-    try { const r = await apiPost('/api/owner/daily/send', {}); toast('Daily report emailed to ' + r.sent_to, 'send') } catch (e) { toast(e.message) } finally { setBusy(false) }
+    try { const r = await apiPost('/api/owner/daily/send', {}); toast('Daily report emailed to ' + r.sent_to, 'send') } catch (e) { toast(e.message, 'alert') } finally { setBusy(false) }
   }
   const actions = <button className="btn pri" disabled={busy} onClick={send}><Icon name="send" />Email me now</button>
   if (error) return <>{head()}<Empty title="Couldn’t load the daily report">{error.message}</Empty></>

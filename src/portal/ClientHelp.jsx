@@ -31,9 +31,10 @@ export default function ClientHelp({ head, openNew }) {
             return (
               <div key={t.id} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '12px 14px', marginBottom: 10, cursor: 'pointer' }} onClick={() => setDialog({ view: t.id })}>
                 <div className="row sb"><span><b style={{ fontSize: 13.5 }}>{t.category}</b> <span className="mono muted" style={{ fontSize: 11.5 }}>{t.id}</span></span>{STATUS[t.status]}</div>
-                <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>Raised {fdt(t.created_at)}</div>
+                <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>Raised {fdt(t.created_at)}{t.resolution && ' · resolved ' + fdt(t.resolution.at)}</div>
                 <div style={{ fontSize: 13, marginTop: 6 }}>{(t.messages.find(m => m.from === 'you') || {}).text || t.subject}</div>
-                {last && <div className="muted" style={{ fontSize: 12.5, marginTop: 6 }}><b>Taxpolis:</b> {last.text}</div>}
+                {t.resolution ? <div className="tk-res"><b>Resolution:</b> {t.resolution.note}</div>
+                  : last && <div className="muted" style={{ fontSize: 12.5, marginTop: 6 }}><b>Taxpolis:</b> {last.text}</div>}
               </div>
             )
           })}
@@ -60,7 +61,7 @@ export default function ClientHelp({ head, openNew }) {
           <div className="chat">
             {cur.messages.map((m, i) => <div key={i} className={'bub ' + (m.from === 'taxpolis' ? 'them' : 'me')}><b>{m.from === 'taxpolis' ? (m.by || 'Support') + ' · Taxpolis' : 'You'}</b><br />{m.text}<small>{fdt(m.at)}</small></div>)}
           </div>
-          {cur.status === 'resolved' ? <div className="tk-res"><b>Resolved</b> · our support team has closed this request.</div>
+          {cur.status === 'resolved' ? <div className="tk-res"><b>Resolved{cur.resolution ? ' ' + fdt(cur.resolution.at) : ''}</b> · {cur.resolution ? cur.resolution.note : 'our support team has closed this request.'}</div>
             : <Field label="Reply"><textarea className="inp" name="r" placeholder="Write a reply…" /></Field>}
         </Modal>
       )}

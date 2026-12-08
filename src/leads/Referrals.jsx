@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import ReferredLead from './ReferredLead.jsx'
 import { Kpis } from '../parts'
-import { Empty, Field, Icon, Modal, Panel, ago, toast } from '../ui'
+import { Empty, Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
+
+const fdate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 // Referrals: clients to ask for referrals. Each client has a personal link; friends who sign up with it are tracked to the client.
 export default function Referrals({ head, onGo }) {
@@ -16,65 +18,74 @@ export default function Referrals({ head, onGo }) {
   if (error) return <>{head()}<Empty title="Referrals aren’t available">{error.message}</Empty></>
   if (!d) return <>{head()}<div className="skel" style={{ height: 300 }} /></>
   const copy = c => navigator.clipboard?.writeText(c.link).then(() => toast('Referral link copied'), () => toast('Could not copy', 'alert'))
+  const st = { padding: '8px 14px' }
   return (
     <>
-      {head(canAdd && <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Add referred friend</button>)}
+      {head(canAdd && <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />Add referred friend</button>)}
       {adding && <ReferredLead onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load() }} />}
       {asking && <AskAgain client={asking} onClose={() => setAsking(null)} onAsked={() => { setAsking(null); load() }} />}
-      <Kpis items={[{ l: 'Clients you can ask', v: d.kpis.clients }, { l: 'Friends referred', v: d.kpis.friends }, { l: 'Became paying clients', v: d.kpis.won }]} />
-      <div className="grid g21" style={{ alignItems: 'start' }}>
-        <Panel flush title="Clients">
-          {d.clients.length ? (
+      {(canAdd || d.added.length > 0) && <>
+        <Panel flush title="Friends I added" right={canAdd && <button className="btn xs" onClick={() => setAdding(true)}><Icon name="plus" />Add</button>}>
+          {d.added.length ? (
             <div className="tw"><table className="t dense">
-              <thead><tr><th>Client</th><th>Case</th><th>Last asked</th><th className="r">Friends</th><th className="r">Won</th><th className="r" /></tr></thead>
-              <tbody>{d.clients.map(c => (
-                <tr key={c.case_id}>
-                  <td><a className="lnk" onClick={() => onGo('case/' + c.case_id)}>{c.name}</a><div className="muted mono" style={{ fontSize: 11 }}>{c.code}</div></td>
-                  <td>{c.status}</td>
-                  <td>{c.last_asked ? <>{ago(c.last_asked.at)}<div className="muted" style={{ fontSize: 11 }}>{c.last_asked.channel}</div></> : <span className="muted">Not asked yet</span>}</td>
-                  <td className="r num">{c.friends}</td><td className="r num">{c.won}</td>
-                  <td className="r"><span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}><button className="btn xs" onClick={() => copy(c)}><Icon name="link" />Copy link</button><button className="btn xs soft" onClick={() => setAsking(c)}>Ask again</button></span></td>
+              <thead><tr><th>Friend</th><th>Mobile</th><th>Referred by</th><th>Received</th><th>Agent</th><th>Status</th><th className="r" /></tr></thead>
+              <tbody>{d.added.map(f => (
+                <tr key={f.lead_id}>
+                  <td><span className="nm">{f.name}</span><div className="mono muted" style={{ fontSize: 11 }}>{f.lead_id}</div></td>
+                  <td><span className="mono nocopy">{f.phone || '—'}</span>{f.email && <div className="muted" style={{ fontSize: 11 }}>{f.email}</div>}</td>
+                  <td>{f.by}</td>
+                  <td>{f.via || '—'}<div className="muted" style={{ fontSize: 11 }}>{ago(f.at)}</div></td>
+                  <td>{f.agent || <span className="warn b">Unassigned</span>}</td>
+                  <td><Pill tone={f.won ? 'green' : ''}>{f.status}</Pill></td>
+                  <td className="r"><button className="btn xs ghost" onClick={() => onGo('lead/' + f.lead_id)}>Open</button></td>
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <Empty title="No clients yet">Clients appear here once their file is past the document stage.</Empty>}
+          ) : <div className="muted" style={{ fontSize: 13, ...st }}>Friends you add with <b>Add referred friend</b> show here.</div>}
         </Panel>
-        <Panel flush title="Friends referred">
-          {d.friends.length ? d.friends.map(f => (
-            <div key={f.lead_id} className="row sb" style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
-              <span><a className="lnk" onClick={() => onGo('lead/' + f.lead_id)}>{f.name}</a><div className="muted" style={{ fontSize: 11.5 }}>by {f.by} · {ago(f.at)}</div></span>
-              <span className="muted" style={{ fontSize: 12 }}>{f.status}</span>
-            </div>
-          )) : <Empty title="No referrals yet">Share a client’s link and friends who sign up appear here.</Empty>}
-        </Panel>
-      </div>
-      <div className="grid g21" style={{ alignItems: 'start', marginTop: 16 }}>
+        <div style={{ height: 16 }} />
+      </>}
+      <Kpis items={[{ l: 'Referral links sent', v: d.kpis.asks }, { l: 'Link opens', v: d.kpis.opens }, { l: 'Friends signed up', v: d.kpis.friends }, { l: 'Became clients', v: d.kpis.won, d: 'paid and filing' }]} />
+      <div className="grid g21" style={{ alignItems: 'start' }}>
         <div className="stack">
-          <Panel flush title="Friends I added">
-            {d.added.length ? d.added.map(f => (
-              <div key={f.lead_id} className="row sb" style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
-                <span><a className="lnk" onClick={() => onGo('lead/' + f.lead_id)}>{f.name}</a><div className="muted" style={{ fontSize: 11.5 }}>referred by {f.by}{f.via ? ' · ' + f.via : ''} · {ago(f.at)}</div></span>
-                <span className="muted" style={{ fontSize: 12 }}>{f.status}</span>
-              </div>
-            )) : <Empty title="None yet">Friends you add with “Add referred lead” show here.</Empty>}
+          <Panel flush title={d.all ? 'Clients to ask' : 'My clients'}>
+            {d.clients.length ? (
+              <div className="tw"><table className="t dense">
+                <thead><tr><th>Client</th><th>Case</th><th>Last asked</th><th className="r">Signed up via link</th><th className="r" /></tr></thead>
+                <tbody>{d.clients.map(c => (
+                  <tr key={c.case_id}>
+                    <td><a className="lnk nm" onClick={() => onGo('case/' + c.case_id)}>{c.name}</a><div className="muted mono" style={{ fontSize: 11 }}>{c.code}</div></td>
+                    <td><Pill>{c.status}</Pill></td>
+                    <td>{c.last_asked ? <>{fdate(c.last_asked.at)} · {c.last_asked.channel}{c.last_asked.opens > 0 && <div className="muted" style={{ fontSize: 11 }}>opened {c.last_asked.opens}×</div>}</> : <span className="muted">Not asked</span>}</td>
+                    <td className="r num">{c.friends ? <b>{c.friends}</b> : <span className="muted">0</span>}{c.won > 0 && <div className="muted" style={{ fontSize: 11 }}>{c.won} became client{c.won > 1 ? 's' : ''}</div>}</td>
+                    <td className="r"><span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                      <button className="btn xs ghost" onClick={() => copy(c)} title="Copy this client’s referral link"><Icon name="link" />Copy link</button>
+                      <button className={'btn xs' + (c.last_asked ? '' : ' pri')} onClick={() => setAsking(c)}><Icon name="send" />{c.last_asked ? 'Ask again' : 'Ask for referrals'}</button>
+                    </span></td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            ) : <Empty title="No clients yet">Clients appear here once they have paid.</Empty>}
           </Panel>
           <Panel flush title="Referred leads">
             {d.referred.length ? (
               <div className="tw"><table className="t dense">
                 <thead><tr><th>Lead</th><th>Referred by</th><th>Agent</th><th>Status</th></tr></thead>
-                <tbody>{d.referred.map(f => <tr key={f.lead_id}><td><a className="lnk" onClick={() => onGo('lead/' + f.lead_id)}>{f.name}</a><div className="muted mono" style={{ fontSize: 11 }}>{f.lead_id} · {ago(f.at)}</div></td><td>{f.by}</td><td>{f.agent || '—'}</td><td>{f.status}</td></tr>)}</tbody>
+                <tbody>{d.referred.map(f => <tr key={f.lead_id} data-go="1" onClick={() => onGo('lead/' + f.lead_id)}><td><span className="nm">{f.name}</span><div className="muted mono" style={{ fontSize: 11 }}>{f.lead_id} · {fdate(f.at)}</div></td><td>{f.by}</td><td>{f.agent || '—'}</td><td><Pill>{f.status}</Pill></td></tr>)}</tbody>
               </table></div>
-            ) : <Empty title="No referred leads yet" />}
+            ) : <Empty title="No referrals yet">Send referral links to your clients to get started.</Empty>}
           </Panel>
         </div>
-        <Panel flush title="Agent leaderboard">
-          {d.by_agent.length ? (
-            <div className="tw"><table className="t dense">
-              <thead><tr><th>Agent</th><th className="r">Friends</th><th className="r">Became clients</th></tr></thead>
-              <tbody>{d.by_agent.map(a => <tr key={a.name}><td>{a.name}</td><td className="r num">{a.friends}</td><td className="r num">{a.won}</td></tr>)}</tbody>
-            </table></div>
-          ) : <Empty title="No referrals yet" />}
-        </Panel>
+        <div className="stack">
+          <Panel flush title="Agent leaderboard" sub="Each referral is credited to the client’s agent, so every signup counts for the agent who asked.">
+            {d.by_agent.length ? (
+              <div className="tw"><table className="t dense">
+                <thead><tr><th>Agent</th><th className="r">Sent</th><th className="r">Signups</th><th className="r">Won</th></tr></thead>
+                <tbody>{d.by_agent.map(a => <tr key={a.id}><td><span className="nm">{a.name}</span>{a.me && <> <Pill tone="blue">You</Pill></>}</td><td className="r num">{a.asks}</td><td className="r num"><b>{a.friends}</b></td><td className="r num">{a.won}</td></tr>)}</tbody>
+              </table></div>
+            ) : <Empty title="No agents yet" />}
+          </Panel>
+        </div>
       </div>
     </>
   )

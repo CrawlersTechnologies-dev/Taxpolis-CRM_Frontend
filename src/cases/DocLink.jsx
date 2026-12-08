@@ -91,13 +91,13 @@ export function ShareLinkModal({ caseId, link, replaced, onClose }) {
   const digits = (link.client_phone || '').replace(/\D/g, '')
   const wa = `https://wa.me/${digits.length === 10 ? '1' : ''}${digits}?text=${encodeURIComponent(message)}`
   const note = async channel => {
-    try { const r = await apiPost(`/api/cases/${caseId}/doc-link/shared`, { channel }); setShares(r.shares) } catch (e) { toast(e.message) }
+    try { const r = await apiPost(`/api/cases/${caseId}/doc-link/shared`, { channel }); setShares(r.shares) } catch (e) { toast(e.message, 'alert') }
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(link.url); toast('Link copied', 'link'); note('Copy') } catch { toast('Select the link and copy it', 'alert') }
   }
   const email = async () => {
-    try { const r = await apiPost(`/api/cases/${caseId}/doc-link/email`, { url: link.url }); setShares(r.shares); toast('Link sent by Email', 'send') } catch (e) { toast(e.message) }
+    try { const r = await apiPost(`/api/cases/${caseId}/doc-link/email`, { url: link.url }); setShares(r.shares); toast('Link sent by Email', 'send') } catch (e) { toast(e.message, 'alert') }
   }
 
   return (
@@ -168,7 +168,7 @@ export function DocLinkPanel({ k }) {
 
   if (!UPLOAD_STATUSES.includes(k.status) || !s || !s.can_make) return null
   const state = !s.exists ? <Pill tone="amber">No link yet</Pill> : s.live ? <Pill tone="green" dot>Live</Pill> : <Pill tone="red">{s.revoked ? 'Turned off' : 'Expired'}</Pill>
-  const off = async () => { try { setS({ ...s, ...(await apiDelete(`/api/cases/${k.id}/doc-link`)), can_make: true }); toast('Link turned off') } catch (e) { toast(e.message) } }
+  const off = async () => { try { setS({ ...s, ...(await apiDelete(`/api/cases/${k.id}/doc-link`)), can_make: true }); toast('Link turned off') } catch (e) { toast(e.message, 'alert') } }
 
   return (
     <>

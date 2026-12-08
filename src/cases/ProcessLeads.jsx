@@ -8,7 +8,7 @@ import { FileTypeTags } from './FileInfo.jsx'
 const TO_REVIEW = ['submitted']
 const RETURNED = ['returned', 'resubmission']
 const AFTER = ['cpa_review', 'billing', 'invoiced', 'paid', 'in_progress', 'esign', 'verified', 'filed', 'closed']
-const SETS = [['review', 'To review', TO_REVIEW], ['ret', 'Returned', RETURNED], ['cpa', 'With CPA and after', AFTER], ['all', 'All moved files', [...TO_REVIEW, ...RETURNED, ...AFTER]]]
+const SETS = [['review', 'To review', TO_REVIEW], ['ret', 'Returned', RETURNED], ['cpa', 'With CPA and after', AFTER], ['all', 'All', [...TO_REVIEW, ...RETURNED, ...AFTER]]]
 const fdt = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 // When the agent (or the client's own upload) put the file in front of Process: the latest "sent to Process" or "client submitted" entry.
 const movedAt = k => (k.history || []).filter(e => e.kind === 'submit' || (e.kind === 'agent' && /Process/.test(e.text || ''))).map(e => e.t).sort((a, b) => b - a)[0]
