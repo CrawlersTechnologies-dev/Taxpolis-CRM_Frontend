@@ -16,8 +16,9 @@ function Fmt({ text, openable, names, onGo }) {
   })
 }
 
-// Team chat: one-to-one and group messages between staff. Only members of a chat can read it. The screen checks for
-// new messages every few seconds while it is open.
+// Team chat: one-to-one and group messages between staff. The screen checks for new messages every few seconds while
+// it is open. The Owner is in every group and can also read other staff's direct chats, read only ("Staff direct
+// chats"); each such opening is written to the audit log. Everyone sees a line saying so.
 export default function TeamChat({ head, onGo, id }) {
   const [list, setList] = useState(null)
   const [error, setError] = useState(null)
@@ -28,6 +29,7 @@ export default function TeamChat({ head, onGo, id }) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [dialog, setDialog] = useState(null) // 'dm' | 'group' | 'edit' | 'leave'
+  const [staff, setStaff] = useState(null) // the Owner's read-only view: { rows, sel, detail } while it is open
   const box = useRef(null)
 
   const loadList = useCallback(() => apiGet('/api/chat/channels' + qs({ q })).then(setList, setError), [q])
@@ -74,6 +76,11 @@ export default function TeamChat({ head, onGo, id }) {
 
   const meId = list.me
   const c = detail && !detail.error ? detail : null
+  const openStaff = () => { setStaff({ rows: null }); apiGet('/api/chat/staff-dms').then(r => setStaff(s => s && { ...s, rows: r.channels }), e => { toast(e.message, 'alert'); setStaff(null) }) }
+  const pickStaff = id => {
+    setStaff(s => ({ ...s, sel: id, detail: null }))
+    apiGet('/api/chat/staff-dms/' + id).then(d => setStaff(s => s && s.sel === id ? { ...s, detail: d } : s), e => setStaff(s => s && { ...s, detail: { error: e.message } }))
+  }
 
   async function send() {
     const text = draft.trim()
@@ -119,11 +126,35 @@ export default function TeamChat({ head, onGo, id }) {
               {list.can_create_groups && <button className="btn sm" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setDialog('group')}><Icon name="users" />Group</button>}
             </div>
           </div>
+          <div className="muted" style={{ padding: '8px 12px 0', fontSize: 11.5 }}>The Owner can read all team chats, including direct messages.</div>
+          {list.can_read_all && (
+            <div className="row" style={{ gap: 6, padding: '8px 10px 0', flexWrap: 'nowrap' }}>
+              <button className={'btn xs' + (staff ? '' : ' pri')} style={{ flex: 1, justifyContent: 'center' }} onClick={() => setStaff(null)}>My chats</button>
+              <button className={'btn xs' + (staff ? ' pri' : '')} style={{ flex: 1, justifyContent: 'center' }} onClick={openStaff}>Staff direct chats</button>
+            </div>
+          )}
+          {staff ? (
+            <>
+              <div className="tc-sec">Staff direct chats · read only</div>
+              {!staff.rows ? <div className="skel" style={{ height: 120, margin: 10 }} />
+                : staff.rows.length ? staff.rows.map(x => (
+                  <button key={x.id} className={'wa-it' + (x.id === staff.sel ? ' on' : '')} onClick={() => pickStaff(x.id)}>
+                    <span className="gi"><Icon name="eye" /></span>
+                    <div className="grow">
+                      <div className="row sb" style={{ flexWrap: 'nowrap' }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</b><span className="muted" style={{ fontSize: 11, flex: 'none' }}>{ago(x.last.at)}</span></div>
+                      <div className="s">{x.last.text}</div>
+                    </div>
+                  </button>
+                )) : <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>No direct chats between other staff yet.</div>}
+            </>
+          ) : <>
           {groups.length > 0 && <><div className="tc-sec">Groups</div>{groups.map(item)}</>}
           {dms.length > 0 && <><div className="tc-sec">Direct messages</div>{dms.map(item)}</>}
           {!channels.length && <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>{q ? 'No chats match.' : 'No chats yet. Start one above.'}</div>}
+          </>}
         </div>
-        {!selected ? <div className="wa-main"><Empty title="No chat selected">Start a conversation with your team.</Empty></div>
+        {staff ? <StaffChat staff={staff} onGo={onGo} />
+          : !selected ? <div className="wa-main"><Empty title="No chat selected">Start a conversation with your team.</Empty></div>
           : !detail ? <div className="wa-main"><div className="skel" style={{ height: 400, margin: 16 }} /></div>
             : detail.error ? <div className="wa-main"><Empty title="Not available">{detail.error}</Empty></div> : (
               <>
@@ -174,7 +205,7 @@ export default function TeamChat({ head, onGo, id }) {
                       </div>
                     </>
                   )}
-                  <div className="muted" style={{ fontSize: 11.5, marginTop: 14 }}>Only people in this chat can read it. Messages can’t be edited or deleted.</div>
+                  <div className="muted" style={{ fontSize: 11.5, marginTop: 14 }}>Only people in this chat, and the Owner, can read it. Messages can’t be edited or deleted.</div>
                 </div>
               </>
             )}
@@ -190,6 +221,38 @@ export default function TeamChat({ head, onGo, id }) {
         </Modal>
       )}
     </>
+  )
+}
+
+// The Owner reading a direct chat between two other staff members: messages only, no reply box.
+function StaffChat({ staff, onGo }) {
+  const box = useRef(null)
+  const d = staff.detail
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [d?.id])
+  if (!staff.sel) return <div className="wa-main"><Empty title="Pick a chat">Direct chats between other staff, read only. Each one you open is recorded in the audit log.</Empty></div>
+  if (!d) return <div className="wa-main"><div className="skel" style={{ height: 400, margin: 16 }} /></div>
+  if (d.error) return <div className="wa-main"><Empty title="Not available">{d.error}</Empty></div>
+  const nameOf = id => d.authors?.[id]?.name || 'Someone'
+  return (
+    <div className="wa-main">
+      <div className="cm-head">
+        <span className="gi" style={{ width: 30, height: 30, borderRadius: 9, display: 'grid', placeItems: 'center', background: 'var(--surface-2)' }}><Icon name="eye" style={{ width: 15, height: 15 }} /></span>
+        <div style={{ minWidth: 0 }}><b>{d.name}</b><div className="muted" style={{ fontSize: 12 }}>{d.subtitle}</div></div>
+      </div>
+      <div className="wa-msgs" ref={box}>
+        {d.messages.length ? d.messages.map(m => (
+          !m.by ? <div key={m.id} className="tc-day" style={{ fontWeight: 500 }}>{m.text}</div> : (
+            <div key={m.id} className="tc-m">
+              <Avatar name={nameOf(m.by)} small />
+              <div className="body">
+                <div className="who">{nameOf(m.by)}<span>{d.authors?.[m.by]?.role || ''} · {fdate(m.at)} {ftime(m.at)}</span></div>
+                <div className="txt"><Fmt text={m.text} openable={d.cases} names={d.members.map(x => x.name)} onGo={onGo} /></div>
+              </div>
+            </div>
+          ))) : <div className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 30 }}>No messages yet.</div>}
+      </div>
+      <div className="muted" style={{ padding: '10px 14px', borderTop: '1px solid var(--line)', fontSize: 12 }}>Read only. Opening this chat was recorded in the audit log.</div>
+    </div>
   )
 }
 
