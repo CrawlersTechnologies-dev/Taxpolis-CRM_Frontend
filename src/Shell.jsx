@@ -115,8 +115,11 @@ function useLive(path, initial, deps) {
     const load = () => apiGet(path).then(d => { if (alive) setData(d) }, () => {})
     load()
     const timer = setInterval(() => { if (!document.hidden) load() }, 60000) // nothing is fetched for a tab nobody is looking at
-    window.addEventListener('tx:changed', load)
-    return () => { alive = false; clearInterval(timer); window.removeEventListener('tx:changed', load) }
+    // Several saves in a row (or one save that touches a few things) reload this once, a moment later, not once each.
+    let later = null
+    const soon = () => { clearTimeout(later); later = setTimeout(load, 700) }
+    window.addEventListener('tx:changed', soon)
+    return () => { alive = false; clearInterval(timer); clearTimeout(later); window.removeEventListener('tx:changed', soon) }
   }, deps)
   return [data, setData]
 }
@@ -162,7 +165,7 @@ export default function Shell({ me, onSignOut }) {
   const [sideOn, setSideOn] = useState(false)
   const [palOn, setPalOn] = useState(false)
   const [detailTitle, setDetailTitle] = useState('') // e.g. the open lead's name, for the breadcrumb
-  const [badges] = useLive(me.role === 'client' ? null : '/api/work/badges', {}, [screen, me.role])
+  const [badges] = useLive(me.role === 'client' ? null : '/api/work/badges', {}, [me.role]) // not on every screen change: saves and the minute refresh keep it current
   const current = screens.find(s => s.key === baseOf(screen))
   const isDetail = baseOf(screen) !== screen
   useEffect(() => { setDetailTitle('') }, [screen])
