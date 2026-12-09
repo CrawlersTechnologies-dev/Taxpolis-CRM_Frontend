@@ -54,9 +54,10 @@ export default function TeamChat({ head, onGo, id }) {
 
   // Look for new messages every few seconds while the page is visible.
   useEffect(() => {
+    let n = 0
     const tick = () => {
       if (document.hidden) return
-      loadList()
+      if (n++ % 3 === 0) loadList() // the open chat is checked every 4 seconds; the list of chats every 12
       if (!selected || !lastId.current) return
       apiGet(`/api/chat/channels/${selected}` + qs({ after: lastId.current })).then(d => {
         if (!d.messages.length) return
