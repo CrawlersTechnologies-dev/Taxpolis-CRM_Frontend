@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
-import { FilterBar, Kpis } from '../parts'
-import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import { Kpis } from '../parts'
+import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import Softphone from './Softphone.jsx'
 
 const digitsOf = phone => (phone || '').replace(/\D/g, '')
@@ -46,69 +46,90 @@ export default function Dialer({ head, onGo }) {
   const k = Q.find(x => x.lead_id === sel) || Q.find(x => !done.includes(x.lead_id)) || Q[0]
   const li = k && localInfo(k.state)
 
+  const rate = d.stats.calls ? Math.round(d.stats.connected / d.stats.calls * 100) + '% connect rate' : ''
+  const pick = id => { if (phone) return toast('Finish the current call first', 'alert'); setSel(id) }
+
   return (
     <>
       {head()}
-      <Kpis items={[{ l: 'Calls today', v: d.stats.calls }, { l: 'Connected', v: d.stats.connected }, { l: 'Talk time', v: mins + ' min' }, { l: 'In queue', v: d.queue_total, d: d.stats.callbacks + ' call backs' }]} />
-      <FilterBar value={set} onValue={f => { setSet(f); setSel(null) }} chips={[['all', 'All', d.counts.all || 0], ...d.sets.map(s => [s.key, s.label, d.counts[s.key] || 0])]}>
-        <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} /> Call backs only when due</label>
-        <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> After I save a call, open the next call</label>
-      </FilterBar>
-      <div className="bd-grid">
-        <div className="stack">
-          <Panel title="Dial a number">
-            <div className="row gap4" style={{ flexWrap: 'nowrap' }}>
-              <input className="inp mono" inputMode="tel" aria-label="Enter a number" placeholder="Enter a number" value={manual} onChange={e => setManual(e.target.value)} />
-              {canDial(manual) ? <a className="btn pri" href={telHref(manual)}><Icon name="phone" />Call</a> : <button className="btn pri" disabled><Icon name="phone" />Call</button>}
-            </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>For a number that is not in your queue. It rings from your own phone and is not logged. Add the person as a lead first if you want it counted.</div>
-          </Panel>
-          {d.queue_total > d.queue.length && <div className="muted" style={{ fontSize: 12 }}>Showing your next {d.queue.length} calls of {d.queue_total}. Log or skip these to see more.</div>}
-          <Panel title={'Queue · ' + d.queue_total} flush right={<span className="muted" style={{ fontSize: 12 }}>{d.today} call{d.today === 1 ? '' : 's'} today</span>}>
-            {Q.length ? Q.map((x, i) => (
-              <div key={x.lead_id} className={'bd-q' + (k && x.lead_id === k.lead_id ? ' on' : '') + (done.includes(x.lead_id) ? ' done' : '')} onClick={() => setSel(x.lead_id)}>
-                <span className="cm-n">{i + 1}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="b">{x.name}</div>
-                  <div className="muted" style={{ fontSize: 11.5 }}>{x.due ? 'Call back is due' : x.status_label} · {x.state} · {localInfo(x.state).t} {localInfo(x.state).z}</div>
+      <Kpis items={[{ l: 'Calls today', v: d.stats.calls }, { l: 'Connected', v: d.stats.connected, d: rate }, { l: 'Talk time', v: mins + ' min' }, { l: 'In queue', v: d.queue_total, d: d.stats.callbacks + ' call backs' }]} />
+      <div className="grid g121">
+        {/* Left: the call queue */}
+        <Panel title="Call queue">
+          <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dial only these leads</div>
+          <div className="chips" style={{ marginBottom: 8 }}>
+            {[['all', 'All', d.counts.all || 0], ...d.sets.map(s => [s.key, s.label, d.counts[s.key] || 0])].map(([key, label, n]) => (
+              <button key={key} className={'chip' + (set === key ? ' on' : '')} onClick={() => { setSet(key); setSel(null) }}>{label} <span className="count">{n}</span></button>
+            ))}
+          </div>
+          <label className="cb" style={{ fontSize: 12.5, marginBottom: 6 }}><input type="checkbox" className="chk" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} /> Call backs only when due</label>
+          <label className="cb" style={{ fontSize: 12.5, marginBottom: 8 }}><input type="checkbox" className="chk" checked={auto} onChange={e => setAuto(e.target.checked)} /> After I save a call, open the next call</label>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{d.queue_total} lead{d.queue_total === 1 ? '' : 's'} in your queue{d.queue_total > d.queue.length ? ` · showing the next ${d.queue.length}` : ''}</div>
+          {Q.length ? Q.map(x => {
+            const xi = localInfo(x.state)
+            return (
+              <button key={x.lead_id} className={'q-it' + (k && x.lead_id === k.lead_id ? ' on' : '')} style={done.includes(x.lead_id) ? { opacity: 0.55 } : undefined} onClick={() => pick(x.lead_id)}>
+                <Avatar name={x.name} />
+                <div className="grow">
+                  <div className="b" style={{ fontSize: 13 }}>{x.name} <span className="mono muted" style={{ fontSize: 11, fontWeight: 500 }}>{x.lead_id}</span></div>
+                  <div className="muted" style={{ fontSize: 12 }}>{xi.t} {xi.z} · {x.due ? 'call back is due' : x.status_label}</div>
                 </div>
                 {done.includes(x.lead_id) && <Pill tone="green">Called</Pill>}
-              </div>
-            )) : <Empty title="Empty" />}
-          </Panel>
-          <Panel title="Recent calls" flush>
-            {d.recent?.length ? d.recent.map((c, i) => (
-              <div key={i} className="row sb" style={{ padding: '8px 14px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
-                <span><a className="lnk" onClick={() => onGo('lead/' + c.lead_id)}>{c.name}</a><div className="muted" style={{ fontSize: 11.5 }}>{ago(c.at)}</div></span>
-                <span className="muted" style={{ fontSize: 12 }}>{c.outcome}{c.minutes ? ' · ' + c.minutes + ' min' : ''}</span>
-              </div>
-            )) : <Empty title="No calls yet">Calls you log show up here.</Empty>}
-          </Panel>
-          <div className="muted" style={{ fontSize: 12 }}>Leads who haven’t agreed to calls, or are marked Do not call, are never listed.</div>
-        </div>
-        <div>
+              </button>
+            )
+          }) : <Empty title="Queue is empty">No leads to call in this list.</Empty>}
+          <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Leads who haven’t agreed to calls, or are marked Do not call, are never listed.</div>
+        </Panel>
+
+        {/* Middle: the phone */}
+        <Panel title="Phone">
           {k ? (
-            <Panel title={k.name} right={<span className="mono muted" style={{ fontSize: 12 }}>{k.lead_id}</span>}>
-              <div className="row sb" style={{ marginBottom: 12 }}>
-                <div>
-                  <div className="mono nocopy" style={{ fontSize: 15 }}>{k.phone}</div>
-                  {k.alt_phone && <div className="mono nocopy muted" style={{ fontSize: 12.5 }}>Alternate {k.alt_phone}</div>}
-                  <div className="muted" style={{ fontSize: 12 }}>{k.state} · {k.visa} · their time {li.t} {li.z}{!li.ok && <> · <b className="bad">outside calling hours</b></>}</div>
-                </div>
-                <Pill tone={TONE[k.status]}>{k.status_label}</Pill>
-              </div>
+            <div style={{ textAlign: 'center' }}>
+              <div className="b" style={{ fontSize: 18 }}>{k.name}</div>
+              <div className="mono nocopy" style={{ fontSize: 22, margin: '6px 0' }}>{k.phone}</div>
+              {k.alt_phone && <div className="mono nocopy muted" style={{ fontSize: 12.5 }}>Alternate {k.alt_phone}</div>}
+              <div style={{ fontSize: 13, margin: '8px 0 14px' }}><span className="muted">{k.state} · {li.t} {li.z}</span> {li.ok ? <Pill tone="green">Good time</Pill> : <Pill tone="amber">Outside hours</Pill>}</div>
               {k.due && <Note icon="phone" tone="blue"><b>Call back is due</b> · asked for {new Date(k.callback_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Note>}
-              {k.notes && <div style={{ fontSize: 13, margin: '10px 0' }}>{k.notes}</div>}
-              {k.last_call && <div className="muted" style={{ fontSize: 12 }}>Last call: {k.last_call.outcome} · {ago(k.last_call.at)} · {k.last_call.by}{k.last_call.notes ? ' · ' + k.last_call.notes : ''} ({k.calls} call{k.calls === 1 ? '' : 's'} so far)</div>}
-              <div className="btns" style={{ marginTop: 16 }}>
+              <div className="btns" style={{ justifyContent: 'center', marginTop: 8 }}>
                 {canDial(k.phone) ? dialBtn(k, 'main', canDial(k.alt_phone) ? 'Call main' : 'Call now', true) : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
                 {canDial(k.alt_phone) && dialBtn(k, 'alt', 'Call alternate', false)}
                 <button className="btn" onClick={() => { setSel(k.lead_id); setOutcome(''); setLogging(k) }}>Log the call</button>
                 <button className="btn ghost" onClick={() => setDone(x => [...x, k.lead_id])}>Skip</button>
-                <button className="btn ghost" onClick={() => onGo('lead/' + k.lead_id)}>Open lead</button>
               </div>
+            </div>
+          ) : <Empty title="No lead selected">Pick one from the queue.</Empty>}
+          <div className="hr" />
+          <div className="sub-h">Dial a number</div>
+          <div className="row gap4" style={{ flexWrap: 'nowrap' }}>
+            <input className="inp mono" inputMode="tel" aria-label="Enter a number" placeholder="Enter a number" value={manual} onChange={e => setManual(e.target.value)} />
+            {canDial(manual) ? <a className="btn pri" href={telHref(manual)}><Icon name="phone" />Call</a> : <button className="btn pri" disabled><Icon name="phone" />Call</button>}
+          </div>
+          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>For a number that is not in your queue. It rings from your own phone and is not logged. Add the person as a lead first if you want it counted.</div>
+        </Panel>
+
+        {/* Right: the lead and recent calls */}
+        <div className="stack">
+          {k ? (
+            <Panel title={<>{k.name} {k.visa && <Pill tone="blue">{k.visa}</Pill>}</>}>
+              <div className="kv" style={{ fontSize: 13 }}>
+                <div className="row sb"><span className="muted">Lead ID</span><span className="mono" style={{ fontSize: 12.5 }}>{k.lead_id}</span></div>
+                <div className="row sb"><span className="muted">Status</span><Pill tone={TONE[k.status]}>{k.status_label}</Pill></div>
+                <div className="row sb"><span className="muted">State</span><span>{k.state || '—'}</span></div>
+                <div className="row sb"><span className="muted">Local time</span><span>{li.t} {li.z}</span></div>
+                <div><div className="muted" style={{ fontSize: 12 }}>Notes</div><div>{k.notes || '—'}</div></div>
+              </div>
+              {k.last_call && <><div className="hr" /><div className="sub-h">Last call</div><div style={{ fontSize: 12.5 }}>{k.last_call.outcome} · {ago(k.last_call.at)} · {k.last_call.by}{k.last_call.notes ? ' · ' + k.last_call.notes : ''}</div><div className="muted" style={{ fontSize: 12 }}>{k.calls} call{k.calls === 1 ? '' : 's'} so far</div></>}
+              <div className="btns" style={{ marginTop: 12 }}><button className="btn xs ghost" onClick={() => onGo('lead/' + k.lead_id)}>Open lead</button></div>
             </Panel>
-          ) : <Panel><Empty title="Queue is empty">No leads to call in this list.</Empty></Panel>}
+          ) : <Panel title="Lead"><Empty title="No lead selected">Pick one from the queue.</Empty></Panel>}
+          <Panel title="Recent calls">
+            {d.recent?.length ? d.recent.map((c, i) => (
+              <button key={i} className="q-it" onClick={() => onGo('lead/' + c.lead_id)}>
+                <div className="grow"><div className="b" style={{ fontSize: 12.5 }}>{c.name}</div><div className="muted" style={{ fontSize: 12 }}>{c.outcome}{c.minutes ? ' · ' + c.minutes + ' min' : ''} · {ago(c.at)}</div></div>
+                <Icon name="phone" style={{ color: 'var(--muted)' }} />
+              </button>
+            )) : <Empty title="No calls yet">Calls you log show up here.</Empty>}
+          </Panel>
         </div>
       </div>
       {phone && <Softphone call={phone} onClose={() => setPhone(null)} onLog={r => {
