@@ -5,6 +5,7 @@ import { pretty } from '../phone'
 import { Kpis } from '../parts'
 import { Avatar, Empty, Field, Icon, Note, Panel, Pill, ago, toast } from '../ui'
 import Softphone from './Softphone.jsx'
+import { GenerateLinkModal, ReshareLink, ShareLinkModal } from '../cases/DocLink.jsx'
 
 const digitsOf = phone => (phone || '').replace(/\D/g, '')
 const canDial = phone => digitsOf(phone).length >= 10 // a hidden number has too few digits
@@ -21,14 +22,17 @@ const tone = key => {
     DTMF[key].forEach(f => { const o = audio.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); o.stop(audio.currentTime + 0.12) })
   } catch { /* no sound available */ }
 }
+const SETS = ['new', 'no_answer', 'callback', 'interested']
+const savedSets = () => { try { const v = JSON.parse(localStorage.getItem('tp-dial-qs') || 'null'); const ok = Array.isArray(v) ? v.filter(x => SETS.includes(x)) : []; return ok.length ? ok : SETS } catch { return SETS } }
 const TONE = { new: 'blue', no_answer: 'amber', callback: 'amber', interested: 'green' }
 
 // Dialer: the call queue. Ring from your own phone (tap-to-call), then log what happened in one step.
 export default function Dialer({ head, onGo }) {
-  const [set, setSet] = useState('all')
+  const [sets, setSets] = useState(savedSets) // the lists to dial ("Dial only these leads"), remembered on this computer
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [sel, setSel] = useState(null)
+  const [linkFlow, setLinkFlow] = useState(null) // { generate: lead } | { share: { caseId, link } } | { reshare: caseId }
   const [wrap, setWrap] = useState(null) // after a call: { lead, seconds, hold, minutes, outcome } (seconds null = a call made from your own phone)
   const [done, setDone] = useState([])
   const [dueOnly, setDueOnly] = useState(false) // call backs only when they are due
@@ -48,7 +52,13 @@ export default function Dialer({ head, onGo }) {
   const dialBtn = (lead, which, label, primary, size = '') => (softphone
     ? <button className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} disabled={!!phone && phone.id} onClick={() => dial(lead, which)}><Icon name="phone" />{label}</button>
     : <a className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} href={telHref(which === 'alt' ? lead.alt_phone : lead.phone)}><Icon name="phone" />{label}</a>)
-  const load = useCallback(() => apiGet('/api/leads/dialer?set=' + set).then(setD, setError), [set])
+  const load = useCallback(() => apiGet('/api/leads/dialer?set=' + sets.join(',')).then(setD, setError), [sets])
+  const toggleSet = key => {
+    const next = sets.includes(key) ? sets.filter(x => x !== key) : SETS.filter(x => x === key || sets.includes(x))
+    if (!next.length) return toast('Keep at least one list in the queue', 'info')
+    setSets(next); setSel(null); localStorage.setItem('tp-dial-qs', JSON.stringify(next))
+  }
+  const allSets = () => { setSets(SETS); setSel(null); localStorage.setItem('tp-dial-qs', JSON.stringify(SETS)) }
   useEffect(() => { load() }, [load])
 
   if (error) return <>{head()}<Empty title="The dialer isn’t available">{error.message}</Empty></>
@@ -85,6 +95,22 @@ export default function Dialer({ head, onGo }) {
     return <button className="callbtn" disabled aria-label="Call"><Icon name="phone" /></button>
   }
   const rate = d.stats.calls ? Math.round(d.stats.connected / d.stats.calls * 100) + '% connect rate' : ''
+  // Generate document link and Send to Process, as on the Leads list.
+  const startLink = async l => {
+    try {
+      const full = await apiGet(`/api/leads/${l.lead_id}`)
+      setLinkFlow(full.case?.collecting ? { reshare: full.case.id } : { generate: full })
+    } catch (e) { toast(e.message, 'alert') }
+  }
+  const sendToProcess = async l => {
+    if (!window.confirm(`Send ${l.name} to the Process team for document review?`)) return
+    try {
+      const made = await apiPost(`/api/cases/from-lead/${l.lead_id}`)
+      await apiPost(`/api/cases/${made.id}/external-docs`)
+      toast('Sent to Process review', 'check')
+      onGo('case/' + made.id)
+    } catch (e) { toast(e.message, 'alert') }
+  }
   const busy = phone || wrap
   const pick = id => { if (busy) return toast(phone ? 'Finish the current call first' : 'Save or close the call first', 'alert'); clearTimeout(autoT.current); setSel(id); setManual(null) }
   const logByHand = lead => { clearTimeout(autoT.current); setSel(lead.lead_id); setWrap({ lead, seconds: null, minutes: '', outcome: '' }) }
@@ -95,9 +121,12 @@ export default function Dialer({ head, onGo }) {
     const label = d.outcomes.find(o => o.key === v.outcome)?.label || 'Saved'
     const after = Q.find(x => x.lead_id !== lead.lead_id && !done.includes(x.lead_id) && canDial(x.phone))
     setDone(x => [...x, lead.lead_id]); setWrap(null); setManual(null); load()
-    if (!next) { setSel(null); return toast('Call saved · ' + label, 'check') }
-    if (!after) { setSel(null); return toast('Call saved · the queue is finished', 'check') }
-    setSel(after.lead_id)
+    // As in the prototype: an interested lead gets the document link straight away (no automatic next call then).
+    const linkNow = v.outcome === 'interested' && lead.can?.link && !lead.case_id
+    setSel(next && after ? after.lead_id : null)
+    if (linkNow) { toast('Saved · ' + lead.name + ' is interested', 'check'); return startLink(lead) }
+    if (!next) return toast('Call saved · ' + label, 'check')
+    if (!after) return toast('Call saved · the queue is finished', 'check')
     toast('Call saved · next lead: ' + after.name + (auto ? ' · calling in 2 seconds' : ''), 'phone')
     if (auto) {
       if (softphone) autoT.current = setTimeout(() => dial(after, 'main'), 2000)
@@ -114,13 +143,13 @@ export default function Dialer({ head, onGo }) {
         <Panel title="Call queue">
           <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Dial only these leads</div>
           <div className="chips" style={{ marginBottom: 8 }}>
-            {[['all', 'All', d.counts.all || 0], ...d.sets.map(s => [s.key, s.label, d.counts[s.key] || 0])].map(([key, label, n]) => (
-              <button key={key} className={'chip' + (set === key ? ' on' : '')} onClick={() => { setSet(key); setSel(null) }}>{label} <span className="count">{n}</span></button>
+            {d.sets.map(x => (
+              <button key={x.key} className={'chip' + (sets.includes(x.key) ? ' on' : '')} aria-pressed={sets.includes(x.key)} onClick={() => toggleSet(x.key)}>{x.label} <span className="count">{d.counts[x.key] || 0}</span></button>
             ))}
           </div>
           <label className="cb" style={{ fontSize: 12.5, marginBottom: 6 }}><input type="checkbox" className="chk" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} /> Call backs only when due</label>
           <label className="cb" style={{ fontSize: 12.5, marginBottom: 8 }}><input type="checkbox" className="chk" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('tp-dial-auto', e.target.checked ? '1' : '0') }} /> Auto-call the next lead after Save &amp; next lead</label>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{d.queue_total} lead{d.queue_total === 1 ? '' : 's'} in your queue{d.queue_total > d.queue.length ? ` · showing the next ${d.queue.length}` : ''}</div>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{d.queue_total} of {d.counts.all || 0} lead{d.counts.all === 1 ? '' : 's'} in your queue{d.queue_total > d.queue.length ? ` · showing the next ${d.queue.length}` : ''}{sets.length < SETS.length && <> · <a className="lnk" onClick={allSets}>Show all</a></>}</div>
           {Q.length ? Q.map(x => {
             const xi = localInfo(x.state)
             return (
@@ -130,7 +159,7 @@ export default function Dialer({ head, onGo }) {
                   <div className="b" style={{ fontSize: 13 }}>{x.name} <span className="mono muted" style={{ fontSize: 11, fontWeight: 500 }}>{x.lead_id}</span></div>
                   <div className="muted" style={{ fontSize: 12 }}>{xi.t} {xi.z} · {x.due ? 'call back is due' : x.status_label}</div>
                 </div>
-                {done.includes(x.lead_id) && <Pill tone="green">Called</Pill>}
+                {done.includes(x.lead_id) ? <Pill tone="green">Called</Pill> : x.status === 'callback' ? <Pill tone="amber">Callback</Pill> : x.untouched ? <Pill tone="red">24h+</Pill> : !xi.ok && <Pill>{xi.h < 8 ? 'Before 8 AM' : 'After 9 PM'}</Pill>}
               </button>
             )
           }) : <Empty title="Queue is empty">No leads to call in this list.</Empty>}
@@ -179,10 +208,21 @@ export default function Dialer({ head, onGo }) {
                 <div className="row sb"><span className="muted">Status</span><Pill tone={TONE[k.status]}>{k.status_label}</Pill></div>
                 <div className="row sb"><span className="muted">State</span><span>{k.state || '—'}</span></div>
                 <div className="row sb"><span className="muted">Local time</span><span>{li.t} {li.z}</span></div>
+                <div className="row sb"><span className="muted">Consent</span><span className="row gap4"><Pill tone="green">Call</Pill><Pill tone={k.consent_wa ? 'green' : 'red'}>WA</Pill></span></div>
                 <div><div className="muted" style={{ fontSize: 12 }}>Notes</div><div>{k.notes || '—'}</div></div>
               </div>
-              {k.last_call && <><div className="hr" /><div className="sub-h">Last call</div><div style={{ fontSize: 12.5 }}>{k.last_call.outcome} · {ago(k.last_call.at)} · {k.last_call.by}{k.last_call.notes ? ' · ' + k.last_call.notes : ''}</div><div className="muted" style={{ fontSize: 12 }}>{k.calls} call{k.calls === 1 ? '' : 's'} so far</div></>}
-              <div className="btns" style={{ marginTop: 12 }}><button className="btn xs ghost" onClick={() => onGo('lead/' + k.lead_id)}>Open lead</button></div>
+              {k.last_calls?.length > 0 && <>
+                <div className="hr" /><div className="sub-h">Previous calls</div>
+                {k.last_calls.map((c, i) => <div key={i} className="row sb" style={{ padding: '5px 0', fontSize: 12.5 }}><span>{c.outcome}{c.minutes ? ' · ' + c.minutes + ' min' : ''}</span><span className="muted">{ago(c.at)}</span></div>)}
+                {k.calls > 3 && <div className="muted" style={{ fontSize: 12 }}>{k.calls} calls so far</div>}
+              </>}
+              <div className="btns" style={{ marginTop: 12 }}>
+                {k.case_id ? <button className="btn xs soft" onClick={() => onGo('case/' + k.case_id)}>View case</button>
+                  : k.can?.link && <button className="btn xs pri" onClick={() => startLink(k)}><Icon name="link" style={{ width: 13, height: 13 }} />Generate document link</button>}
+                {!k.case_id && k.can?.to_process && <button className="btn xs" onClick={() => sendToProcess(k)}><Icon name="send" style={{ width: 13, height: 13 }} />Send to Process</button>}
+                {k.can?.message && <button className="btn xs" onClick={() => onGo('conversation/' + k.lead_id)}><Icon name="msg" style={{ width: 13, height: 13 }} />Message</button>}
+                <button className="btn xs ghost" onClick={() => onGo('lead/' + k.lead_id)}>Open lead</button>
+              </div>
             </Panel>
           ) : <Panel title="Lead"><Empty title="No lead selected">Pick one from the queue.</Empty></Panel>}
           <Panel title="Recent calls">
@@ -196,6 +236,9 @@ export default function Dialer({ head, onGo }) {
         </div>
       </div>
 
+      {linkFlow?.generate && <GenerateLinkModal lead={linkFlow.generate} onClose={() => setLinkFlow(null)} onMade={made => { setLinkFlow({ share: made }); load() }} />}
+      {linkFlow?.share && <ShareLinkModal caseId={linkFlow.share.caseId} link={linkFlow.share.link} onClose={() => { setLinkFlow(null); load() }} />}
+      {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
     </>
   )
 }
