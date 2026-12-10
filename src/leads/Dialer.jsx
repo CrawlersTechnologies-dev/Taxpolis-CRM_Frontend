@@ -120,8 +120,11 @@ export default function Dialer({ head, onGo }) {
         </Panel>
 
         {/* Middle: the phone, as in the prototype: number, keypad, call button */}
-        <Panel title="Phone" right={softphone ? <span className="muted" style={{ fontSize: 12 }}>Calls from the browser</span> : <span className="muted" style={{ fontSize: 12 }}>Rings from your own phone</span>}>
-          <div className="dial">
+        <Panel title={phone ? 'On call' : 'Phone'} right={softphone ? <span className="muted" style={{ fontSize: 12 }}>Calls from the browser</span> : <span className="muted" style={{ fontSize: 12 }}>Rings from your own phone</span>}>
+          {phone ? <Softphone call={phone} onClose={() => setPhone(null)} onLog={r => {
+            const l = phone.lead
+            setPhone(null); setSel(l.lead_id); setOutcome(r.status === 'no_answer' ? 'no_answer' : ''); setCallMins(r.minutes ? String(r.minutes) : ''); setLogging(l)
+          }} /> : <div className="dial">
             <input className="dial-num nocopy" inputMode="tel" aria-label="Phone number" placeholder="Enter a number"
               value={typed ? pretty(manual) : (k ? pretty(k.phone) : '')}
               onChange={e => setManual(digitsOf(e.target.value).slice(0, 10))} />
@@ -146,7 +149,7 @@ export default function Dialer({ head, onGo }) {
                 <button className="btn sm ghost" onClick={() => { setDone(x => [...x, target.lead_id]); setManual(null) }}>Skip</button>
               </div>
             )}
-          </div>
+          </div>}
         </Panel>
 
         {/* Right: the lead and recent calls */}
@@ -174,10 +177,7 @@ export default function Dialer({ head, onGo }) {
           </Panel>
         </div>
       </div>
-      {phone && <Softphone call={phone} onClose={() => setPhone(null)} onLog={r => {
-        const l = phone.lead
-        setPhone(null); setSel(l.lead_id); setOutcome(r.status === 'no_answer' ? 'no_answer' : ''); setCallMins(r.minutes ? String(r.minutes) : ''); setLogging(l)
-      }} />}
+
       {logging && (
         <Modal title={'Log the call · ' + logging.name} submit="Save call" onClose={() => setLogging(null)} onSubmit={async v => {
           if (!v.out) return 'Pick the outcome of the call.'
