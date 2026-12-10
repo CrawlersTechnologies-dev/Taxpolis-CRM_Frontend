@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
 import { pretty } from '../phone'
 import { Kpis } from '../parts'
-import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
+import { Avatar, Empty, Field, Icon, Note, Panel, Pill, ago, toast } from '../ui'
 import Softphone from './Softphone.jsx'
 
 const digitsOf = phone => (phone || '').replace(/\D/g, '')
@@ -29,15 +29,15 @@ export default function Dialer({ head, onGo }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [sel, setSel] = useState(null)
-  const [logging, setLogging] = useState(null)
-  const [outcome, setOutcome] = useState('')
+  const [wrap, setWrap] = useState(null) // after a call: { lead, seconds, hold, minutes, outcome } (seconds null = a call made from your own phone)
   const [done, setDone] = useState([])
   const [dueOnly, setDueOnly] = useState(false) // call backs only when they are due
   const [manual, setManual] = useState(null) // a number typed in by hand (null = show the lead picked in the queue)
-  const [auto, setAuto] = useState(false) // open the next lead's call prompt after saving a call
+  const [auto, setAuto] = useState(() => localStorage.getItem('tp-dial-auto') === '1') // call the next lead after Save & next lead
   const [softphone, setSoftphone] = useState(false) // the in-browser phone is connected (simulator for now)
   const [phone, setPhone] = useState(null) // the call in progress on the in-browser phone
-  const [callMins, setCallMins] = useState('') // length of the call just made, to prefill the log
+  const autoT = useRef(null) // the 2-second wait before the next automatic call
+  useEffect(() => () => clearTimeout(autoT.current), [])
   useEffect(() => { apiGet('/api/telephony/status').then(s => setSoftphone(!!s.softphone), () => {}) }, [])
   const dial = async (lead, which) => {
     try {
@@ -85,7 +85,25 @@ export default function Dialer({ head, onGo }) {
     return <button className="callbtn" disabled aria-label="Call"><Icon name="phone" /></button>
   }
   const rate = d.stats.calls ? Math.round(d.stats.connected / d.stats.calls * 100) + '% connect rate' : ''
-  const pick = id => { if (phone) return toast('Finish the current call first', 'alert'); setSel(id); setManual(null) }
+  const busy = phone || wrap
+  const pick = id => { if (busy) return toast(phone ? 'Finish the current call first' : 'Save or close the call first', 'alert'); clearTimeout(autoT.current); setSel(id); setManual(null) }
+  const logByHand = lead => { clearTimeout(autoT.current); setSel(lead.lead_id); setWrap({ lead, seconds: null, minutes: '', outcome: '' }) }
+  // Save the outcome. "Save & next lead" moves to the next lead in the queue and, if Auto-call is ticked, calls it after 2 seconds.
+  const saveCall = async (v, next) => {
+    const lead = wrap.lead
+    await apiPost('/api/leads/dialer', { lead: lead.lead_id, outcome: v.outcome, minutes: v.minutes, notes: v.notes, callback_at: v.outcome === 'callback' ? new Date(v.cb).toISOString() : undefined })
+    const label = d.outcomes.find(o => o.key === v.outcome)?.label || 'Saved'
+    const after = Q.find(x => x.lead_id !== lead.lead_id && !done.includes(x.lead_id) && canDial(x.phone))
+    setDone(x => [...x, lead.lead_id]); setWrap(null); setManual(null); load()
+    if (!next) { setSel(null); return toast('Call saved · ' + label, 'check') }
+    if (!after) { setSel(null); return toast('Call saved · the queue is finished', 'check') }
+    setSel(after.lead_id)
+    toast('Call saved · next lead: ' + after.name + (auto ? ' · calling in 2 seconds' : ''), 'phone')
+    if (auto) {
+      if (softphone) autoT.current = setTimeout(() => dial(after, 'main'), 2000)
+      else window.location.href = telHref(after.phone)
+    }
+  }
 
   return (
     <>
@@ -101,7 +119,7 @@ export default function Dialer({ head, onGo }) {
             ))}
           </div>
           <label className="cb" style={{ fontSize: 12.5, marginBottom: 6 }}><input type="checkbox" className="chk" checked={dueOnly} onChange={e => setDueOnly(e.target.checked)} /> Call backs only when due</label>
-          <label className="cb" style={{ fontSize: 12.5, marginBottom: 8 }}><input type="checkbox" className="chk" checked={auto} onChange={e => setAuto(e.target.checked)} /> After I save a call, open the next call</label>
+          <label className="cb" style={{ fontSize: 12.5, marginBottom: 8 }}><input type="checkbox" className="chk" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('tp-dial-auto', e.target.checked ? '1' : '0') }} /> Auto-call the next lead after Save &amp; next lead</label>
           <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{d.queue_total} lead{d.queue_total === 1 ? '' : 's'} in your queue{d.queue_total > d.queue.length ? ` · showing the next ${d.queue.length}` : ''}</div>
           {Q.length ? Q.map(x => {
             const xi = localInfo(x.state)
@@ -120,11 +138,11 @@ export default function Dialer({ head, onGo }) {
         </Panel>
 
         {/* Middle: the phone, as in the prototype: number, keypad, call button */}
-        <Panel title={phone ? 'On call' : 'Phone'} right={softphone ? <span className="muted" style={{ fontSize: 12 }}>Calls from the browser</span> : <span className="muted" style={{ fontSize: 12 }}>Rings from your own phone</span>}>
+        <Panel title={phone ? 'On call' : wrap ? 'Wrap up' : 'Phone'} right={softphone ? <span className="muted" style={{ fontSize: 12 }}>Calls from the browser</span> : <span className="muted" style={{ fontSize: 12 }}>Rings from your own phone</span>}>
           {phone ? <Softphone call={phone} onClose={() => setPhone(null)} onLog={r => {
             const l = phone.lead
-            setPhone(null); setSel(l.lead_id); setOutcome(r.status === 'no_answer' ? 'no_answer' : ''); setCallMins(r.minutes ? String(r.minutes) : ''); setLogging(l)
-          }} /> : <div className="dial">
+            setPhone(null); setSel(l.lead_id); setWrap({ lead: l, seconds: r.seconds || 0, hold: r.hold_seconds || 0, minutes: r.minutes || 0, outcome: r.status === 'no_answer' ? 'no_answer' : '' })
+          }} /> : wrap ? <WrapUp key={wrap.lead.lead_id} w={wrap} outcomes={d.outcomes} onCancel={() => setWrap(null)} onSave={saveCall} /> : <div className="dial">
             <input className="dial-num nocopy" inputMode="tel" aria-label="Phone number" placeholder="Enter a number"
               value={typed ? pretty(manual) : (k ? pretty(k.phone) : '')}
               onChange={e => setManual(digitsOf(e.target.value).slice(0, 10))} />
@@ -145,7 +163,7 @@ export default function Dialer({ head, onGo }) {
             {target && (
               <div className="btns" style={{ justifyContent: 'center' }}>
                 {canDial(target.alt_phone) && dialBtn(target, 'alt', 'Call alternate', false, 'sm')}
-                <button className="btn sm" onClick={() => { setSel(target.lead_id); setOutcome(''); setLogging(target) }}>Log the call</button>
+                <button className="btn sm" onClick={() => logByHand(target)}>Log a call</button>
                 <button className="btn sm ghost" onClick={() => { setDone(x => [...x, target.lead_id]); setManual(null) }}>Skip</button>
               </div>
             )}
@@ -178,29 +196,49 @@ export default function Dialer({ head, onGo }) {
         </div>
       </div>
 
-      {logging && (
-        <Modal title={'Log the call · ' + logging.name} submit="Save call" onClose={() => setLogging(null)} onSubmit={async v => {
-          if (!v.out) return 'Pick the outcome of the call.'
-          if (v.out === 'callback' && !v.cb) return 'Choose when to call back.'
-          await apiPost('/api/leads/dialer', { lead: logging.lead_id, outcome: v.out, minutes: Math.round(+v.mins) || 0, notes: v.notes.trim(), callback_at: v.out === 'callback' ? new Date(v.cb).toISOString() : undefined })
-          toast('Call saved', 'phone')
-          const next = Q.find(x => x.lead_id !== logging.lead_id && !done.includes(x.lead_id) && canDial(x.phone))
-          setDone(x => [...x, logging.lead_id])
-          setCallMins('')
-          setSel(null)
-          load()
-          if (auto && next) { setSel(next.lead_id); window.location.href = telHref(next.phone) }
-        }}>
-          <Field label="Outcome">
-            <select className="inp" name="out" value={outcome} onChange={e => setOutcome(e.target.value)}>
-              <option value="">Choose…</option>{d.outcomes.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
-            </select>
-          </Field>
-          {outcome === 'callback' && <Field label="Call back at"><input className="inp" type="datetime-local" name="cb" defaultValue={inputTime(Date.now() + 86400000)} /></Field>}
-          <Field label="Minutes on the call (optional)"><input className="inp" type="number" min="0" max="240" step="1" name="mins" defaultValue={callMins} /></Field>
-          <Field label="Notes"><textarea className="inp" name="notes" placeholder="What did you discuss?" /></Field>
-        </Modal>
-      )}
     </>
+  )
+}
+
+const clock = sec => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`
+
+// Wrap up, in the Phone panel as in the prototype: how the call went (required), when to call back, notes, then Save & next lead or Save.
+function WrapUp({ w, outcomes, onCancel, onSave }) {
+  const [out, setOut] = useState(w.outcome)
+  const [cb, setCb] = useState(inputTime(Date.now() + 86400000))
+  const [notes, setNotes] = useState('')
+  const [mins, setMins] = useState('')
+  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+  const byHand = w.seconds == null
+  const save = async next => {
+    if (!out) return setErr('Pick how the call went.')
+    if (out === 'callback' && !cb) return setErr('Choose when to call back.')
+    setErr(''); setSaving(true)
+    try { await onSave({ outcome: out, cb, notes: notes.trim(), minutes: byHand ? Math.round(+mins) || 0 : w.minutes }, next) } catch (e) { setErr(e.message); setSaving(false) }
+  }
+  return (
+    <div className="dial" style={{ alignItems: 'stretch' }}>
+      <div style={{ textAlign: 'center' }}>
+        <div className="b" style={{ fontSize: 17 }}>{w.lead.name}</div>
+        <div className="muted">{byHand ? 'Log a call you made from your own phone' : <>Call ended · {clock(w.seconds)}{w.hold > 0 && <> · {clock(w.hold)} on hold</>}</>}</div>
+      </div>
+      <div>
+        <div className="sub-h">How did it go? · required</div>
+        <div className="chips">
+          {outcomes.map(o => <button key={o.key} type="button" className={'chip' + (out === o.key ? ' on' : '') + (o.key === 'dnc' ? ' red' : '')} aria-pressed={out === o.key} onClick={() => { setOut(o.key); setErr('') }}>{o.key === 'dnc' ? 'DNC' : o.label}</button>)}
+        </div>
+      </div>
+      {out === 'callback' && <Field label="Call back at"><input className="inp" type="datetime-local" value={cb} min={inputTime(Date.now())} onChange={e => setCb(e.target.value)} /></Field>}
+      {byHand && <Field label="Minutes on the call (optional)"><input className="inp" type="number" min="0" max="240" step="1" value={mins} onChange={e => setMins(e.target.value)} /></Field>}
+      <Field label="Notes"><textarea className="inp" value={notes} maxLength={2000} onChange={e => setNotes(e.target.value)} placeholder="What did they say?" /></Field>
+      {out === 'dnc' && <div className="muted" style={{ fontSize: 12 }}>Do not call removes this person from every call list.</div>}
+      {err && <div className="bad" role="alert" style={{ fontSize: 13 }}>{err}</div>}
+      <div className="btns" style={{ justifyContent: 'center' }}>
+        <button className="btn pri" disabled={saving} onClick={() => save(true)}>Save &amp; next lead</button>
+        <button className="btn" disabled={saving} onClick={() => save(false)}>Save</button>
+        <button className="btn ghost" disabled={saving} onClick={onCancel}>{byHand ? 'Cancel' : 'Don’t log it'}</button>
+      </div>
+    </div>
   )
 }

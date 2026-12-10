@@ -31,7 +31,7 @@ export default function Softphone({ call, onLog, onClose }) {
   }
   const hangUp = async () => {
     setBusy(true)
-    try { setResult(await apiPost(`/api/telephony/calls/${call.id}/end`, {})); setState('ended') } catch (e) { toast(e.message, 'alert') }
+    try { const r = await apiPost(`/api/telephony/calls/${call.id}/end`, {}); setResult(r); setState('ended'); onLog(r) } catch (e) { toast(e.message, 'alert') } // straight to Wrap up
     setBusy(false)
   }
 
