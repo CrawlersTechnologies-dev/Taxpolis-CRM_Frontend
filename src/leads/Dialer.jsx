@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
+import { pretty } from '../phone'
 import { Kpis } from '../parts'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import Softphone from './Softphone.jsx'
@@ -9,6 +10,17 @@ const digitsOf = phone => (phone || '').replace(/\D/g, '')
 const canDial = phone => digitsOf(phone).length >= 10 // a hidden number has too few digits
 const telHref = phone => 'tel:' + (digitsOf(phone).length === 10 ? '+1' : '+') + digitsOf(phone)
 const inputTime = t => new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']]
+const DTMF = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], '*': [941, 1209], 0: [941, 1336], '#': [941, 1477] }
+let audio = null
+// The short two-note sound a phone key makes (quiet; nothing is sent anywhere).
+const tone = key => {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)()
+    const g = audio.createGain(); g.gain.value = 0.05; g.connect(audio.destination)
+    DTMF[key].forEach(f => { const o = audio.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); o.stop(audio.currentTime + 0.12) })
+  } catch { /* no sound available */ }
+}
 const TONE = { new: 'blue', no_answer: 'amber', callback: 'amber', interested: 'green' }
 
 // Dialer: the call queue. Ring from your own phone (tap-to-call), then log what happened in one step.
@@ -21,7 +33,7 @@ export default function Dialer({ head, onGo }) {
   const [outcome, setOutcome] = useState('')
   const [done, setDone] = useState([])
   const [dueOnly, setDueOnly] = useState(false) // call backs only when they are due
-  const [manual, setManual] = useState('') // a number typed in by hand
+  const [manual, setManual] = useState(null) // a number typed in by hand (null = show the lead picked in the queue)
   const [auto, setAuto] = useState(false) // open the next lead's call prompt after saving a call
   const [softphone, setSoftphone] = useState(false) // the in-browser phone is connected (simulator for now)
   const [phone, setPhone] = useState(null) // the call in progress on the in-browser phone
@@ -33,9 +45,9 @@ export default function Dialer({ head, onGo }) {
       setPhone({ ...c, name: lead.name, lead, which })
     } catch (e) { toast(e.message, 'alert') }
   }
-  const dialBtn = (lead, which, label, primary) => (softphone
-    ? <button className={'btn' + (primary ? ' pri' : '')} disabled={!!phone && phone.id} onClick={() => dial(lead, which)}><Icon name="phone" />{label}</button>
-    : <a className={'btn' + (primary ? ' pri' : '')} href={telHref(which === 'alt' ? lead.alt_phone : lead.phone)}><Icon name="phone" />{label}</a>)
+  const dialBtn = (lead, which, label, primary, size = '') => (softphone
+    ? <button className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} disabled={!!phone && phone.id} onClick={() => dial(lead, which)}><Icon name="phone" />{label}</button>
+    : <a className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} href={telHref(which === 'alt' ? lead.alt_phone : lead.phone)}><Icon name="phone" />{label}</a>)
   const load = useCallback(() => apiGet('/api/leads/dialer?set=' + set).then(setD, setError), [set])
   useEffect(() => { load() }, [load])
 
@@ -46,8 +58,34 @@ export default function Dialer({ head, onGo }) {
   const k = Q.find(x => x.lead_id === sel) || Q.find(x => !done.includes(x.lead_id)) || Q[0]
   const li = k && localInfo(k.state)
 
+  // The phone: a typed number (manual) is matched to a lead in the queue; otherwise the lead picked in the queue.
+  const manualDigits = digitsOf(manual)
+  const typed = manual !== null
+  const target = typed ? (manualDigits.length === 10 ? Q.find(x => digitsOf(x.phone) === manualDigits) : null) : k
+  const ti = target && localInfo(target.state)
+  const press = key => {
+    tone(key)
+    if (!/\d/.test(key)) return // * and # only matter during a call
+    const base = typed ? manualDigits : '' // a key pressed while a lead is shown starts a new number
+    if (base.length >= 10) return
+    setManual(base + key)
+  }
+  const back = () => {
+    const base = typed ? manualDigits : (k && digitsOf(k.phone).length === 10 ? digitsOf(k.phone) : '')
+    setManual(base.slice(0, -1))
+  }
+  const callNow = () => {
+    if (target) {
+      if (!canDial(target.phone)) return <button className="callbtn" disabled aria-label="Call" title="This number is hidden for your team"><Icon name="phone" /></button>
+      return softphone
+        ? <button className="callbtn" aria-label={'Call ' + target.name} disabled={!!phone} onClick={() => dial(target, 'main')}><Icon name="phone" /></button>
+        : <a className="callbtn" aria-label={'Call ' + target.name} href={telHref(target.phone)}><Icon name="phone" /></a>
+    }
+    if (manualDigits.length === 10) return <a className="callbtn" aria-label="Call this number" href={telHref(manualDigits)}><Icon name="phone" /></a>
+    return <button className="callbtn" disabled aria-label="Call"><Icon name="phone" /></button>
+  }
   const rate = d.stats.calls ? Math.round(d.stats.connected / d.stats.calls * 100) + '% connect rate' : ''
-  const pick = id => { if (phone) return toast('Finish the current call first', 'alert'); setSel(id) }
+  const pick = id => { if (phone) return toast('Finish the current call first', 'alert'); setSel(id); setManual(null) }
 
   return (
     <>
@@ -81,30 +119,34 @@ export default function Dialer({ head, onGo }) {
           <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Leads who haven’t agreed to calls, or are marked Do not call, are never listed.</div>
         </Panel>
 
-        {/* Middle: the phone */}
-        <Panel title="Phone">
-          {k ? (
-            <div style={{ textAlign: 'center' }}>
-              <div className="b" style={{ fontSize: 18 }}>{k.name}</div>
-              <div className="mono nocopy" style={{ fontSize: 22, margin: '6px 0' }}>{k.phone}</div>
-              {k.alt_phone && <div className="mono nocopy muted" style={{ fontSize: 12.5 }}>Alternate {k.alt_phone}</div>}
-              <div style={{ fontSize: 13, margin: '8px 0 14px' }}><span className="muted">{k.state} · {li.t} {li.z}</span> {li.ok ? <Pill tone="green">Good time</Pill> : <Pill tone="amber">Outside hours</Pill>}</div>
-              {k.due && <Note icon="phone" tone="blue"><b>Call back is due</b> · asked for {new Date(k.callback_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Note>}
-              <div className="btns" style={{ justifyContent: 'center', marginTop: 8 }}>
-                {canDial(k.phone) ? dialBtn(k, 'main', canDial(k.alt_phone) ? 'Call main' : 'Call now', true) : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
-                {canDial(k.alt_phone) && dialBtn(k, 'alt', 'Call alternate', false)}
-                <button className="btn" onClick={() => { setSel(k.lead_id); setOutcome(''); setLogging(k) }}>Log the call</button>
-                <button className="btn ghost" onClick={() => setDone(x => [...x, k.lead_id])}>Skip</button>
-              </div>
+        {/* Middle: the phone, as in the prototype: number, keypad, call button */}
+        <Panel title="Phone" right={softphone ? <span className="muted" style={{ fontSize: 12 }}>Calls from the browser</span> : <span className="muted" style={{ fontSize: 12 }}>Rings from your own phone</span>}>
+          <div className="dial">
+            <input className="dial-num nocopy" inputMode="tel" aria-label="Phone number" placeholder="Enter a number"
+              value={typed ? pretty(manual) : (k ? pretty(k.phone) : '')}
+              onChange={e => setManual(digitsOf(e.target.value).slice(0, 10))} />
+            <div style={{ minHeight: 20, fontSize: 13, textAlign: 'center' }}>
+              {target ? <><b>{target.name}</b> <span className="muted">· {target.state} · {ti.t} {ti.z}</span> {ti.ok ? <Pill tone="green">Good time</Pill> : <Pill tone="amber">Outside hours</Pill>}</>
+                : manualDigits.length === 10 ? <span className="muted">Not in your queue · rings from your own phone and is not logged</span>
+                  : <span className="muted">Pick a lead from the queue or type a number</span>}
             </div>
-          ) : <Empty title="No lead selected">Pick one from the queue.</Empty>}
-          <div className="hr" />
-          <div className="sub-h">Dial a number</div>
-          <div className="row gap4" style={{ flexWrap: 'nowrap' }}>
-            <input className="inp mono" inputMode="tel" aria-label="Enter a number" placeholder="Enter a number" value={manual} onChange={e => setManual(e.target.value)} />
-            {canDial(manual) ? <a className="btn pri" href={telHref(manual)}><Icon name="phone" />Call</a> : <button className="btn pri" disabled><Icon name="phone" />Call</button>}
+            {target?.due && !typed && <Note icon="phone" tone="blue"><b>Call back is due</b> · asked for {new Date(target.callback_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Note>}
+            <div className="keypad">
+              {KEYS.map(([key, sub]) => <button key={key} type="button" className="key" aria-label={'Key ' + key} onClick={() => press(key)}>{key}<small>{sub}</small></button>)}
+            </div>
+            <div className="row" style={{ gap: 28, alignItems: 'center' }}>
+              <span style={{ width: 38 }} />
+              {callNow()}
+              <button type="button" className="icon-btn" aria-label="Delete digit" onClick={back}><Icon name="x" /></button>
+            </div>
+            {target && (
+              <div className="btns" style={{ justifyContent: 'center' }}>
+                {canDial(target.alt_phone) && dialBtn(target, 'alt', 'Call alternate', false, 'sm')}
+                <button className="btn sm" onClick={() => { setSel(target.lead_id); setOutcome(''); setLogging(target) }}>Log the call</button>
+                <button className="btn sm ghost" onClick={() => { setDone(x => [...x, target.lead_id]); setManual(null) }}>Skip</button>
+              </div>
+            )}
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>For a number that is not in your queue. It rings from your own phone and is not logged. Add the person as a lead first if you want it counted.</div>
         </Panel>
 
         {/* Right: the lead and recent calls */}
