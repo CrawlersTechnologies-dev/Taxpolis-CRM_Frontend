@@ -3,7 +3,7 @@ import { apiGet, qs } from '../api'
 import { DataTable } from '../parts'
 import { ST } from '../caseutil'
 import { OWNER_LBL, inStage, isLate, isOpen } from '../caseutil'
-import { Pill } from '../ui'
+import { Pill, toast } from '../ui'
 import { FileTypeTags } from './FileInfo.jsx'
 import { nextStep } from './nextstep.js'
 
@@ -20,6 +20,7 @@ const PARAM = { status: 'status', exclude: 'exclude', chip: 'chip', q: 'q', page
 export function useCases(me, opts = {}) {
   const [data, setData] = useState({ results: [], total: 0, page: 1, pages: 1, by_status: {}, chips: {} })
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const key = JSON.stringify(opts)
 
   useEffect(() => {
@@ -29,9 +30,14 @@ export function useCases(me, opts = {}) {
       apiGet('/api/cases' + query).then(res => {
         if (alive) {
           setData(prev => ({ ...prev, ...(Array.isArray(res) ? { results: res, total: res.length } : res) }))
+          setError(null)
           setLoading(false)
         }
-      }, () => { if (alive) setLoading(false) })
+      }, e => {
+        if (!alive) return
+        setLoading(false)
+        setError(prev => { if (!prev) toast('The case list did not load: ' + e.message, 'alert'); return e }) // say so, instead of showing an empty list
+      })
     }
     setLoading(true)
     load()
@@ -48,7 +54,7 @@ export function useCases(me, opts = {}) {
   const all = data.results
   const setAll = fn => setData(d => ({ ...d, results: typeof fn === 'function' ? fn(d.results) : fn }))
   const update = (id, fn) => setAll(list => list.map(k => (k.id === id ? fn(k) : k)))
-  return { all, mine: all, update, setAll, loading, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {}, typeCounts: data.file_type_counts || {}, canMessageAll: !!data.can_message_all }
+  return { all, mine: all, update, setAll, loading, error, total: data.total, page: data.page, pages: data.pages, byStatus: data.by_status || {}, chips: data.chips || {}, typeCounts: data.file_type_counts || {}, canMessageAll: !!data.can_message_all }
 }
 
 const caseCell = k => (
