@@ -19,7 +19,7 @@ export async function call(method, token, path, body, json) {
   const out = await res.json().catch(() => ({}))
   if (!res.ok) {
     const first = Array.isArray(out) ? out[0] : out.detail || Object.values(out).flat().find(v => typeof v === 'string')
-    throw new ApiError(res.status, first || `Something went wrong (${res.status}).`, out)
+    throw new ApiError(res.status, first && res.status < 500 ? first : "Something went wrong on our side. Please try again in a moment.", out)
   }
   return out
 }

@@ -10,12 +10,32 @@ export class ApiError extends Error {
   }
 }
 
+// What a person sees when something fails: plain words, never a status code.
+const PLAIN = {
+  400: 'Something in what was sent isn’t right. Check it and try again.',
+  401: 'Your sign-in has ended. Please sign in again.',
+  403: 'Your role isn’t allowed to do this.',
+  404: 'We couldn’t find that. It may have been moved or removed.',
+  405: 'That action isn’t available here.',
+  409: 'That clashes with something already saved. Reload and try again.',
+  413: 'That file is too large.',
+  429: 'Too many tries. Please wait a few minutes and try again.',
+}
+// Messages Django REST Framework gives when the server has nothing better to say.
+const GENERIC = {
+  'Not found.': PLAIN[404],
+  'You do not have permission to perform this action.': PLAIN[403],
+  'Authentication credentials were not provided.': PLAIN[401],
+  'Invalid token.': PLAIN[401],
+}
+const plainStatus = status => PLAIN[status] || (status >= 500 ? 'Something went wrong on our side. Please try again in a moment. If it keeps happening, tell the Owner.' : 'That didn’t work. Please try again.')
+
 // The first readable message in a Django REST Framework error body:
 // {"detail": "..."} or {"field": ["..."]}.
 function messageOf(body, status) {
-  if (body.detail) return body.detail
-  const first = Object.values(body).flat().find(v => typeof v === 'string')
-  return first || `Request failed (HTTP ${status})`
+  const first = typeof body.detail === 'string' ? body.detail : Object.values(body).flat().find(v => typeof v === 'string')
+  if (!first || status >= 500 || /^<|Traceback|HTTP \d{3}/.test(first)) return plainStatus(status)
+  return GENERIC[first] || first
 }
 
 // Calls the Django API with the signed-in person's login token.
@@ -37,7 +57,7 @@ async function request(method, path, body) {
   try {
     res = await fetch(API_URL + path, { method, headers, body: payload })
   } catch {
-    throw new ApiError(0, 'Can’t reach the CRM server. Is Django running on ' + API_URL + '?')
+    throw new ApiError(0, 'Can’t reach Taxpolis right now. Check your internet and try again.')
   }
   const json = await res.json().catch(() => ({}))
   // The token expired or was refused: sign out, back to sign-in.
@@ -67,7 +87,7 @@ export function qs(params) {
 // A file from the API (not JSON), e.g. the sample CSV.
 export async function apiBlob(path) {
   const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${await currentToken()}` } })
-  if (!res.ok) throw new ApiError(res.status, 'Download failed')
+  if (!res.ok) throw new ApiError(res.status, 'The download didn’t work. Please try again.')
   return res.blob()
 }
 
