@@ -5,7 +5,10 @@ import { Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 const SHOW_SECONDS = 20
 const VIA = ['Phone call', 'Email', 'WhatsApp', 'Client portal', 'In person']
 const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming']
-const LABEL = { ssn: 'SSN / ITIN', bank_routing: 'Bank routing number', bank_account: 'Bank account number' }
+const LABEL = { ssn: 'SSN / ITIN', bank_routing: 'Bank routing number', bank_account: 'Bank account number', pay_routing: 'Tax payment routing number', pay_account: 'Tax payment account number', family_ssn: 'SSN / ITIN' }
+const fdate = d => { const [y, m, day] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }
+const today = () => new Date().toISOString().slice(0, 10)
+const money = v => v == null || v === '' ? '' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 })
 
 // SSN and bank details, stored encrypted. Everyone who can see the lead sees only the last 4 digits.
 // Roles allowed to see more can reveal one value at a time; each reveal needs a reason and is logged.
@@ -41,7 +44,7 @@ export default function ProtectedPanel({ leadId }) {
         {onFile && info.can_reveal && (shown?.field === field
           ? <button className="btn xs" onClick={hide}>Hide</button>
           : <button className="btn xs soft" onClick={() => setDialog({ reveal: field })}><Icon name="eye" />Reveal</button>)}
-        {onFile && info.can_edit && <button className="btn xs ghost" onClick={() => setDialog({ clear: field })}>Remove</button>}
+        {onFile && info.can_edit && !field.startsWith('family_ssn') && <button className="btn xs ghost" onClick={() => setDialog({ clear: field })}>Remove</button>}
       </span>
     </div>
   )
@@ -61,6 +64,29 @@ export default function ProtectedPanel({ leadId }) {
         {info.bank.name && <div className="muted" style={{ fontSize: 12, padding: '4px 0' }}>Bank: {info.bank.name}</div>}
         {row('bank_account', LABEL.bank_account, info.bank.masked, info.bank.on_file)}
         {info.bank.routing_on_file && row('bank_routing', LABEL.bank_routing, '•••••••••', true)}
+        {info.bank_account_type && <div className="muted" style={{ fontSize: 12, padding: '2px 0' }}>Account type: <b style={{ textTransform: 'capitalize' }}>{info.bank_account_type}</b></div>}
+        <div className="hr" style={{ margin: '10px 0' }} />
+        <div className="row sb"><b>Tax payment (IRS dues)</b>{info.can_edit && <button className="btn xs" onClick={() => setDialog({ pay: true })}>{info.pay.method ? 'Edit' : 'Add'}</button>}</div>
+        {info.pay.method ? <>
+          <div style={{ padding: '4px 0', fontSize: 13 }}><b>{info.pay.method_label}</b>{info.pay.amount != null && <> · amount due <b>{money(info.pay.amount)}</b></>}
+            {info.pay.method === 'auto_withdrawal' && info.pay.date && <> · debit on <b>{fdate(info.pay.date)}</b></>}</div>
+          {info.pay.method === 'auto_withdrawal' && (info.pay.same_account
+            ? <div className="muted" style={{ fontSize: 12 }}>Debited from the refund account{info.bank.masked && <> ({info.bank.masked})</>}</div>
+            : <>{info.pay.bank_name && <div className="muted" style={{ fontSize: 12 }}>Bank: {info.pay.bank_name}{info.pay.account_type && <> · {info.pay.account_type}</>}</div>}
+              {row('pay_account', LABEL.pay_account, info.pay.masked, info.pay.on_file)}
+              {info.pay.routing_on_file && row('pay_routing', LABEL.pay_routing, '•••••••••', true)}</>)}
+        </> : <div className="muted" style={{ fontSize: 12.5 }}>None added. Add it when the client owes the IRS.</div>}
+        <div className="hr" style={{ margin: '10px 0' }} />
+        <div className="row sb"><b>Spouse &amp; dependents</b>{info.can_edit && <span className="btns">
+          {!info.family.some(m => m.kind === 'spouse') && <button className="btn xs" onClick={() => setDialog({ member: { kind: 'spouse' } })}>Add spouse</button>}
+          <button className="btn xs" onClick={() => setDialog({ member: { kind: 'dependent' } })}>Add dependent</button></span>}</div>
+        {info.family.length ? info.family.map(m => (
+          <div key={m.id} style={{ padding: '4px 0', borderTop: '1px solid var(--line)' }}>
+            <div className="row sb"><span><b>{m.name}</b> <span className="muted" style={{ fontSize: 12 }}>· {m.kind === 'spouse' ? 'Spouse' : m.relation || 'Dependent'}{m.dob ? ' · born ' + fdate(m.dob) : m.dob_on_file ? ' · date of birth on file' : ''}</span></span>
+              {info.can_edit && <span className="btns"><button className="btn xs ghost" onClick={() => setDialog({ member: m })}>Edit</button><button className="btn xs ghost" onClick={() => setDialog({ dropMember: m })}>Remove</button></span>}</div>
+            {row('family_ssn:' + m.id, LABEL.family_ssn, m.ssn.masked, m.ssn.on_file)}
+          </div>
+        )) : <div className="muted" style={{ fontSize: 12.5 }}>None added.</div>}
         <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
           {info.can_reveal ? 'Every full view is saved in the audit log with your name and reason.' : 'Your role sees only the last 4 digits.'}
           {info.updated_at && <> · Updated {ago(info.updated_at)}</>}
@@ -99,8 +125,9 @@ export default function ProtectedPanel({ leadId }) {
         </Modal>
       )}
       {dialog?.reveal && (
-        <Modal title={'Reveal ' + LABEL[dialog.reveal]} submit="Reveal" onClose={() => setDialog(null)} onSubmit={async v => {
-          const r = await apiPost(`/api/leads/${leadId}/protected/reveal`, { field: dialog.reveal, reason: v.reason })
+        <Modal title={'Reveal ' + LABEL[dialog.reveal.split(':')[0]]} submit="Reveal" onClose={() => setDialog(null)} onSubmit={async v => {
+          const [field, member] = dialog.reveal.split(':')
+          const r = await apiPost(`/api/leads/${leadId}/protected/reveal`, { field, member: member ? Number(member) : undefined, reason: v.reason })
           show(dialog.reveal, r.value)
         }}>
           <Field label="Why do you need to see it? *"><input className="inp" name="reason" autoFocus placeholder="e.g. Checking the W-2 against the return" autoComplete="off" /></Field>
@@ -111,6 +138,7 @@ export default function ProtectedPanel({ leadId }) {
         <Modal title="Protected details" submit="Save" onClose={() => setDialog(null)} onSubmit={async v => {
           const data = {}
           ;['ssn', 'bank_name', 'bank_routing', 'bank_account'].forEach(k => { if (v[k]?.trim()) data[k] = v[k].trim() })
+          if ((v.bank_account_type || '') !== (info.bank_account_type || '')) data.bank_account_type = v.bank_account_type || ''
           if (!Object.keys(data).length) return 'Fill in at least one field.'
           setInfo(await apiPut(`/api/leads/${leadId}/protected`, data))
           hide()
@@ -122,9 +150,38 @@ export default function ProtectedPanel({ leadId }) {
             <Field label="Bank name"><input className="inp" name="bank_name" autoComplete="off" defaultValue={info.bank.name} /></Field>
             <Field label="Routing number (9 digits)"><input className="inp mono" type="password" name="bank_routing" autoComplete="off" inputMode="numeric" /></Field>
           </div>
+          <Field label="Account type"><select className="inp" name="bank_account_type" defaultValue={info.bank_account_type || ''}><option value="">Not set</option><option value="checking">Checking</option><option value="savings">Savings</option></select></Field>
           <Field label="Account number"><input className="inp mono" type="password" name="bank_account" autoComplete="off" inputMode="numeric" placeholder={info.bank.on_file ? info.bank.masked : ''} /></Field>
           <Note icon="lock">Stored encrypted. Only people allowed to see full details can view them, and every view is logged.</Note>
         </Modal>
+      )}
+      {dialog?.pay && (
+        <PayModal info={info} onClose={() => setDialog(null)} onSave={async data => { setInfo(await apiPut(`/api/leads/${leadId}/protected`, data)); hide(); toast('Tax payment saved · stored encrypted', 'lock') }} />
+      )}
+      {dialog?.member && (
+        <Modal title={(dialog.member.id ? 'Edit ' : 'Add ') + (dialog.member.kind === 'spouse' ? 'spouse' : 'dependent')} submit="Save" onClose={() => setDialog(null)} onSubmit={async v => {
+          const body = { kind: dialog.member.kind, name: v.name.trim(), relation: (v.relation || '').trim(), dob: v.dob || '' }
+          if (v.ssn?.trim()) body.ssn = v.ssn.trim()
+          if (dialog.member.id) setInfo(await apiPut(`/api/leads/${leadId}/family/${dialog.member.id}`, body))
+          else setInfo(await apiPost(`/api/leads/${leadId}/family`, body))
+          hide()
+          toast('Saved · stored encrypted', 'lock')
+        }}>
+          <Field label="Full name *"><input className="inp" name="name" autoFocus autoComplete="off" defaultValue={dialog.member.name || ''} /></Field>
+          <div className="kv2">
+            {dialog.member.kind === 'dependent' && <Field label="Relation"><input className="inp" name="relation" autoComplete="off" placeholder="Son, daughter, parent…" defaultValue={dialog.member.relation || ''} /></Field>}
+            <Field label="Date of birth"><input className="inp" type="date" name="dob" max={today()} defaultValue={dialog.member.dob ? String(dialog.member.dob).slice(0, 10) : ''} /></Field>
+          </div>
+          <Field label="SSN or ITIN (9 digits)"><input className="inp mono" type="password" name="ssn" autoComplete="off" inputMode="numeric" placeholder={dialog.member.ssn?.on_file ? dialog.member.ssn.masked + ' · leave empty to keep' : '123-45-6789'} /></Field>
+          <Note icon="lock">Stored encrypted. Every full view is logged.</Note>
+        </Modal>
+      )}
+      {dialog?.dropMember && (
+        <Modal title={'Remove ' + dialog.dropMember.name + '?'} submit="Remove" danger onClose={() => setDialog(null)} onSubmit={async () => {
+          setInfo(await apiDelete(`/api/leads/${leadId}/family/${dialog.dropMember.id}`))
+          hide()
+          toast('Removed')
+        }}><div className="fg2">Their details are deleted from the database. The removal is saved in the audit log.</div></Modal>
       )}
       {dialog?.clear && (
         <Modal title={'Remove ' + LABEL[dialog.clear] + '?'} submit="Remove" danger onClose={() => setDialog(null)} onSubmit={async () => {
@@ -136,5 +193,46 @@ export default function ProtectedPanel({ leadId }) {
         </Modal>
       )}
     </>
+  )
+}
+
+// How the client pays the IRS: Direct Pay (they pay themselves) or Auto withdrawal (we put the debit date on the return), with the amount due.
+function PayModal({ info, onClose, onSave }) {
+  const [method, setMethod] = useState(info.pay.method)
+  const [same, setSame] = useState(info.pay.same_account)
+  return (
+    <Modal title="Tax payment (IRS dues)" submit="Save" onClose={onClose} onSubmit={async v => {
+      if (!method) return onSave({ pay_method: '' })
+      const data = { pay_method: method, pay_amount: (v.amount || '').trim() }
+      if (method === 'auto_withdrawal') {
+        if (!v.date) return 'Choose the debit date.'
+        data.pay_date = v.date
+        data.pay_same_account = same
+        if (!same) {
+          data.pay_bank_name = (v.bank || '').trim()
+          data.pay_account_type = v.type || ''
+          if (v.routing?.trim()) data.pay_routing = v.routing.trim()
+          if (v.account?.trim()) data.pay_account = v.account.trim()
+        }
+      }
+      return onSave(data)
+    }}>
+      <Field label="How will the client pay?"><select className="inp" value={method} onChange={e => setMethod(e.target.value)}>
+        <option value="">Nothing to pay</option><option value="direct_pay">IRS Direct Pay (the client pays)</option><option value="auto_withdrawal">Auto withdrawal (debit on a date)</option></select></Field>
+      {method && <Field label="Amount due to the IRS ($)"><input className="inp mono" name="amount" inputMode="decimal" autoComplete="off" defaultValue={info.pay.amount ?? ''} placeholder="1250.00" /></Field>}
+      {method === 'auto_withdrawal' && <>
+        <Field label="Debit date *"><input className="inp" type="date" name="date" min={today()} defaultValue={info.pay.date ? String(info.pay.date).slice(0, 10) : ''} /></Field>
+        <label className="row" style={{ gap: 8, margin: '6px 0' }}><input type="checkbox" checked={same} onChange={e => setSame(e.target.checked)} /> Debit the same account as the refund</label>
+        {!same && <>
+          <div className="kv2">
+            <Field label="Bank name"><input className="inp" name="bank" autoComplete="off" defaultValue={info.pay.bank_name} /></Field>
+            <Field label="Account type"><select className="inp" name="type" defaultValue={info.pay.account_type || ''}><option value="">Not set</option><option value="checking">Checking</option><option value="savings">Savings</option></select></Field>
+            <Field label="Routing number (9 digits)"><input className="inp mono" type="password" name="routing" autoComplete="off" inputMode="numeric" /></Field>
+            <Field label="Account number"><input className="inp mono" type="password" name="account" autoComplete="off" inputMode="numeric" placeholder={info.pay.on_file ? info.pay.masked + ' · leave empty to keep' : ''} /></Field>
+          </div>
+        </>}
+      </>}
+      <Note icon="lock">Account numbers are stored encrypted. Only people allowed to see full details can view them, and every view is logged.</Note>
+    </Modal>
   )
 }
