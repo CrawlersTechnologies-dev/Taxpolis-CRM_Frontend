@@ -92,6 +92,7 @@ const PreviousYears = lazy(() => import('./portal/PreviousYears.jsx'))
 const DocLinks = lazy(() => import('./admin/DocLinks.jsx'))
 const MobileNumbers = lazy(() => import('./admin/MobileNumbers.jsx'))
 const PortalControl = lazy(() => import('./admin/PortalControl.jsx'))
+const CaseRules = lazy(() => import('./admin/CaseRules.jsx'))
 const SheetImport = lazy(() => import('./admin/SheetImport.jsx'))
 const CommsMonitor = lazy(() => import('./compliance/CommsMonitor.jsx'))
 const TaxTools = lazy(() => import('./portal/TaxTools.jsx'))
@@ -506,6 +507,7 @@ const BUILT = {
   doclinks: DocLinks,
   phvis: MobileNumbers,
   pcontrol: PortalControl,
+  caserules: CaseRules,
   sheetimp: SheetImport,
   cmpcomms: CommsMonitor,
 }
