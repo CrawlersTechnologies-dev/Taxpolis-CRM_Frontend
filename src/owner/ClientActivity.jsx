@@ -20,7 +20,8 @@ export default function ClientActivity({ head, onGo }) {
       {head()}
       <Kpis items={[{ l: 'Active clients', v: d.clients }, { l: 'Actions', v: d.total }, ...key.slice(0, 6).map(k => ({ l: d.labels[k], v: d.counts[k] }))]} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <input className="inp" style={{ maxWidth: 240 }} placeholder="Search a client or lead ID" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} />
+        <input className="inp" style={{ maxWidth: 240 }} placeholder="Search name, lead ID, file no or email" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} />
+        {f.q.trim() && <span className="muted" style={{ fontSize: 12 }}>Searching the last 12 months</span>}
         <select className="inp" style={{ width: 'auto' }} aria-label="Period" value={f.days} onChange={e => setF({ ...f, days: +e.target.value })}>{DAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select className="inp" style={{ width: 'auto' }} aria-label="Action" value={f.event} onChange={e => setF({ ...f, event: e.target.value })}><option value="">All actions</option>{Object.entries(d.labels).map(([k, l]) => <option key={k} value={k}>{l} ({d.counts[k]})</option>)}</select>
       </div>
