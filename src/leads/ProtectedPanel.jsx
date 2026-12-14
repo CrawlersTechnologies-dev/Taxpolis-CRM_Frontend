@@ -5,7 +5,7 @@ import { Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 const SHOW_SECONDS = 20
 const VIA = ['Phone call', 'Email', 'WhatsApp', 'Client portal', 'In person']
 const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming']
-const LABEL = { ssn: 'SSN / ITIN', bank_routing: 'Bank routing number', bank_account: 'Bank account number', pay_routing: 'Tax payment routing number', pay_account: 'Tax payment account number', family_ssn: 'SSN / ITIN' }
+const LABEL = { ssn: 'SSN / ITIN', bank_routing: 'Bank routing number', bank_account: 'Bank account number', pay_routing: 'Tax payment routing number', pay_account: 'Tax payment account number' }
 const fdate = d => { const [y, m, day] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }
 const today = () => new Date().toISOString().slice(0, 10)
 const money = v => v == null || v === '' ? '' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 })
@@ -44,7 +44,7 @@ export default function ProtectedPanel({ leadId }) {
         {onFile && info.can_reveal && (shown?.field === field
           ? <button className="btn xs" onClick={hide}>Hide</button>
           : <button className="btn xs soft" onClick={() => setDialog({ reveal: field })}><Icon name="eye" />Reveal</button>)}
-        {onFile && info.can_edit && !field.startsWith('family_ssn') && <button className="btn xs ghost" onClick={() => setDialog({ clear: field })}>Remove</button>}
+        {onFile && info.can_edit && <button className="btn xs ghost" onClick={() => setDialog({ clear: field })}>Remove</button>}
       </span>
     </div>
   )
@@ -76,17 +76,6 @@ export default function ProtectedPanel({ leadId }) {
               {row('pay_account', LABEL.pay_account, info.pay.masked, info.pay.on_file)}
               {info.pay.routing_on_file && row('pay_routing', LABEL.pay_routing, '•••••••••', true)}</>)}
         </> : <div className="muted" style={{ fontSize: 12.5 }}>None added. Add it when the client owes the IRS.</div>}
-        <div className="hr" style={{ margin: '10px 0' }} />
-        <div className="row sb"><b>Spouse &amp; dependents</b>{info.can_edit && <span className="btns">
-          {!info.family.some(m => m.kind === 'spouse') && <button className="btn xs" onClick={() => setDialog({ member: { kind: 'spouse' } })}>Add spouse</button>}
-          <button className="btn xs" onClick={() => setDialog({ member: { kind: 'dependent' } })}>Add dependent</button></span>}</div>
-        {info.family.length ? info.family.map(m => (
-          <div key={m.id} style={{ padding: '4px 0', borderTop: '1px solid var(--line)' }}>
-            <div className="row sb"><span><b>{m.name}</b> <span className="muted" style={{ fontSize: 12 }}>· {m.kind === 'spouse' ? 'Spouse' : m.relation || 'Dependent'}{m.dob ? ' · born ' + fdate(m.dob) : m.dob_on_file ? ' · date of birth on file' : ''}</span></span>
-              {info.can_edit && <span className="btns"><button className="btn xs ghost" onClick={() => setDialog({ member: m })}>Edit</button><button className="btn xs ghost" onClick={() => setDialog({ dropMember: m })}>Remove</button></span>}</div>
-            {row('family_ssn:' + m.id, LABEL.family_ssn, m.ssn.masked, m.ssn.on_file)}
-          </div>
-        )) : <div className="muted" style={{ fontSize: 12.5 }}>None added.</div>}
         <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
           {info.can_reveal ? 'Every full view is saved in the audit log with your name and reason.' : 'Your role sees only the last 4 digits.'}
           {info.updated_at && <> · Updated {ago(info.updated_at)}</>}
@@ -125,9 +114,8 @@ export default function ProtectedPanel({ leadId }) {
         </Modal>
       )}
       {dialog?.reveal && (
-        <Modal title={'Reveal ' + LABEL[dialog.reveal.split(':')[0]]} submit="Reveal" onClose={() => setDialog(null)} onSubmit={async v => {
-          const [field, member] = dialog.reveal.split(':')
-          const r = await apiPost(`/api/leads/${leadId}/protected/reveal`, { field, member: member ? Number(member) : undefined, reason: v.reason })
+        <Modal title={'Reveal ' + LABEL[dialog.reveal]} submit="Reveal" onClose={() => setDialog(null)} onSubmit={async v => {
+          const r = await apiPost(`/api/leads/${leadId}/protected/reveal`, { field: dialog.reveal, reason: v.reason })
           show(dialog.reveal, r.value)
         }}>
           <Field label="Why do you need to see it? *"><input className="inp" name="reason" autoFocus placeholder="e.g. Checking the W-2 against the return" autoComplete="off" /></Field>
@@ -157,31 +145,6 @@ export default function ProtectedPanel({ leadId }) {
       )}
       {dialog?.pay && (
         <PayModal info={info} onClose={() => setDialog(null)} onSave={async data => { setInfo(await apiPut(`/api/leads/${leadId}/protected`, data)); hide(); toast('Tax payment saved · stored encrypted', 'lock') }} />
-      )}
-      {dialog?.member && (
-        <Modal title={(dialog.member.id ? 'Edit ' : 'Add ') + (dialog.member.kind === 'spouse' ? 'spouse' : 'dependent')} submit="Save" onClose={() => setDialog(null)} onSubmit={async v => {
-          const body = { kind: dialog.member.kind, name: v.name.trim(), relation: (v.relation || '').trim(), dob: v.dob || '' }
-          if (v.ssn?.trim()) body.ssn = v.ssn.trim()
-          if (dialog.member.id) setInfo(await apiPut(`/api/leads/${leadId}/family/${dialog.member.id}`, body))
-          else setInfo(await apiPost(`/api/leads/${leadId}/family`, body))
-          hide()
-          toast('Saved · stored encrypted', 'lock')
-        }}>
-          <Field label="Full name *"><input className="inp" name="name" autoFocus autoComplete="off" defaultValue={dialog.member.name || ''} /></Field>
-          <div className="kv2">
-            {dialog.member.kind === 'dependent' && <Field label="Relation"><input className="inp" name="relation" autoComplete="off" placeholder="Son, daughter, parent…" defaultValue={dialog.member.relation || ''} /></Field>}
-            <Field label="Date of birth"><input className="inp" type="date" name="dob" max={today()} defaultValue={dialog.member.dob ? String(dialog.member.dob).slice(0, 10) : ''} /></Field>
-          </div>
-          <Field label="SSN or ITIN (9 digits)"><input className="inp mono" type="password" name="ssn" autoComplete="off" inputMode="numeric" placeholder={dialog.member.ssn?.on_file ? dialog.member.ssn.masked + ' · leave empty to keep' : '123-45-6789'} /></Field>
-          <Note icon="lock">Stored encrypted. Every full view is logged.</Note>
-        </Modal>
-      )}
-      {dialog?.dropMember && (
-        <Modal title={'Remove ' + dialog.dropMember.name + '?'} submit="Remove" danger onClose={() => setDialog(null)} onSubmit={async () => {
-          setInfo(await apiDelete(`/api/leads/${leadId}/family/${dialog.dropMember.id}`))
-          hide()
-          toast('Removed')
-        }}><div className="fg2">Their details are deleted from the database. The removal is saved in the audit log.</div></Modal>
       )}
       {dialog?.clear && (
         <Modal title={'Remove ' + LABEL[dialog.clear] + '?'} submit="Remove" danger onClose={() => setDialog(null)} onSubmit={async () => {
