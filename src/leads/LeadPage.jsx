@@ -104,6 +104,10 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
   const toProcessBtn = <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process</button>
   const step0 = (() => {
     if (!lead.owner) return ['Assign this lead', 'Pick an agent in the details panel.', null]
+    if (lead.case && !collecting) { // already a case (sent to Process): it is worked from Cases now
+      return ['Now a case · with ' + (['submitted', 'returned'].includes(lead.case.status) ? 'Process' : 'the team'), `${first}'s documents are in. This lead is worked from the case.`,
+        <><button className="btn pri" onClick={() => onGo('case/' + lead.case.id)}><Icon name="file" />View case</button>{can.notify && lead.owner && notifyBtn('')}</>]
+    }
     if (!lead.mine && can.notify) {
       return [`Assigned to ${lead.owner.name}`, `Coordinate here: add a remark, ${can.call ? 'call or ' : ''}email ${first}, or notify the agent.`,
         <>{notifyBtn('pri')}{can.call && callBtn('Call', '')}</>]
@@ -120,14 +124,14 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
     if (lead.status === 'dnc') return ['Do not contact', 'This lead asked not to be contacted. Calls and messages are blocked.', null]
     if (lead.status === 'client') return [`${first} is a client`, 'Their case moves them on from here.', null]
     if (['not_interested', 'wrong'].includes(lead.status)) {
-      return [`Lead closed · ${lead.status_label}`, 'You can still call again or share a document link if they change their mind.', <>{callBtn('Call again', '')}{linkBtn()}</>]
+      return [`Lead closed · ${lead.status_label}`, 'You can still call again or share a document link if they change their mind.', <>{can.call && callBtn('Call again', '')}{can.link && linkBtn()}</>]
     }
     if (lead.status === 'interested') {
       return [`${first} is interested`, `Generate the document link, or if ${first} already sent documents on WhatsApp or email, send the case straight to Process.`,
-        <>{linkBtn('pri')}<button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process team</button></>]
+        <>{can.link && linkBtn('pri')}{can.to_process && <button className="btn" onClick={sendToProcess}><Icon name="send" />Send to Process team</button>}</>]
     }
-    if (lead.status === 'callback') return [`Call ${first} back ${lead.callback_at ? inT(lead.callback_at) : ''}`, 'They asked for a callback.', <>{callBtn('Call now')}{linkBtn()}</>]
-    return [`Call ${first}`, contacted ? 'No answer last time. Try again.' : 'Introduce Taxpolis and ask about their ' + taxYear() + ' filing.', <>{callBtn('Call now')}{linkBtn()}</>]
+    if (lead.status === 'callback') return [`Call ${first} back ${lead.callback_at ? inT(lead.callback_at) : ''}`, 'They asked for a callback.', <>{can.call && callBtn('Call now')}{can.link && linkBtn()}</>]
+    return [`Call ${first}`, contacted ? 'No answer last time. Try again.' : 'Introduce Taxpolis and ask about their ' + taxYear() + ' filing.', <>{can.call && callBtn('Call now')}{can.link && linkBtn()}</>]
   })()
   const sendsAlready = lead.status === 'interested'
   const next = [step0[0], step0[1], <>{step0[2]}{can.to_process && !sendsAlready && lead.status !== 'client' && toProcessBtn}</>]
