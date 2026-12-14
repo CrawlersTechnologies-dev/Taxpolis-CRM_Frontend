@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
+import { useOutsideHours } from '../leads/OutsideHours.jsx'
 import { FilterBar } from '../parts'
 import { EstTable } from '../cases/Estimate.jsx'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
@@ -17,6 +18,7 @@ export default function BillingDialer({ head, onGo }) {
   const [filter, setFilter] = useState('all')
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
+  const hours = useOutsideHours()
   const [sel, setSel] = useState(null)
   const [logging, setLogging] = useState(null)
   const [done, setDone] = useState([])
@@ -33,6 +35,7 @@ export default function BillingDialer({ head, onGo }) {
   return (
     <>
       {head()}
+      {hours.modal}
       <FilterBar value={filter} onValue={f => { setFilter(f); setSel(null) }} chips={SETS.map(([f, l]) => [f, l, d.counts[f]])}>
         <label className="row gap4" style={{ fontSize: 12.5 }}><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Auto-call next: after I save a call, open the next call</label>
       </FilterBar>
@@ -77,8 +80,8 @@ export default function BillingDialer({ head, onGo }) {
               )}
               {k.last_call && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>Last call: {k.last_call.outcome} · {ago(k.last_call.at)} · {k.last_call.by}{k.last_call.notes ? ' · ' + k.last_call.notes : ''}</div>}
               <div className="btns" style={{ marginTop: 16 }}>
-                {canDial(k.phone) ? <a className="btn pri" href={telHref(k.phone)}><Icon name="phone" />{canDial(k.alt_phone) ? 'Call main' : 'Call now'}</a> : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
-                {canDial(k.alt_phone) && <a className="btn" href={telHref(k.alt_phone)}><Icon name="phone" />Call alternate</a>}
+                {canDial(k.phone) ? <a className="btn pri" {...hours.linkProps(k, telHref(k.phone))}><Icon name="phone" />{canDial(k.alt_phone) ? 'Call main' : 'Call now'}</a> : <button className="btn pri" disabled title="This number is hidden for your team"><Icon name="phone" />Call now</button>}
+                {canDial(k.alt_phone) && <a className="btn" {...hours.linkProps(k, telHref(k.alt_phone))}><Icon name="phone" />Call alternate</a>}
                 <button className="btn" onClick={() => { setSel(k.case_id); setLogging(k) }}>Log the call</button>
                 <button className="btn ghost" onClick={() => setDone(x => [...x, k.case_id])}>Skip</button>
                 <button className="btn ghost" onClick={() => onGo('case/' + k.case_id)}>Open case</button>
