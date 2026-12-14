@@ -109,7 +109,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
   const step0 = (() => {
     if (!lead.owner) return ['Assign this lead', 'Pick an agent in the details panel.', null]
     if (lead.case && !collecting) { // already a case (sent to Process): it is worked from Cases now
-      return ['Now a case · with ' + (['submitted', 'returned'].includes(lead.case.status) ? 'Process' : 'the team'), `${first}'s documents are in. This lead is worked from the case.`,
+      return ['Now a case · with ' + ({ submitted: 'Process', returned: 'the agent', resubmission: 'Process', cpa_review: 'the CPA', in_progress: 'the CPA', verified: 'the CPA', billing: 'Billing', invoiced: 'Billing', paid: 'Billing', esign: 'Support', filed: 'Support', closed: 'Support' }[lead.case.status] || 'the team'), `${first}'s documents are in. This lead is worked from the case.`,
         <><button className="btn pri" onClick={() => onGo('case/' + lead.case.id)}><Icon name="file" />View case</button>{can.notify && lead.owner && notifyBtn('')}</>]
     }
     if (!lead.mine && can.notify) {
