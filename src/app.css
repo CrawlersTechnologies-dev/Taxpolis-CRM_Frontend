@@ -11,3 +11,4 @@ img.qr { object-fit: contain; }
 
 /* A closed menu that sticks out to the right (long email addresses) must never make the whole page scroll sideways. */
 html, body { overflow-x: clip; }
+.fno{color:var(--brand-ink)}

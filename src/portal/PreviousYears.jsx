@@ -42,7 +42,7 @@ export default function PreviousYears({ head }) {
         <div className="stack">
           <Panel title={`Tax year ${sel.year}`} right={<Pill tone="green">Filed</Pill>}>
             <div className="kv">
-              <div className="row sb"><span className="muted">File number</span><span className="mono">{sel.file_no}</span></div>
+              <div className="row sb"><span className="muted">File number</span><span className="mono fno">{sel.file_no}</span></div>
               <div className="row sb"><span className="muted">Return</span><span>{sel.return_type}</span></div>
               {sel.filed && <div className="row sb"><span className="muted">Filed</span><span>{fD(sel.filed)}</span></div>}
               {sel.refund && <div className="row sb"><span className="muted">Result</span><span>{REFUND[sel.refund] || sel.refund}</span></div>}
@@ -55,7 +55,7 @@ export default function PreviousYears({ head }) {
           <Panel title="All years">
             {d.years.map(y => (
               <div key={y.file_no} className="row sb" style={{ padding: '9px 0', borderBottom: '1px solid var(--line)', fontSize: 13, cursor: 'pointer' }} onClick={() => setPick(y.file_no)}>
-                <span><b>{y.year}</b> · <span className="mono" style={{ fontSize: 12 }}>{y.file_no}</span><div className="muted" style={{ fontSize: 12 }}>{y.filed ? 'Filed ' + fD(y.filed) : 'Filed'}</div></span>
+                <span><b>{y.year}</b> · <span className="mono fno" style={{ fontSize: 12 }}>{y.file_no}</span><div className="muted" style={{ fontSize: 12 }}>{y.filed ? 'Filed ' + fD(y.filed) : 'Filed'}</div></span>
                 {y.file_no === sel.file_no && <Pill tone="blue">Showing</Pill>}
               </div>
             ))}

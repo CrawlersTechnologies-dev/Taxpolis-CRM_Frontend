@@ -54,7 +54,7 @@ export default function BillingDialer({ head, onGo }) {
         </div>
         <div>
           {k ? (
-            <Panel title={k.name} right={<span className="mono muted" style={{ fontSize: 12 }}>{k.file_no || k.case_id}</span>}>
+            <Panel title={k.name} right={<span className="mono fno" style={{ fontSize: 12 }}>{k.file_no || k.case_id}</span>}>
               <div className="row sb" style={{ marginBottom: 12 }}>
                 <div>
                   <div className="mono nocopy" style={{ fontSize: 15 }}>{k.phone}</div>

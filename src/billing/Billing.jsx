@@ -34,7 +34,7 @@ export default function Billing({ head, me, onGo }) {
       <div className="stack">
         <DataTable title="Estimates from CPA" sub={`${leads.length} client${leads.length === 1 ? '' : 's'}${leads.filter(needsSend).length ? ` · ${leads.filter(needsSend).length} new or revised, send it` : ''} · send each estimate to the client, discuss it, then send the payment link`} rows={leads} onRow={k => onGo('case/' + k.id)}
           empty="Estimates from the CPA appear here." cols={[
-            { h: 'Case', cell: k => (k.fileNo ? <><span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span><div className="mono muted" style={{ fontSize: 11 }}>{k.leadId}</div></> : <span className="mono muted">{k.leadId}</span>) },
+            { h: 'Case', cell: k => (k.fileNo ? <><span className="mono b fno" style={{ fontSize: 12.5 }}>{k.fileNo}</span><div className="mono muted" style={{ fontSize: 11 }}>{k.leadId}</div></> : <span className="mono muted">{k.leadId}</span>) },
             { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
             { h: 'Mobile number', cell: k => (digits(k.phone).length >= 10
               ? <a className="mono nocopy" href={'tel:' + (digits(k.phone).length === 10 ? '+1' : '+') + digits(k.phone)} onClick={e => e.stopPropagation()}>{pretty(k.phone)}</a>

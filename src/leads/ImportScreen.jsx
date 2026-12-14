@@ -60,6 +60,19 @@ export default function ImportScreen({ head, onGo }) {
     }
   }
 
+  async function downloadTemplate() {
+    try {
+      const blob = await apiBlob('/api/leads/import/sample?type=template')
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'taxpolis_leads_template.xlsx'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch {
+      toast('Couldn’t download the demo Excel', 'alert')
+    }
+  }
+
   async function runImport() {
     setBusy(true)
     const body = new FormData()
@@ -89,12 +102,14 @@ export default function ImportScreen({ head, onGo }) {
           onDrop={e => { e.preventDefault(); setOver(false); check(e.dataTransfer.files[0]) }}>
           <Icon name="upload" style={{ width: 26, height: 26 }} />
           <div className="b" style={{ marginTop: 8, fontSize: 15 }}>{busy ? 'Checking the file…' : 'Drop an Excel or CSV file here or click to choose'}</div>
-          <div style={{ fontSize: '12.5px', marginTop: 4 }}>Columns: name, mobile, email, alternate mobile, alternate email, visa, state</div>
-          <div style={{ fontSize: '12.5px', marginTop: 2 }}>Optional column <b>Lead ID</b> (like TP-1001): your own ID is used as given; leave it empty and the CRM makes one.</div>
+          <div style={{ fontSize: '12.5px', marginTop: 4 }}>Columns: name, mobile, email, alternate mobile, alternate email, visa, state, <b>source</b></div>
+          <div style={{ fontSize: '12.5px', marginTop: 2 }}>The <b>source</b> (Meta Ads, Referral, Google Ads…) sets each lead’s category and its ID (MT-1000, REF-1000…). No source means CSV import (IMP-…).</div>
+          <div style={{ fontSize: '12.5px', marginTop: 2 }}>Optional column <b>Lead ID</b>: your own ID is used as given, and its letters (like WB-2001) pick the source. Leave it empty and the CRM makes one.</div>
           <input ref={input} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={e => { check(e.target.files[0]); e.target.value = '' }} />
         </label>
         <div style={{ textAlign: 'center', marginTop: 14 }}>
-          <button className="btn soft" disabled={busy} onClick={useSample}>Use a sample file</button>
+          <button className="btn pri" disabled={busy} onClick={downloadTemplate}><Icon name="file" />Download demo Excel (fill it and upload)</button>{' '}
+          <button className="btn soft" disabled={busy} onClick={useSample}>Try the sample file</button>
         </div>
       </>
     )
@@ -115,11 +130,12 @@ export default function ImportScreen({ head, onGo }) {
       <div className="grid g21">
         <Panel title="Preview" flush>
           <div className="tw"><table className="t">
-            <thead><tr><th>Lead ID</th><th>Name</th><th>Phone</th><th>Visa</th><th>State</th><th>Result</th></tr></thead>
+            <thead><tr><th>Lead ID</th><th>Source</th><th>Name</th><th>Phone</th><th>Visa</th><th>State</th><th>Result</th></tr></thead>
             <tbody>
               {rows.map(r => (
                 <tr key={r.row}>
-                  <td>{r.lead_id ? <span className="mono">{r.lead_id}</span> : <span className="muted">auto</span>}</td>
+                  <td>{r.lead_id ? <span className="mono">{r.lead_id}</span> : <span className="muted">auto · {r.prefix}</span>}</td>
+                  <td>{r.source || <span className="muted">—</span>}</td>
                   <td><span className="nm">{r.name || <span className="muted">(no name)</span>}</span></td>
                   <td><span className="mono">{r.phone}</span></td>
                   <td>{r.visa || r.visa_raw}</td>

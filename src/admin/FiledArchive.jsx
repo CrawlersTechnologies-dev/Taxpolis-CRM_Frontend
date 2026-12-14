@@ -51,7 +51,7 @@ export default function FiledArchive({ head }) {
         <select className="inp" style={{ height: 36, width: 'auto' }} aria-label="CPA firm" value={firm} onChange={e => setFirm(e.target.value)}><option value="">All CPA firms</option>{d.firms.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
       </div>
       <DataTable dense rows={rows} empty="No archived files yet" cols={[
-        { h: 'File no', cell: r => <><span className="mono b" style={{ fontSize: 12.5 }}>{r.file_no}</span><div className="mono muted" style={{ fontSize: 11 }}>{r.lead_id}</div></> },
+        { h: 'File no', cell: r => <><span className="mono b fno" style={{ fontSize: 12.5 }}>{r.file_no}</span><div className="mono muted" style={{ fontSize: 11 }}>{r.lead_id}</div></> },
         { h: 'Client', cell: r => <span className="nm">{r.name}</span> },
         { h: 'Filing', cell: r => <span className="fl-chip">{r.ret}</span> },
         { h: 'CPA firm', cell: r => r.cpa_firm || '—' },

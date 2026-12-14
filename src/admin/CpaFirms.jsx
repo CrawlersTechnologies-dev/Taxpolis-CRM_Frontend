@@ -22,7 +22,7 @@ export default function CpaFirms({ head }) {
       <DataTable sub="The default firm numbers files when Process receives them. If Process assigns a CPA from another firm, the number moves to that firm’s series." rows={d.firms} empty="No firms yet" cols={[
         { h: 'Firm', cell: f => <span className="nm">{f.name}</span> },
         { h: 'Prefix', cell: f => <b className="mono">{f.prefix}</b> },
-        { h: 'Next file no', cell: f => <span className="mono">{f.next_file_no}</span> },
+        { h: 'Next file no', cell: f => <span className="mono fno">{f.next_file_no}</span> },
         { h: 'CPAs', cell: f => (f.cpas.length ? f.cpas.map(c => c.name).join(', ') : <span className="muted">None</span>) },
         { h: 'Active files', cell: f => <span className="num">{f.active}</span> },
         { h: 'Default', cell: f => (f.default ? <Pill tone="blue">Default</Pill> : <button className="btn xs ghost" onClick={() => makeDefault(f)}>Make default</button>) },

@@ -47,7 +47,7 @@ export default function CpaMove({ head }) {
       </div>
       <DataTable dense rows={K} empty="No open files" sub={K.length ? `${ids.length} of ${K.length} selected` : undefined} cols={[
         { h: <input type="checkbox" className="chk" aria-label="Select all" checked={ids.length === K.length && K.length > 0} onChange={e => setPicked(e.target.checked ? null : [])} />, cell: k => <input type="checkbox" className="chk" aria-label={'Select ' + k.id} checked={tick(k.id)} onChange={e => setPicked(p => { const cur = p || K.map(x => x.id); return e.target.checked ? [...cur, k.id] : cur.filter(x => x !== k.id) })} /> },
-        { h: 'File no', cell: k => <span className="mono b" style={{ fontSize: 12.5 }}>{k.file_no}</span> },
+        { h: 'File no', cell: k => <span className="mono b fno" style={{ fontSize: 12.5 }}>{k.file_no}</span> },
         { h: 'Client', cell: k => <span className="nm">{k.name}</span> },
         { h: 'Filing', cell: k => <span className="fl-chip">REG-{k.tax_year}</span> },
         { h: 'Stage', cell: k => <Pill tone="blue">{k.status_label}</Pill> },

@@ -13,7 +13,7 @@ export function CpaHomePanel({ me, onGo }) {
     <Panel title="Leads to estimate" right={<button className="btn xs ghost" onClick={() => onGo('cpaleads')}>All my leads →</button>}>
       <DataTable rows={rows} onRow={k => onGo('case/' + k.id)} empty="No estimates waiting. New ones appear here when Process forwards a file to you." cols={[
         { h: 'Lead ID', cell: k => <span className="mono muted" style={{ fontSize: 12 }}>{k.leadId}</span> },
-        { h: 'Case ID', cell: k => <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo || k.id}</span> },
+        { h: 'Case ID', cell: k => <span className="mono b fno" style={{ fontSize: 12.5 }}>{k.fileNo || k.id}</span> },
         { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
         { h: 'Return', cell: k => k.ret },
         { h: 'Documents', cell: k => <span className="num">{docsOk(k)}/{k.docs.length}</span> },

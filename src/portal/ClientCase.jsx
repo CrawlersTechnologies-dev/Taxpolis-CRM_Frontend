@@ -81,7 +81,7 @@ export default function ClientCase({ head, onGo }) {
           {d.cases.map((c, i) => (
             <button key={c.id} type="button" role="tab" aria-selected={i === pick} className={'chip' + (i === pick ? ' on' : '')} onClick={() => setPick(i)}>
               {c.needs_action && i !== pick && <span title="Needs your action" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--bad, #d92d20)', display: 'inline-block', marginRight: 6 }} />}
-              Tax Year {c.tax_year} · <span className="mono">{c.file_no || c.id}</span>
+              Tax Year {c.tax_year} · <span className="mono fno">{c.file_no || c.id}</span>
             </button>
           ))}
         </div>
