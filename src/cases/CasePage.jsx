@@ -14,6 +14,7 @@ import { CaseAlt } from '../leads/AltContact.jsx'
 import FileInfoPanel from './FileInfo.jsx'
 import ProtectedPanel from '../leads/ProtectedPanel.jsx'
 import OwnerTools from './OwnerTools.jsx'
+import ChangeCpa, { canChangeCpa } from './ChangeCpa.jsx'
 import DuesPanel from './DuesPanel.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
@@ -197,8 +198,8 @@ export default function CasePage({ head, me, onGo, id }) {
               {(k.quote?.feeMin != null || k.quote?.feeMax != null) && <div className="row sb"><span className="muted">Fee range</span><b className="num" title="The CPA’s range for discounts. Never go below the minimum.">{rangeText(k.quote.feeMin, k.quote.feeMax)}</b></div>}
               <FileInfoPanel k={k} onGo={onGo} onChanged={r => update(k.id, x => ({ ...x, fileTypes: r.file_types, oldFileNos: r.old_file_nos, fileNo: r.file_no || x.fileNo }))} />
               <div className="row sb"><span className="muted">Agent</span><span>{staffName(k.agent)}</span></div>
-              {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}</span></div>}
-              {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}</span></div>}
+              {k.reviewCpa && <div className="row sb"><span className="muted">Quoting CPA</span><span>{staffName(k.reviewCpa)}{k.status === 'cpa_review' && canChangeCpa(me, k) && <> <a className="lnk" style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 400 }} onClick={() => setDialog({ cpa: true })}>Change</a></>}</span></div>}
+              {k.execCpa && <div className="row sb"><span className="muted">Filing CPA</span><span>{staffName(k.execCpa)}{k.status !== 'cpa_review' && canChangeCpa(me, k) && <> <a className="lnk" style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 400 }} onClick={() => setDialog({ cpa: true })}>Change</a></>}</span></div>}
             </div>
           </Panel>
           {!['hr', 'client'].includes(me.role) && k.leadId && <ProtectedPanel leadId={k.leadId} />}
@@ -228,6 +229,7 @@ export default function CasePage({ head, me, onGo, id }) {
         </div>
       </div>
       {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run({ api: () => apiPost(`/api/cases/${k.id}/docs/${dialog.flag.id}/review`, { ok: false, remark: r }), fn: x => flow.reviewDoc(x, dialog.flag.id, false, r) }, dialog.flag.name + ' flagged')} />}
+      {dialog?.cpa && <ChangeCpa k={k} onClose={() => setDialog(null)} onDone={() => { setDialog(null); window.location.reload() }} />}
       {dialog?.view && <ViewDoc doc={dialog.view} k={k} onClose={() => setDialog(null)} />}
       {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run({ api: () => apiPost(`/api/cases/${k.id}/docs`, { name: n }), fn: x => flow.addDoc(x, n, by) }, n + ' added · client notified')} />}
       {dialog?.pay && <RecordPayment k={k} onClose={() => setDialog(null)} onPay={(a, m) => run({ api: () => apiPost(`/api/cases/${k.id}/payments`, { amount: a, method: m }), fn: x => flow.pay(x, a, m, by) }, 'Payment recorded').then(() => { if (me.role === 'billing' || me.role === 'owner') setAskDues(true) })} />}
