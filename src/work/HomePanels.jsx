@@ -12,7 +12,7 @@ export function CpaHomePanel({ me, onGo }) {
   return (
     <Panel title="Leads to estimate" right={<button className="btn xs ghost" onClick={() => onGo('cpaleads')}>All my leads →</button>}>
       <DataTable rows={rows} onRow={k => onGo('case/' + k.id)} empty="No estimates waiting. New ones appear here when Process forwards a file to you." cols={[
-        { h: 'Lead ID', cell: k => <span className="mono muted" style={{ fontSize: 12 }}>{k.leadId}</span> },
+        { h: 'Lead ID', cell: k => <span className="lid nolab" style={{ fontSize: 12 }}>{k.leadId}</span> },
         { h: 'Case ID', cell: k => <span className="mono b fno" style={{ fontSize: 12.5 }}>{k.fileNo || k.id}</span> },
         { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
         { h: 'Return', cell: k => k.ret },
@@ -34,7 +34,7 @@ export function ProcessHomePanel({ me, onGo }) {
   return (
     <Panel title="Leads" right={<button className="btn xs ghost" onClick={() => onGo('leads')}>All leads →</button>}>
       <DataTable rows={rows} onRow={k => onGo('case/' + k.id)} empty="Nothing waiting. Files agents move to Process appear here." cols={[
-        { h: 'Lead', cell: k => <><span className="nm">{k.clientName}</span><div className="mono muted" style={{ fontSize: 11.5 }}>{k.leadId}</div></> },
+        { h: 'Lead', cell: k => <><span className="nm">{k.clientName}</span><div className="lid" style={{ fontSize: 11.5 }}>{k.leadId}</div></> },
         { h: 'Agent', cell: k => k.agent || <span className="muted">—</span> },
         { h: 'Status', cell: k => <StPill k={k} /> },
         { h: 'Documents', cell: k => <span className="num">{docsOk(k)}/{k.docs.length}</span> },

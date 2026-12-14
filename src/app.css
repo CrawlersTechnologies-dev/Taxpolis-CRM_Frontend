@@ -12,3 +12,9 @@ img.qr { object-fit: contain; }
 /* A closed menu that sticks out to the right (long email addresses) must never make the whole page scroll sideways. */
 html, body { overflow-x: clip; }
 .fno{color:var(--brand-ink)}
+.lid{font-family:var(--font-mono);color:var(--fg)}
+.lid:not(.nolab)::before{content:'Lead ID ';font-family:var(--font-ui);font-size:.9em;opacity:.65}
+.fno.fl::before{content:'File no ';font-family:var(--font-ui);font-size:.85em;font-weight:500;opacity:.7}
+.fno-tag{font-size:.5em;font-weight:600;margin-left:10px;vertical-align:middle;letter-spacing:0}
+.fno-tag small{font-weight:500;opacity:.7;margin-right:4px;font-size:1em}
+

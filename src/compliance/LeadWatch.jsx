@@ -33,7 +33,7 @@ export default function LeadWatch({ head }) {
       <div className="grid g21">
         <div className="stack">
           <DataTable title={set.title} rows={data.rows.map(l => ({ ...l, id: l.lead_id }))} empty="No leads in this group" sub={data.total > data.rows.length ? `Showing ${data.rows.length} of ${data.total}` : undefined} cols={[
-            { h: 'Lead', cell: l => <><span className="mono muted" style={{ fontSize: 12 }}>{l.lead_id}</span> <span className="nm">{l.name}</span><div className="muted" style={{ fontSize: 11.5 }}>{l.visa} · {l.state}</div></> },
+            { h: 'Lead', cell: l => <><span className="lid" style={{ fontSize: 12 }}>{l.lead_id}</span> <span className="nm">{l.name}</span><div className="muted" style={{ fontSize: 11.5 }}>{l.visa} · {l.state}</div></> },
             { h: 'Status', cell: l => <Pill tone={(STATUS[l.status] || [])[1]}>{(STATUS[l.status] || [l.status])[0]}</Pill> },
             { h: 'Owner', cell: l => (l.owner ? l.owner.name : <span className="bad">Unassigned</span>) },
             { h: 'Last touch', cell: l => <><span className="bad">{since(l.last_touch_at)} ago</span>{l.status === 'callback' && <div className="muted" style={{ fontSize: 11 }}>call back was due</div>}</> },

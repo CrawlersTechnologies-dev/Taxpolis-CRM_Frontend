@@ -104,7 +104,7 @@ export default function CasePage({ head, me, onGo, id }) {
   const extOk = ['link_shared', 'resubmission'].includes(k.status) && (me.role === 'owner' || me.role === 'caller')
   const billingActs = k.status === 'invoiced' && ['billing', 'owner'].includes(me.role)
   const procAct = k.status === 'submitted' && acts
-  const title = <>{k.clientName}{k.fileNo ? <> · <span className="fno">{k.fileNo}</span></> : ''}<span className="lead-id">{k.leadId}</span></>
+  const title = <>{k.clientName}{k.fileNo ? <span className="fno fno-tag"><small>File no</small>{k.fileNo}</span> : ''}<span className="lead-id">Lead ID {k.leadId}</span>{k.oldFileNos?.length > 0 && <span className="fno fno-tag"><small>Old file no</small>{k.oldFileNos.join(', ')}</span>}</>
   const cur = k.status === 'closed' ? STEPS.length : (ST[k.status]?.step || 2)
 
   return (

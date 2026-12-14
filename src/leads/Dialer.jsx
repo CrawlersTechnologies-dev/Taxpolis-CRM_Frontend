@@ -156,7 +156,7 @@ export default function Dialer({ head, onGo }) {
               <button key={x.lead_id} className={'q-it' + (k && x.lead_id === k.lead_id ? ' on' : '')} style={done.includes(x.lead_id) ? { opacity: 0.55 } : undefined} onClick={() => pick(x.lead_id)}>
                 <Avatar name={x.name} />
                 <div className="grow">
-                  <div className="b" style={{ fontSize: 13 }}>{x.name} <span className="mono muted" style={{ fontSize: 11, fontWeight: 500 }}>{x.lead_id}</span></div>
+                  <div className="b" style={{ fontSize: 13 }}>{x.name} <span className="lid" style={{ fontSize: 11, fontWeight: 500 }}>{x.lead_id}</span></div>
                   <div className="muted" style={{ fontSize: 12 }}>{xi.t} {xi.z} · {x.due ? 'call back is due' : x.status_label}</div>
                 </div>
                 {done.includes(x.lead_id) ? <Pill tone="green">Called</Pill> : x.status === 'callback' ? <Pill tone="amber">Callback</Pill> : x.untouched ? <Pill tone="red">24h+</Pill> : !xi.ok && <Pill>{xi.h < 8 ? 'Before 8 AM' : 'After 9 PM'}</Pill>}

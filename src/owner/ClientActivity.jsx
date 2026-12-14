@@ -32,7 +32,7 @@ export default function ClientActivity({ head, onGo }) {
             <tbody>
               {d.rows.map((r, i) => (
                 <tr key={i} style={{ cursor: 'pointer' }} onClick={() => onGo(r.case_id ? 'case/' + r.case_id : 'lead/' + r.lead_id)}>
-                  <td><span className="nm">{r.name}</span><div className="mono muted" style={{ fontSize: 11 }}>{r.lead_id}</div></td>
+                  <td><span className="nm">{r.name}</span><div className="lid" style={{ fontSize: 11 }}>{r.lead_id}</div></td>
                   <td><Pill tone={r.tone}>{r.label}</Pill></td>
                   <td className="muted">{r.detail || '—'}</td>
                   <td>{r.agent || <span className="muted">—</span>}</td>

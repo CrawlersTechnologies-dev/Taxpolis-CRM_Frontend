@@ -140,7 +140,7 @@ export function TicketDialer({ head, onGo }) {
       {t ? (
         <div className="grid g31" style={{ alignItems: 'start' }}>
           <div className="stack">
-            <Panel title={t.client} right={<span className="mono muted" style={{ fontSize: 12 }}>{t.lead_id}</span>}>
+            <Panel title={t.client} right={<span className="lid" style={{ fontSize: 12 }}>{t.lead_id}</span>}>
               <div className="row sb" style={{ marginBottom: 12 }}>
                 <div><div className="mono nocopy" style={{ fontSize: 15 }}>{t.phone}</div>{t.alt_phone && <div className="mono nocopy muted" style={{ fontSize: 12.5 }}>Alternate {t.alt_phone}</div>}<div><Local t={t} /></div></div>
                 {t.priority === 'Urgent' ? <Pill tone="red">Urgent</Pill> : <Pill tone="amber">Open</Pill>}

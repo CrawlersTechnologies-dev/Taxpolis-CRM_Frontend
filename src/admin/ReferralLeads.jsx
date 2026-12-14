@@ -53,7 +53,7 @@ export default function ReferralLeads({ head, onGo }) {
                   {d.rows.map(r => (
                     <tr key={r.lead_id} style={{ cursor: 'pointer' }} onClick={() => onGo('lead/' + r.lead_id)}>
                       <td onClick={e => e.stopPropagation()}>{r.stage !== 'case' && <input type="checkbox" aria-label={'Select ' + r.name} checked={picked.has(r.lead_id)} onChange={() => toggle(r.lead_id)} />}</td>
-                      <td><span className="nm">{r.name}</span><div className="mono muted" style={{ fontSize: 11 }}>{r.lead_id} · {r.visa}</div></td>
+                      <td><span className="nm">{r.name}</span><div className="lid" style={{ fontSize: 11 }}>{r.lead_id} · {r.visa}</div></td>
                       <td><span className="mono nocopy" style={{ fontSize: 12 }}>{r.phone}</span>{r.alt_phone && <div className="mono muted nocopy" style={{ fontSize: 11 }}>alt {r.alt_phone}</div>}{r.email && <div className="muted" style={{ fontSize: 11.5 }}>{r.email}</div>}</td>
                       <td>{r.referred_by}</td>
                       <td>{r.added_by}<div className="muted" style={{ fontSize: 11.5 }}>{r.added_role}</div></td>

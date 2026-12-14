@@ -494,7 +494,7 @@ a[href^="tel:"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:
 @keyframes fxup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:600px){.fx-panel{top:auto;left:0;width:100%;max-height:88vh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;animation-name:fxup}.fx-wrap.out .fx-panel{transform:translateY(30px)}
  .fx-bar .search-in{max-width:none;flex-basis:100%}.fcount{margin-left:auto}}
-.lead-id{font-family:var(--font-mono);font-size:.55em;font-weight:600;color:var(--muted);background:var(--surface);border-radius:6px;padding:2px 7px;vertical-align:middle;letter-spacing:0}
+.lead-id{font-family:var(--font-mono);font-size:.55em;font-weight:600;color:var(--fg);background:var(--surface);border-radius:6px;padding:2px 7px;vertical-align:middle;letter-spacing:0}
 @media (max-width:1180px){
   .g121{grid-template-columns:minmax(0,1fr)}
   .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
