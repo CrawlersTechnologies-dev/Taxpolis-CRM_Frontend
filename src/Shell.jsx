@@ -79,6 +79,7 @@ const DocFields = lazy(() => import('./admin/DocFields.jsx'))
 const Visibility = lazy(() => import('./admin/Visibility.jsx'))
 const IrsDues = lazy(() => import('./support/IrsDues.jsx'))
 const NewSignups = lazy(() => import('./admin/NewSignups.jsx'))
+const ClientLogins = lazy(() => import('./admin/ClientLogins.jsx'))
 const ClientActivity = lazy(() => import('./owner/ClientActivity.jsx'))
 const ClientInbox = lazy(() => import('./portal/ClientInbox.jsx'))
 const ClientReferrals = lazy(() => import('./portal/ClientReferrals.jsx'))
@@ -465,6 +466,7 @@ const BUILT = {
   lbcpa: Leaderboard,
   lbsup: Leaderboard,
   cact: ClientActivity,
+  clogins: ClientLogins,
   hremp: Employees,
   hrme: MyAttendance,
   hrbreak: Breaks,
