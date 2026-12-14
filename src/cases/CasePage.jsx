@@ -15,6 +15,7 @@ import FileInfoPanel from './FileInfo.jsx'
 import ProtectedPanel from '../leads/ProtectedPanel.jsx'
 import OwnerTools from './OwnerTools.jsx'
 import ChangeCpa, { canChangeCpa } from './ChangeCpa.jsx'
+import TakeDetails from '../leads/TakeDetails.jsx'
 import DuesPanel from './DuesPanel.jsx'
 import ActivityPanel from './ActivityPanel.jsx'
 import RaiseTicket from '../inhouse/RaiseTicket.jsx'
@@ -206,6 +207,7 @@ export default function CasePage({ head, me, onGo, id }) {
           {me.role === 'owner' && <OwnerTools k={k} onChanged={() => window.location.reload()} />}
           {me.role !== 'compliance' && <ActivityPanel path={`/api/cases/${k.id}/activity`} />}
           {!['compliance', 'hr'].includes(me.role) && <CaseTickets kind="case" refId={k.id} onGo={onGo} />}
+          {['billing', 'support'].includes(me.role) && k.status !== 'closed' && <button className="btn" onClick={() => setDialog({ details: true })}><Icon name="file" />Take details (family numbers, addresses)</button>}
           {!['compliance', 'hr', 'client'].includes(me.role) && <button className="btn" onClick={() => apiGet('/api/inhouse/meta').then(m => setRaise(m), e => toast(e.message, 'alert'))}>Raise ticket to another team</button>}
           {ssnAsk && (
             <Modal title="No SSN on file" submit="Go ahead anyway" danger onClose={() => setSsnAsk(null)} onSubmit={async v => {
@@ -229,6 +231,7 @@ export default function CasePage({ head, me, onGo, id }) {
         </div>
       </div>
       {dialog?.flag && <FlagDoc doc={dialog.flag} onClose={() => setDialog(null)} onFlag={r => run({ api: () => apiPost(`/api/cases/${k.id}/docs/${dialog.flag.id}/review`, { ok: false, remark: r }), fn: x => flow.reviewDoc(x, dialog.flag.id, false, r) }, dialog.flag.name + ' flagged')} />}
+      {dialog?.details && <TakeDetails lead={{ name: k.clientName, case: { id: k.id } }} onClose={() => setDialog(null)} onChanged={() => window.dispatchEvent(new Event('tx:changed'))} />}
       {dialog?.cpa && <ChangeCpa k={k} onClose={() => setDialog(null)} onDone={() => { setDialog(null); window.location.reload() }} />}
       {dialog?.view && <ViewDoc doc={dialog.view} k={k} onClose={() => setDialog(null)} />}
       {dialog?.addDoc && <AddDoc k={k} onClose={() => setDialog(null)} onAdd={n => run({ api: () => apiPost(`/api/cases/${k.id}/docs`, { name: n }), fn: x => flow.addDoc(x, n, by) }, n + ' added · client notified')} />}

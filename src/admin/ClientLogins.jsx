@@ -73,19 +73,22 @@ export default function ClientLogins({ head }) {
       {tab === 'upload' && (
         <Panel title="Upload existing clients" sub="One row per client. Matched by file number (current or old), then email, then mobile. A match only fills blanks and adds file numbers; nothing is overwritten.">
           <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
-            Columns: Name, Mobile, Email, Alternate mobile, Alternate email, File no, Old file no (several separated by commas), Tax year, Visa, State. A new client gets a closed file for that tax year, so the portal and returning-client checks know them.
+            Use your own sheet as it is: Excel with several tabs (files, billing, filing) or CSV. Columns it understands: Lead ID, Name, Mobile / Contact, Email / Mail, Old file no, File no (or New file no), Filing type (like REG-2025), Staff.
+            File numbers in brackets like (TP-0984) are fine. The same client on many rows, or on several tabs, becomes one client: the newest file number is current and the others become old file numbers.
+            Mobile and email can stay blank and be filled in later; upload again and the blanks are filled. A new client gets a closed file for that tax year, so the portal and returning-client checks know them.
           </div>
           <button className="btn" onClick={sample}><Icon name="file" />Download sample sheet</button>{' '}
           <button className="btn pri" disabled={busy} onClick={() => input.current.click()}><Icon name="upload" />Choose Excel or CSV</button>
           <input ref={input} type="file" accept=".xlsx,.csv" hidden onChange={e => { choose(e.target.files[0]); e.target.value = '' }} />
           {prev && <>
             <div style={{ margin: '14px 0 8px' }}>
-              <b>{prev.file_name}</b> · {prev.counts.rows} rows: {prev.counts.new} new, {prev.counts.update} to update, {prev.counts.conflict} held, {prev.counts.duplicate} repeated, {prev.counts.invalid} with problems
+              <b>{prev.file_name}</b> · {prev.counts.rows} clients: {prev.counts.new} new, {prev.counts.update} to update, {prev.counts.conflict} held, {prev.counts.duplicate} repeated, {prev.counts.invalid} with problems
             </div>
             <div style={{ maxHeight: 360, overflow: 'auto' }}>
-              <table className="tbl"><thead><tr><th>Row</th><th>Name</th><th>File no</th><th>Email</th><th>Mobile</th><th>What will happen</th></tr></thead><tbody>
+              <table className="tbl"><thead><tr><th>Client</th><th>File no</th><th>Email</th><th>Mobile</th><th>What will happen</th></tr></thead><tbody>
                 {prev.rows.map(r => (
-                  <tr key={r.row}><td>{r.row}</td><td>{r.name}</td><td className="mono fno">{r.file_no}</td><td>{r.email}</td><td>{r.phone}</td>
+                  <tr key={r.row}><td><b>{r.name}</b><div className="muted lid" style={{ fontSize: 12 }}>{r.lead_id}</div><div className="muted" style={{ fontSize: 11 }}>{r.row}</div></td>
+                    <td><span className="mono b fno">{r.file_no}</span>{r.old_nos?.length > 0 && <div className="muted" style={{ fontSize: 12 }}>old: {r.old_nos.join(', ')}</div>}<div className="muted" style={{ fontSize: 11 }}>tax year {r.tax_year}</div></td><td>{r.email}</td><td>{r.phone}</td>
                     <td><Pill tone={RESULT[r.result][1]}>{RESULT[r.result][0]}</Pill> <span className="muted" style={{ fontSize: 12 }}>{r.detail}</span>
                       {r.notes?.map((n, i) => <div key={i} className="muted" style={{ fontSize: 12 }}>{n}</div>)}</td></tr>
                 ))}

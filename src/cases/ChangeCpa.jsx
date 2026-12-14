@@ -5,9 +5,9 @@ import { Field, Modal, toast } from '../ui'
 const STAGES = ['cpa_review', 'billing', 'invoiced', 'paid', 'in_progress', 'esign', 'verified']
 // The CPA a file is with right now (the same rule the Reassign screen uses): the quoting CPA while it is being quoted, the filing CPA after payment.
 export const currentCpaId = k => (k.status === 'cpa_review' ? k.reviewCpaId : (k.execCpaId || k.reviewCpaId))
-export const canChangeCpa = (me, k) => me.role === 'owner' && STAGES.includes(k.status) && !!currentCpaId(k)
+export const canChangeCpa = (me, k) => (me.role === 'owner' || k.canChangeCpa) && STAGES.includes(k.status) && !!currentCpaId(k)  // the Owner, or a role the Owner switched on in Roles & permissions
 
-// Owner: hand this one file to another CPA from the case page. Same server action as Admin → Reassign CPA files (logged on the file, both CPAs told).
+// Owner (or a role the Owner allowed): hand this one file to another CPA from the case page. Same server action as Admin → Reassign CPA files (logged on the file, both CPAs told).
 export default function ChangeCpa({ k, onClose, onDone }) {
   const [d, setD] = useState(null)
   useEffect(() => { apiGet('/api/admin/cpa-files').then(setD, e => { toast(e.message, 'alert'); onClose() }) }, [])
