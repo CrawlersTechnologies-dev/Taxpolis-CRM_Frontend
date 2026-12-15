@@ -88,12 +88,21 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
   const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={generateLink}><Icon name="link" />{linkLabel}</button>
   const notifyBtn = (kind = '') => <button className={'btn ' + kind} onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>
 
+  // Next / previous lead in the list the person came from (the Leads screen saves its order).
+  let queue = []
+  try { queue = JSON.parse(sessionStorage.getItem('leadQueue') || '[]') } catch { queue = [] }
+  const at = queue.indexOf(lead.lead_id)
+  const prevId = at > 0 ? queue[at - 1] : null
+  const nextId = at >= 0 && at < queue.length - 1 ? queue[at + 1] : null
+
   const actions = <>
     {can.edit_id && <button className="btn" onClick={() => setDialog('lead_id')}>Edit lead ID</button>}
     {can.assign && <button className="btn" onClick={() => setDialog('second')}>
       {lead.second_agent ? `Second agent: ${lead.second_agent.name}` : 'Add second agent'}</button>}
     {!['compliance', 'hr'].includes(me?.role) && <button className="btn" onClick={raiseTicket}><Icon name="alert" />Raise ticket</button>}
     <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
+    {prevId && <button className="btn ghost" title={'Previous lead · ' + prevId} onClick={() => onGo('lead/' + prevId)}>← Previous</button>}
+    {nextId && <button className="btn pri" title={'Next lead in your list · ' + nextId} onClick={() => onGo('lead/' + nextId)}>Next lead →</button>}
     {can.call && callBtn('Call', '')}
     {(can.link || (collecting && can.reshare)) && (!lead.case || collecting) && <button className="btn" onClick={generateLink}><Icon name="link" />{linkLabel}</button>}
     {can.link && lead.case && <button className="btn" onClick={() => setDialog('details')}><Icon name="file" />Take details</button>}

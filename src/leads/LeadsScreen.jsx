@@ -56,6 +56,8 @@ export default function LeadsScreen({ head, me, onGo }) {
   const one = fx.st.length === 1 ? fx.st[0] : fx.st.length ? '' : 'all'
   const tags = filterTags(fx, meta)
   const rows = data.results
+  // The lead page's Next lead button follows this list, in this order.
+  try { sessionStorage.setItem('leadQueue', JSON.stringify(rows.map(r => r.lead_id))) } catch { /* private mode: no Next button */ }
   const statuses = meta.settable_statuses
 
   const card = (k, label, n, sub, icon, tone) => (
