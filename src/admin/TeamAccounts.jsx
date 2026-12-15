@@ -5,6 +5,36 @@ import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from
 const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
 const SIGN_IN_PILL = { google: ['Google + email code', 'green'] }
 
+// "Where should their work go?" Shown when a person is moved to another team or switched off while they still hold open leads, cases or tasks.
+// The server refuses the change until a choice is made, and does the hand-over and the change in one step.
+function HandoverPick({ person, why }) {
+  const [info, setInfo] = useState(null)
+  const [mode, setMode] = useState('')
+  useEffect(() => { apiGet(`/api/staff/${person.id}/holding`).then(setInfo, () => setInfo(null)) }, [person.id])
+  const h = info?.holding
+  if (!h || !(h.leads || h.cases || h.tasks)) return null
+  return (
+    <div style={{ border: '1px solid var(--line-strong)', borderRadius: 10, padding: 12, margin: '4px 0 12px' }}>
+      <div className="b" style={{ fontSize: 13 }}>{person.full_name} still holds {h.leads} open leads, {h.cases} open cases and {h.tasks} tasks.</div>
+      <div className="muted" style={{ fontSize: 12.5, margin: '4px 0 8px' }}>{why} Choose where they go. It is done in the same step and written in the audit log.</div>
+      <Field label="Hand their work to *">
+        <select className="inp" name="ho_mode" value={mode} onChange={e => setMode(e.target.value)}>
+          <option value="">Choose…</option>
+          {info.targets.length > 0 && <option value="one">One person</option>}
+          {info.targets.length > 1 && <option value="split">Split evenly among the {info.targets.length} others on their team</option>}
+          <option value="pool">The unassigned pool (the Owner assigns them later)</option>
+        </select>
+      </Field>
+      {mode === 'one' && <Field label="Who takes over *">
+        <select className="inp" name="ho_to" defaultValue=""><option value="">Choose…</option>{info.targets.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+      </Field>}
+    </div>
+  )
+}
+
+// What the form chose, in the shape the server wants (nothing when there was no hand-over to choose).
+const handoverOf = v => (v.ho_mode ? { handover: { mode: v.ho_mode, to: v.ho_to ? Number(v.ho_to) : undefined } } : {})
+
 // The prototype's Team accounts screen (Owner only; the server refuses others):
 // summary cards, search and status chips, the staff table, and "New account".
 export default function TeamAccounts({ head, me }) {
@@ -17,6 +47,8 @@ export default function TeamAccounts({ head, me }) {
   const [resetting, setResetting] = useState(null)
   const [lead, setLead] = useState(null) // the person we are making (or un-making) a team lead
   const [editing, setEditing] = useState(null) // the person whose name or role is being changed
+  const [roleSel, setRoleSel] = useState('') // the role picked in the Edit window (a hand-over is asked only when the team changes)
+  const baseOf = key => data?.roles.find(r => r.key === key)?.base || key
   const [deactivating, setDeactivating] = useState(null) // the person whose access is being switched off
 
   const load = useCallback(() => {
@@ -99,7 +131,7 @@ export default function TeamAccounts({ head, me }) {
                         <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                           {p.can_lead && p.status !== 'deactivated' && <button className="btn xs" onClick={() => setLead(p)}>{p.team_lead ? 'Remove team lead' : 'Make team lead'}</button>}
                           {p.authenticator && <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>}
-                          <button className="btn xs" onClick={() => setEditing(p)}>Edit</button>
+                          <button className="btn xs" onClick={() => { setEditing(p); setRoleSel(p.role) }}>Edit</button>
                           {p.status !== 'deactivated'
                             ? <button className="btn xs ghost" onClick={() => setDeactivating(p)}>Deactivate</button>
                             : <button className="btn xs" onClick={async () => { try { await apiPost(`/api/staff/${p.id}/reactivate`, {}); toast(p.full_name + ' can sign in again', 'check'); load() } catch (e) { toast(e.message, 'alert') } }}>Reactivate</button>}
@@ -134,28 +166,28 @@ export default function TeamAccounts({ head, me }) {
           if (name !== editing.full_name) body.full_name = name
           if (v.role !== editing.role) body.role = v.role
           if (!Object.keys(body).length) return 'Nothing was changed.'
-          const res = await apiPatch(`/api/staff/${editing.id}`, body)
-          const h = res.holding
-          toast(h && (h.leads || h.cases || h.tasks) ? `Saved. ${editing.full_name} still holds ${h.leads} leads, ${h.cases} open cases and ${h.tasks} tasks: hand them over.` : 'Saved', 'check')
+          const res = await apiPatch(`/api/staff/${editing.id}`, { ...body, ...(body.role && baseOf(body.role) !== baseOf(editing.role) ? handoverOf(v) : {}) })
+          toast(res.handed_over_to ? `Saved. Their open work went to ${res.handed_over_to}.` : 'Saved', 'check')
           load()
         }}>
           <Field label="Full name *"><input className="inp" name="name" defaultValue={editing.full_name} /></Field>
           <Field label="Email"><input className="inp" value={editing.email} disabled aria-label="Email (cannot be changed)" /></Field>
           <div className="muted" style={{ fontSize: 12, margin: '-6px 0 10px' }}>The email cannot change: their Google sign-in is matched to it. To use another email, add a new account and deactivate this one.</div>
           <Field label="Role *">
-            <select className="inp" name="role" defaultValue={editing.role}>{data.roles.map(r => <option key={r.key} value={r.key}>{r.label}{r.custom ? ` (custom · ${r.base_label})` : ''}</option>)}</select>
+            <select className="inp" name="role" defaultValue={editing.role} onChange={e => setRoleSel(e.target.value)}>{data.roles.map(r => <option key={r.key} value={r.key}>{r.label}{r.custom ? ` (custom · ${r.base_label})` : ''}</option>)}</select>
           </Field>
-          <Note icon="shield">A role change applies at their next request. Leads and cases already given to them stay with them until you hand them over. It is recorded in the audit log and they are told.</Note>
+          {baseOf(roleSel) !== baseOf(editing.role) && <HandoverPick person={editing} why="They are moving to another team, so they can no longer work these." />}
+          <Note icon="shield">A role change applies at their next request. It is recorded in the audit log and they are told.</Note>
         </Modal>
       )}
       {deactivating && (
         <Modal title={'Deactivate · ' + deactivating.full_name} submit="Deactivate" danger onClose={() => setDeactivating(null)} onSubmit={async v => {
-          const res = await apiPost(`/api/staff/${deactivating.id}/deactivate`, { reason: (v.why || '').trim() })
-          const h = res.holding
-          toast(`${deactivating.full_name} is deactivated.` + (h && (h.leads || h.cases || h.tasks) ? ` They still hold ${h.leads} leads, ${h.cases} open cases and ${h.tasks} tasks: hand them over.` : ''), 'shield')
+          const res = await apiPost(`/api/staff/${deactivating.id}/deactivate`, { reason: (v.why || '').trim(), ...handoverOf(v) })
+          toast(`${deactivating.full_name} is deactivated.` + (res.handed_over_to ? ` Their open work went to ${res.handed_over_to}.` : ''), 'shield')
           load()
         }}>
           <div className="fg2" style={{ fontSize: 13, marginBottom: 8 }}>{deactivating.full_name} can no longer sign in, and any session they have open stops working at once. Their history stays. You can reactivate them later. This is recorded in the audit log as an alert.</div>
+          <HandoverPick person={deactivating} why="They are being switched off, so nobody would work these." />
           <Field label="Reason (optional)"><input className="inp" name="why" maxLength={200} placeholder="e.g. Left the company" /></Field>
         </Modal>
       )}
