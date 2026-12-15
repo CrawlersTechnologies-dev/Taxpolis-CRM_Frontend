@@ -60,12 +60,12 @@ export function useCases(me, opts = {}) {
 const caseCell = k => (
   k.fileNo ? (
     <>
-      <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span>
-      <div className="mono muted" style={{ fontSize: 11 }}>{k.leadId}</div>
+      <span className="mono b fno" style={{ fontSize: 12.5 }}>{k.fileNo}</span>
+      <div className="lid" style={{ fontSize: 11 }}>{k.leadId}</div>
     </>
   ) : (
     <>
-      <span className="mono muted">{k.leadId}</span>
+      <span className="lid">{k.leadId}</span>
       <div className="muted" style={{ fontSize: 11 }}>no file number yet</div>
     </>
   )

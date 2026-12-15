@@ -33,8 +33,8 @@ export default function IrsDues({ head, onGo }) {
             <tbody>
               {d.rows.map(r => (
                 <tr key={r.case_id} style={{ cursor: 'pointer' }} onClick={() => onGo('case/' + r.case_id)}>
-                  <td><span className="nm">{r.name}</span><div className="mono muted" style={{ fontSize: 11 }}>{r.lead_id}</div></td>
-                  <td><span className="mono" style={{ fontSize: 12 }}>{r.file_no || r.case_id}</span></td>
+                  <td><span className="nm">{r.name}</span><div className="lid" style={{ fontSize: 11 }}>{r.lead_id}</div></td>
+                  <td><span className="mono fno" style={{ fontSize: 12 }}>{r.file_no || r.case_id}</span></td>
                   <td>{r.fed ? <b className="num bad">{usd(r.fed)}</b> : <span className="muted">—</span>}</td>
                   <td>{r.state ? <b className="num bad">{usd(r.state)}</b> : <span className="muted">—</span>}</td>
                   <td>{r.filed ? <Pill tone="green">Filed</Pill> : <Pill>{r.case_status_label}</Pill>}</td>

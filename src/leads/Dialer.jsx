@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { localInfo } from '../util'
+import { useOutsideHours } from './OutsideHours.jsx'
 import { pretty } from '../phone'
 import { Kpis } from '../parts'
 import { Avatar, Empty, Field, Icon, Note, Panel, Pill, ago, toast } from '../ui'
@@ -43,7 +44,9 @@ export default function Dialer({ head, onGo }) {
   const autoT = useRef(null) // the 2-second wait before the next automatic call
   useEffect(() => () => clearTimeout(autoT.current), [])
   useEffect(() => { apiGet('/api/telephony/status').then(s => setSoftphone(!!s.softphone), () => {}) }, [])
-  const dial = async (lead, which) => {
+  const hours = useOutsideHours()
+  const dial = (lead, which) => hours.guard(lead, () => startDial(lead, which))
+  const startDial = async (lead, which) => {
     try {
       const c = await apiPost('/api/telephony/calls', { lead_id: lead.lead_id, which })
       setPhone({ ...c, name: lead.name, lead, which })
@@ -51,7 +54,7 @@ export default function Dialer({ head, onGo }) {
   }
   const dialBtn = (lead, which, label, primary, size = '') => (softphone
     ? <button className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} disabled={!!phone && phone.id} onClick={() => dial(lead, which)}><Icon name="phone" />{label}</button>
-    : <a className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} href={telHref(which === 'alt' ? lead.alt_phone : lead.phone)}><Icon name="phone" />{label}</a>)
+    : <a className={'btn' + (primary ? ' pri' : '') + (size ? ' ' + size : '')} {...hours.linkProps(lead, telHref(which === 'alt' ? lead.alt_phone : lead.phone))}><Icon name="phone" />{label}</a>)
   const load = useCallback(() => apiGet('/api/leads/dialer?set=' + sets.join(',')).then(setD, setError), [sets])
   const toggleSet = key => {
     const next = sets.includes(key) ? sets.filter(x => x !== key) : SETS.filter(x => x === key || sets.includes(x))
@@ -89,7 +92,7 @@ export default function Dialer({ head, onGo }) {
       if (!canDial(target.phone)) return <button className="callbtn" disabled aria-label="Call" title="This number is hidden for your team"><Icon name="phone" /></button>
       return softphone
         ? <button className="callbtn" aria-label={'Call ' + target.name} disabled={!!phone} onClick={() => dial(target, 'main')}><Icon name="phone" /></button>
-        : <a className="callbtn" aria-label={'Call ' + target.name} href={telHref(target.phone)}><Icon name="phone" /></a>
+        : <a className="callbtn" aria-label={'Call ' + target.name} {...hours.linkProps(target, telHref(target.phone))}><Icon name="phone" /></a>
     }
     if (manualDigits.length === 10) return <a className="callbtn" aria-label="Call this number" href={telHref(manualDigits)}><Icon name="phone" /></a>
     return <button className="callbtn" disabled aria-label="Call"><Icon name="phone" /></button>
@@ -130,7 +133,7 @@ export default function Dialer({ head, onGo }) {
     toast('Call saved · next lead: ' + after.name + (auto ? ' · calling in 2 seconds' : ''), 'phone')
     if (auto) {
       if (softphone) autoT.current = setTimeout(() => dial(after, 'main'), 2000)
-      else window.location.href = telHref(after.phone)
+      else hours.guard(after, () => { window.location.href = telHref(after.phone) })
     }
   }
 
@@ -156,7 +159,7 @@ export default function Dialer({ head, onGo }) {
               <button key={x.lead_id} className={'q-it' + (k && x.lead_id === k.lead_id ? ' on' : '')} style={done.includes(x.lead_id) ? { opacity: 0.55 } : undefined} onClick={() => pick(x.lead_id)}>
                 <Avatar name={x.name} />
                 <div className="grow">
-                  <div className="b" style={{ fontSize: 13 }}>{x.name} <span className="mono muted" style={{ fontSize: 11, fontWeight: 500 }}>{x.lead_id}</span></div>
+                  <div className="b" style={{ fontSize: 13 }}>{x.name} <span className="lid" style={{ fontSize: 11, fontWeight: 500 }}>{x.lead_id}</span></div>
                   <div className="muted" style={{ fontSize: 12 }}>{xi.t} {xi.z} · {x.due ? 'call back is due' : x.status_label}</div>
                 </div>
                 {done.includes(x.lead_id) ? <Pill tone="green">Called</Pill> : x.status === 'callback' ? <Pill tone="amber">Callback</Pill> : x.untouched ? <Pill tone="red">24h+</Pill> : !xi.ok && <Pill>{xi.h < 8 ? 'Before 8 AM' : 'After 9 PM'}</Pill>}
@@ -236,6 +239,7 @@ export default function Dialer({ head, onGo }) {
         </div>
       </div>
 
+      {hours.modal}
       {linkFlow?.generate && <GenerateLinkModal lead={linkFlow.generate} onClose={() => setLinkFlow(null)} onMade={made => { setLinkFlow({ share: made }); load() }} />}
       {linkFlow?.share && <ShareLinkModal caseId={linkFlow.share.caseId} link={linkFlow.share.link} onClose={() => { setLinkFlow(null); load() }} />}
       {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}

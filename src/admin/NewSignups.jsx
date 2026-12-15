@@ -75,7 +75,7 @@ export default function NewSignups({ head, onGo }) {
                 <tr key={r.lead_id} data-go="1" onClick={() => setOpen(r.lead_id)}>
                   <td onClick={e => e.stopPropagation()}>{r.can_assign && <input type="checkbox" className="chk" aria-label={'Select ' + r.name} checked={picked.has(r.lead_id)} onChange={() => toggle(r.lead_id)} />}</td>
                   <td>{!r.seen && <span title="Not opened yet" style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: '#068EF1', marginRight: 6 }} />}{fdt(r.at)}<div className="muted" style={{ fontSize: 11.5 }}>{ago(r.at)}</div></td>
-                  <td><span className="nm">{r.name}</span><div className="mono muted" style={{ fontSize: 11 }}>{r.lead_id}</div></td>
+                  <td><span className="nm">{r.name}</span><div className="lid" style={{ fontSize: 11 }}>{r.lead_id}</div></td>
                   <td>{r.email || '—'}<div className="muted mono nocopy" style={{ fontSize: 12 }}>{r.phone}</div></td>
                   <td>{r.visa}<div className="muted" style={{ fontSize: 11.5 }}>{r.state}</div></td>
                   <td>{r.ref_by || <span className="muted">—</span>}</td>

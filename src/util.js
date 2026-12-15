@@ -34,7 +34,8 @@ export const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s)
 export function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }))
   const a = document.createElement('a')
-  a.href = url; a.download = name; a.click()
-  URL.revokeObjectURL(url)
+  a.href = url; a.download = name; a.style.display = 'none'
+  document.body.appendChild(a); a.click()
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url) }, 60000)  // not at once: some browsers cancel the download
 }
 

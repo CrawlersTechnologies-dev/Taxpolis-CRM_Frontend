@@ -43,6 +43,10 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
 
   const load = useCallback(() => apiGet(`/api/leads/${id}`).then(setLead, setError), [id])
   useEffect(() => { load(); apiGet('/api/leads/meta').then(setMeta, () => {}) }, [load])
+  useEffect(() => { // any saved change (lead ID, file numbers, a note…) refreshes this page, so it never shows old values
+    window.addEventListener('tx:changed', load)
+    return () => window.removeEventListener('tx:changed', load)
+  }, [load])
   // The breadcrumb shows the lead's name, like the prototype.
   useEffect(() => { if (lead) onTitle?.(lead.name) }, [lead?.name])
   useEffect(() => {
@@ -59,7 +63,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
 
   const can = lead.can
   const first = lead.name.split(' ')[0]
-  const title = <>{lead.name} <span className="lead-id">{lead.lead_id}</span></>
+  const title = <>{lead.name} <span className="lead-id">Lead ID {lead.lead_id}</span>{lead.case?.file_no && <span className="fno fno-tag"><small>File no</small>{lead.case.file_no}</span>}{lead.case?.old_file_nos?.length > 0 && <span className="fno fno-tag"><small>Old file no</small>{lead.case.old_file_nos.join(', ')}</span>}</>
   const contacted = lead.status !== 'new'
   const step = contacted ? 1 : 0
 
@@ -84,12 +88,21 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
   const linkBtn = (kind = '') => <button className={'btn ' + kind} onClick={generateLink}><Icon name="link" />{linkLabel}</button>
   const notifyBtn = (kind = '') => <button className={'btn ' + kind} onClick={() => setDialog('notify')}><Icon name="bolt" />Notify agent</button>
 
+  // Next / previous lead in the list the person came from (the Leads screen saves its order).
+  let queue = []
+  try { queue = JSON.parse(sessionStorage.getItem('leadQueue') || '[]') } catch { queue = [] }
+  const at = queue.indexOf(lead.lead_id)
+  const prevId = at > 0 ? queue[at - 1] : null
+  const nextId = at >= 0 && at < queue.length - 1 ? queue[at + 1] : null
+
   const actions = <>
     {can.edit_id && <button className="btn" onClick={() => setDialog('lead_id')}>Edit lead ID</button>}
     {can.assign && <button className="btn" onClick={() => setDialog('second')}>
       {lead.second_agent ? `Second agent: ${lead.second_agent.name}` : 'Add second agent'}</button>}
     {!['compliance', 'hr'].includes(me?.role) && <button className="btn" onClick={raiseTicket}><Icon name="alert" />Raise ticket</button>}
     <button className="btn ghost" onClick={() => onGo('leads')}>← Leads</button>
+    {prevId && <button className="btn ghost" title={'Previous lead · ' + prevId} onClick={() => onGo('lead/' + prevId)}>← Previous</button>}
+    {nextId && <button className="btn pri" title={'Next lead in your list · ' + nextId} onClick={() => onGo('lead/' + nextId)}>Next lead →</button>}
     {can.call && callBtn('Call', '')}
     {(can.link || (collecting && can.reshare)) && (!lead.case || collecting) && <button className="btn" onClick={generateLink}><Icon name="link" />{linkLabel}</button>}
     {can.link && lead.case && <button className="btn" onClick={() => setDialog('details')}><Icon name="file" />Take details</button>}
@@ -105,7 +118,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
   const step0 = (() => {
     if (!lead.owner) return ['Assign this lead', 'Pick an agent in the details panel.', null]
     if (lead.case && !collecting) { // already a case (sent to Process): it is worked from Cases now
-      return ['Now a case · with ' + (['submitted', 'returned'].includes(lead.case.status) ? 'Process' : 'the team'), `${first}'s documents are in. This lead is worked from the case.`,
+      return ['Now a case · with ' + ({ submitted: 'Process', returned: 'the agent', resubmission: 'Process', cpa_review: 'the CPA', in_progress: 'the CPA', verified: 'the CPA', billing: 'Billing', invoiced: 'Billing', paid: 'Billing', esign: 'Support', filed: 'Support', closed: 'Support' }[lead.case.status] || 'the team'), `${first}'s documents are in. This lead is worked from the case.`,
         <><button className="btn pri" onClick={() => onGo('case/' + lead.case.id)}><Icon name="file" />View case</button>{can.notify && lead.owner && notifyBtn('')}</>]
     }
     if (!lead.mine && can.notify) {
@@ -161,6 +174,9 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
       <div className="grid g12">
         <Panel title={<>{lead.name} <Pill tone="blue">{lead.visa}</Pill></>}>
           <div className="kv">
+            <div><div className="k">Lead ID</div><div className="v"><span className="lid nolab">{lead.lead_id}</span></div></div>
+            {lead.case?.file_no && <div><div className="k">File no</div><div className="v"><span className="mono b fno">{lead.case.file_no}</span></div></div>}
+            {lead.case?.old_file_nos?.length > 0 && <div><div className="k">Old file no</div><div className="v"><span className="mono fno">{lead.case.old_file_nos.join(', ')}</span></div></div>}
             <div><div className="k">Phone</div><div className="v"><span className="mono nocopy">{lead.phone}</span></div></div>
             <div><div className="k">Email</div><div className="v"><span className="nocopy">{lead.email || '—'}</span></div></div>
             <div><div className="k">Alt mobile</div><div className="v"><span className="mono nocopy">{lead.alt_phone || '—'}</span>{can.alt_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('alt')}>{lead.alt_phone || lead.alt_email ? 'Edit' : 'Add'}</a></>}</div></div>

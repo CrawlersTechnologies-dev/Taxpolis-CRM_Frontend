@@ -53,10 +53,10 @@ export default function CpaCalls({ open = true, onClose, onBooked }) {
       {open && d.can_book && (
         <Panel title="Book a CPA call" right={onClose && <button className="btn xs ghost" aria-label="Close booking" onClick={onClose}><Icon name="x" /></button>}>
           <Field label="Client">
-            {client ? <div className="row sb"><b>{client.clientName} <span className="mono muted" style={{ fontSize: 12 }}>{client.fileNo || client.id}</span></b><a className="lnk" onClick={() => { setClient(null); setQ('') }}>Change</a></div> : (
+            {client ? <div className="row sb"><b>{client.clientName} <span className="mono fno" style={{ fontSize: 12 }}>{client.fileNo || client.id}</span></b><a className="lnk" onClick={() => { setClient(null); setQ('') }}>Change</a></div> : (
               <>
                 <input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="Type a client name, file number or email" />
-                {found.map(c => <div key={c.id} style={{ padding: '6px 2px', cursor: 'pointer' }} onClick={() => setClient(c)}>{c.clientName} <span className="mono muted" style={{ fontSize: 12 }}>{c.fileNo || c.id}</span></div>)}
+                {found.map(c => <div key={c.id} style={{ padding: '6px 2px', cursor: 'pointer' }} onClick={() => setClient(c)}>{c.clientName} <span className="mono fno" style={{ fontSize: 12 }}>{c.fileNo || c.id}</span></div>)}
               </>
             )}
           </Field>

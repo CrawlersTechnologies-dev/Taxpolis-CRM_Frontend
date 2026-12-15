@@ -1,7 +1,7 @@
 // Run with:  npm test   (uses Node's built-in test runner; no extra packages)
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HIDDEN, hasPhone, maskPhones } from './copyGuard.js'
+import { HIDDEN, HIDDEN_EMAIL, hasContact, hasPhone, maskContacts, maskPhones } from './copyGuard.js'
 
 test('phone numbers in the usual shapes are hidden', () => {
   for (const n of ['5125550187', '(512) 555-0187', '512-555-0187', '+1 (512) 555-0187', '+91 63604 42520', '+916360442520', '91 6360442520', '1-512-555-0187']) {
@@ -26,4 +26,11 @@ test('missing values are safe', () => {
   assert.equal(maskPhones(undefined), '')
   assert.equal(maskPhones(null), '')
   assert.equal(hasPhone(undefined), false)
+})
+
+test('email addresses are hidden too, and the rest of the text is kept', () => {
+  assert.equal(maskContacts('Mail tara.s+x@example.co.in now'), `Mail ${HIDDEN_EMAIL} now`)
+  assert.equal(maskContacts('a@b.com, 512-555-0187'), `${HIDDEN_EMAIL}, ${HIDDEN}`)
+  assert.ok(hasContact('kavya.m@example.com'))
+  assert.equal(hasContact('Kavya Menon MT-1024 $1,200'), false)
 })

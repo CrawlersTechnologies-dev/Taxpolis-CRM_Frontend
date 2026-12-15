@@ -31,7 +31,7 @@ export default function Referrals({ head, onGo }) {
               <thead><tr><th>Friend</th><th>Mobile</th><th>Referred by</th><th>Received</th><th>Agent</th><th>Status</th><th className="r" /></tr></thead>
               <tbody>{d.added.map(f => (
                 <tr key={f.lead_id}>
-                  <td><span className="nm">{f.name}</span><div className="mono muted" style={{ fontSize: 11 }}>{f.lead_id}</div></td>
+                  <td><span className="nm">{f.name}</span><div className="lid" style={{ fontSize: 11 }}>{f.lead_id}</div></td>
                   <td><span className="mono nocopy">{f.phone || '—'}</span>{f.email && <div className="muted" style={{ fontSize: 11 }}>{f.email}</div>}</td>
                   <td>{f.by}</td>
                   <td>{f.via || '—'}<div className="muted" style={{ fontSize: 11 }}>{ago(f.at)}</div></td>

@@ -67,7 +67,7 @@ export default function BillingLeads({ head, me, onGo }) {
       <DataTable rows={rows} onRow={k => onGo('case/' + k.id)} empty="No clients with an estimate yet. They appear here when the CPA sends one." cols={[
         { h: 'Client', cell: k => <><span className="nm">{k.clientName}</span><div className="muted" style={{ fontSize: 12 }}>{k.leadId}{k.fileTypes?.length ? ' · ' + k.fileTypes.join(', ') : ''}</div></> },
         { h: 'Mobile number', cell: k => (telHref(k.phone) ? <a className="mono nocopy" href={telHref(k.phone)} onClick={e => e.stopPropagation()}>{pretty(k.phone)}</a> : <span className="mono nocopy">{k.phone || '—'}</span>) },
-        { h: 'File no', cell: k => (k.fileNo ? <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span> : <span className="muted">—</span>) },
+        { h: 'File no', cell: k => (k.fileNo ? <span className="mono b fno" style={{ fontSize: 12.5 }}>{k.fileNo}</span> : <span className="muted">—</span>) },
         { h: 'Estimate · Fee', cell: k => <><EstimateCell k={k} />{!k.feeHidden && k.quote && <div className="muted" style={{ fontSize: 11.5 }}>Fee {money(quoteTotal(k), 1)}</div>}</> },
         { h: 'Sent', cell: k => <EstimateSentCell k={k} /> },
         { h: 'Action', cell: k => <EstimateSendAction k={k} /> },

@@ -94,7 +94,7 @@ export function TicketLeads({ head, onGo }) {
                 <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => onGo('ticket/' + t.id)}>
                   <td><span className="nm">{t.client}</span>
                     <div className="muted" style={{ fontSize: 11.5 }}><span className="mono">{t.lead_id}</span> · <span className="mono nocopy">{t.phone}</span></div>
-                    {t.email && <div className="muted" style={{ fontSize: 11.5 }}>{t.email}</div>}
+                    {t.email && <div className="muted nocopy" style={{ fontSize: 11.5 }}>{t.email}</div>}
                     {t.status === 'open' && <Local t={t} />}</td>
                   <td><b style={{ fontSize: 13 }}>{t.category}</b> <span className="mono muted" style={{ fontSize: 11 }}>{t.id}</span>
                     <div className="muted" style={{ fontSize: 12, maxWidth: 300, whiteSpace: 'normal' }}>{t.text.slice(0, 110)}</div>
@@ -140,7 +140,7 @@ export function TicketDialer({ head, onGo }) {
       {t ? (
         <div className="grid g31" style={{ alignItems: 'start' }}>
           <div className="stack">
-            <Panel title={t.client} right={<span className="mono muted" style={{ fontSize: 12 }}>{t.lead_id}</span>}>
+            <Panel title={t.client} right={<span className="lid" style={{ fontSize: 12 }}>{t.lead_id}</span>}>
               <div className="row sb" style={{ marginBottom: 12 }}>
                 <div><div className="mono nocopy" style={{ fontSize: 15 }}>{t.phone}</div>{t.alt_phone && <div className="mono nocopy muted" style={{ fontSize: 12.5 }}>Alternate {t.alt_phone}</div>}<div><Local t={t} /></div></div>
                 {t.priority === 'Urgent' ? <Pill tone="red">Urgent</Pill> : <Pill tone="amber">Open</Pill>}

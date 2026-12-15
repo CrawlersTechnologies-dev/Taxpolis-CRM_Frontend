@@ -35,9 +35,9 @@ export default function ProcessLeads({ head, me, onGo }) {
         { l: 'Moved on to CPA', v: n(AFTER) }, { l: 'All moved files', v: n(SETS[3][2]) }]} />
       <FilterBar q={q} onQ={setQ} placeholder="Search client, lead ID, file no or agent" value={set} onValue={setSet} chips={SETS.map(([k, l, list]) => [k, l, n(list)])} />
       <DataTable rows={rows} onRow={k => onGo('case/' + k.id)} empty={set === 'review' ? 'Nothing waiting for review' : 'Nothing here'} cols={[
-        { h: 'Lead ID', cell: k => <span className="mono muted" style={{ fontSize: 12 }}>{k.leadId}</span> },
+        { h: 'Lead ID', cell: k => <span className="lid nolab" style={{ fontSize: 12 }}>{k.leadId}</span> },
         { h: 'Name', cell: k => <><span className="nm">{k.clientName}</span><div className="muted" style={{ fontSize: 12 }}>{k.visa} · {k.state}</div><FileTypeTags k={k} /></> },
-        { h: 'File no', cell: k => (k.fileNo ? <span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span> : <span className="muted">—</span>) },
+        { h: 'File no', cell: k => (k.fileNo ? <span className="mono b fno" style={{ fontSize: 12.5 }}>{k.fileNo}</span> : <span className="muted">—</span>) },
         { h: 'Agent', cell: k => k.agent || <span className="muted">—</span> },
         { h: 'Moved to Process', cell: k => (movedAt(k) ? <>{fdt(movedAt(k))}<div className="muted" style={{ fontSize: 11.5 }}>{via(k)}</div></> : <span className="muted">—</span>) },
         { h: 'Documents', cell: k => <span className="num">{docsOk(k)}/{k.docs.length}</span> },

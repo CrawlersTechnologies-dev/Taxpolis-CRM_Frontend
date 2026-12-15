@@ -79,6 +79,7 @@ const DocFields = lazy(() => import('./admin/DocFields.jsx'))
 const Visibility = lazy(() => import('./admin/Visibility.jsx'))
 const IrsDues = lazy(() => import('./support/IrsDues.jsx'))
 const NewSignups = lazy(() => import('./admin/NewSignups.jsx'))
+const ClientLogins = lazy(() => import('./admin/ClientLogins.jsx'))
 const ClientActivity = lazy(() => import('./owner/ClientActivity.jsx'))
 const ClientInbox = lazy(() => import('./portal/ClientInbox.jsx'))
 const ClientReferrals = lazy(() => import('./portal/ClientReferrals.jsx'))
@@ -115,12 +116,14 @@ function useLive(path, initial, deps) {
     let alive = true
     const load = () => apiGet(path).then(d => { if (alive) setData(d) }, () => {})
     load()
-    const timer = setInterval(() => { if (!document.hidden) load() }, 60000) // nothing is fetched for a tab nobody is looking at
+    const timer = setInterval(() => { if (!document.hidden) load() }, 20000) // nothing is fetched for a tab nobody is looking at
     // Several saves in a row (or one save that touches a few things) reload this once, a moment later, not once each.
     let later = null
     const soon = () => { clearTimeout(later); later = setTimeout(load, 700) }
+    const shown = () => { if (!document.hidden) load() } // coming back to this tab shows what arrived meanwhile
     window.addEventListener('tx:changed', soon)
-    return () => { alive = false; clearInterval(timer); clearTimeout(later); window.removeEventListener('tx:changed', soon) }
+    document.addEventListener('visibilitychange', shown)
+    return () => { alive = false; clearInterval(timer); clearTimeout(later); window.removeEventListener('tx:changed', soon); document.removeEventListener('visibilitychange', shown) }
   }, deps)
   return [data, setData]
 }
@@ -171,14 +174,16 @@ export default function Shell({ me, onSignOut }) {
   const isDetail = baseOf(screen) !== screen
   useEffect(() => { setDetailTitle('') }, [screen])
 
-  // Staff can't copy phone numbers out of the CRM (copying other text works as usual). Clients see their own details, so it is off for them.
+  // Staff can't copy phone numbers out of the CRM unless the Owner allowed their team to (Admin → Mobile numbers; agents may by default).
+  // Copying other text works as usual. Clients see their own details, so it is off for them.
   useEffect(() => {
-    if (me.role === 'client') return undefined
+    document.body.classList.toggle('copy-ok', !!me.phone_copy)
+    if (me.role === 'client' || me.phone_copy) return undefined
     let lastNotice = 0
     return installCopyGuard(() => {
-      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers can’t be copied', 'alert') }
+      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers and emails can’t be copied', 'alert') }
     })
-  }, [me.role])
+  }, [me.role, me.phone_copy])
 
   useEffect(() => {
     const onHash = () => setScreen(fromHash())
@@ -465,6 +470,7 @@ const BUILT = {
   lbcpa: Leaderboard,
   lbsup: Leaderboard,
   cact: ClientActivity,
+  clogins: ClientLogins,
   hremp: Employees,
   hrme: MyAttendance,
   hrbreak: Breaks,

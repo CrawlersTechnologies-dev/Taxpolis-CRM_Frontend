@@ -56,6 +56,8 @@ export default function LeadsScreen({ head, me, onGo }) {
   const one = fx.st.length === 1 ? fx.st[0] : fx.st.length ? '' : 'all'
   const tags = filterTags(fx, meta)
   const rows = data.results
+  // The lead page's Next lead button follows this list, in this order.
+  try { sessionStorage.setItem('leadQueue', JSON.stringify(rows.map(r => r.lead_id))) } catch { /* private mode: no Next button */ }
   const statuses = meta.settable_statuses
 
   const card = (k, label, n, sub, icon, tone) => (
@@ -175,7 +177,7 @@ export default function LeadsScreen({ head, me, onGo }) {
                   onClick={e => { if (!e.target.closest('button,select,input,a,label')) onGo('lead/' + l.lead_id) }}>
                   {can.assign && <td><input type="checkbox" className="chk" aria-label={`Select ${l.name}`}
                     checked={!!allIds || picked.has(l.lead_id)} onChange={() => { setAllIds(null); togglePick(l.lead_id) }} /></td>}
-                  <td><span className="mono muted" style={{ fontSize: 12 }}>{l.lead_id}</span></td>
+                  <td><span className="lid nolab" style={{ fontSize: 12 }}>{l.lead_id}</span></td>
                   <td><span className="nm">{l.name}</span> {l.untouched && <Pill tone="red">untouched 24h</Pill>}</td>
                   <td>{l.visa}</td>
                   <td>{l.state}</td>

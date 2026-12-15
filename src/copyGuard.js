@@ -1,4 +1,4 @@
-// Keeps phone numbers from leaving the CRM through copy, cut, drag and the right-click menu. Used on every staff screen.
+// Keeps phone numbers and email addresses from leaving the CRM through copy, cut, drag and the right-click menu. Used on every staff screen.
 //
 // What it does: when someone copies text that contains a phone number, the number on the clipboard is replaced by dots
 // (the rest of the text is copied as normal). Phone links and anything marked "nocopy" can't be selected, dragged or
@@ -17,6 +17,18 @@ export function hasPhone(text) {
   return maskPhones(text) !== String(text ?? '')
 }
 
+// Email addresses are hidden the same way (the rest of the text is kept).
+const EMAIL = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
+export const HIDDEN_EMAIL = '••••@••••'
+
+export function maskContacts(text) {
+  return maskPhones(text).replace(EMAIL, HIDDEN_EMAIL)
+}
+
+export function hasContact(text) {
+  return maskContacts(text) !== String(text ?? '')
+}
+
 // Starts the guard; returns a function that stops it. `onBlock` is told each time a copy was changed (the screen shows a short notice).
 export function installCopyGuard(onBlock) {
   const selected = e => {
@@ -30,14 +42,14 @@ export function installCopyGuard(onBlock) {
 
   const onCopy = e => {
     const text = selected(e)
-    if (!hasPhone(text)) return
-    e.clipboardData?.setData('text/plain', maskPhones(text))
+    if (!hasContact(text)) return
+    e.clipboardData?.setData('text/plain', maskContacts(text))
     e.preventDefault()
     onBlock?.()
   }
-  const onCut = e => { if (hasPhone(selected(e))) { e.preventDefault(); onBlock?.() } }
+  const onCut = e => { if (hasContact(selected(e))) { e.preventDefault(); onBlock?.() } }
   const onMenu = e => { if (locked(e)) e.preventDefault() }
-  const onDrag = e => { if (locked(e) || hasPhone(selected(e))) e.preventDefault() }
+  const onDrag = e => { if (locked(e) || hasContact(selected(e))) e.preventDefault() }
 
   document.addEventListener('copy', onCopy, true)
   document.addEventListener('cut', onCut, true)

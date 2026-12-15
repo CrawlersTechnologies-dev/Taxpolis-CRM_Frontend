@@ -34,7 +34,7 @@ export default function FiledReturns({ head, me, onGo }) {
         { l: 'Balance due', v: chips.due || 0, d: 'federal or state' }]} />
       <FilterBar q={q} onQ={setQ} placeholder="Search client, file no or lead ID" value={filter} onValue={setFilter} chips={FILTERS.map(([k, l, c]) => [k, l, c ? chips[c] ?? 0 : filed])} />
       <DataTable dense rows={L} empty="Nothing here" onRow={k => onGo('case/' + k.id)} cols={[
-        { h: 'File no', cell: k => <><span className="mono b" style={{ fontSize: 12.5 }}>{k.fileNo}</span><div className="mono muted" style={{ fontSize: 11 }}>{k.leadId}</div></> },
+        { h: 'File no', cell: k => <><span className="mono b fno fl" style={{ fontSize: 12.5 }}>{k.fileNo}</span><div className="lid" style={{ fontSize: 11 }}>{k.leadId}</div></> },
         { h: 'Client', cell: k => <span className="nm">{k.clientName}</span> },
         { h: 'Filing', cell: k => <span className="fl-chip">REG-{k.tax_year}</span> },
         { h: 'Staff', cell: k => staffName(k.agent) },
