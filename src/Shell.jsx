@@ -116,12 +116,14 @@ function useLive(path, initial, deps) {
     let alive = true
     const load = () => apiGet(path).then(d => { if (alive) setData(d) }, () => {})
     load()
-    const timer = setInterval(() => { if (!document.hidden) load() }, 60000) // nothing is fetched for a tab nobody is looking at
+    const timer = setInterval(() => { if (!document.hidden) load() }, 20000) // nothing is fetched for a tab nobody is looking at
     // Several saves in a row (or one save that touches a few things) reload this once, a moment later, not once each.
     let later = null
     const soon = () => { clearTimeout(later); later = setTimeout(load, 700) }
+    const shown = () => { if (!document.hidden) load() } // coming back to this tab shows what arrived meanwhile
     window.addEventListener('tx:changed', soon)
-    return () => { alive = false; clearInterval(timer); clearTimeout(later); window.removeEventListener('tx:changed', soon) }
+    document.addEventListener('visibilitychange', shown)
+    return () => { alive = false; clearInterval(timer); clearTimeout(later); window.removeEventListener('tx:changed', soon); document.removeEventListener('visibilitychange', shown) }
   }, deps)
   return [data, setData]
 }
