@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../api'
 import { money } from '../caseutil'
-import { Icon, Modal, Panel, Pill, ago, toast } from '../ui'
+import { Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 
 // The CPA's tax planning estimate (prototype: CPA TAX PLANNING ESTIMATES + 104_feerange).
 // Up to six tables (for example TP and SP) of expected refund (positive) or amount due (negative), the fee Taxpolis charges, and versions.
@@ -186,10 +186,24 @@ function View({ k, est, run, onRevise }) {
   const [setDlg, modals] = useEstimateActions(k, run)
   const V = est.versions, v = V[V.length - 1], prev = V.length > 1 ? V[V.length - 2] : null
   const sv = sentV(est)
+  const [fee, setFee] = useState(false)
+  // Billing (and the Owner) change the fee after talking to the client, while the case is with Billing or waiting for payment.
+  const canFee = est.can.send && ['billing', 'invoiced'].includes(k.status) && v.fee != null
   return (
     <Panel title="Tax planning estimate" right={V.length > 1 ? <Pill tone="amber">Revised · v{v.v}</Pill> : <Pill tone="blue">v1</Pill>}
       sub={'Prepared by ' + v.by + ' (CPA) · ' + fdt(v.t)}>
       {modals}
+      {fee && <Modal title={'Change the fee · ' + k.clientName} submit="Save fee" onClose={() => setFee(false)} onSubmit={async f => {
+        let res
+        try { res = await apiPost(`/api/cases/${k.id}/fee`, { fee: +f.fee, reason: (f.reason || '').trim() }) } catch (err) { return err.message }
+        setFee(false)
+        await run({ api: () => Promise.resolve(res) }, 'Fee changed to ' + money(+f.fee))
+      }}>
+        <div className="fg2" style={{ fontSize: 13 }}>Current fee {money(v.fee)}.{k.quote?.feeMin != null || k.quote?.feeMax != null ? ` The CPA’s range is ${k.quote.feeMin != null ? money(k.quote.feeMin) : 'any'} to ${k.quote.feeMax != null ? money(k.quote.feeMax) : 'any'}.` : ''}{k.status === 'invoiced' ? ' The invoice is updated too (until a payment is recorded).' : ''}</div>
+        <Field label="New fee ($) *"><input className="inp num" type="number" min="1" step="1" name="fee" autoFocus defaultValue={v.fee} /></Field>
+        <Field label="Why is it changing? *"><input className="inp" name="reason" autoComplete="off" placeholder="e.g. Client agreed to $650 after the call" /></Field>
+        <div className="muted" style={{ fontSize: 12 }}>This is saved on the file with your name, and the CPA is told. The tax tables stay as the CPA prepared them.</div>
+      </Modal>}
       {est.can.send && V.length > 1 && sv < v.v && <div className="note warn" style={{ marginBottom: 12 }}><Icon name="alert" /><div><b>Revised estimate v{v.v}.</b> {sv ? `The client has v${sv}.` : 'The client has not had any version yet.'} Send the updated figures and explain the change: {v.chg}</div></div>}
       <div className="est-grid">{v.tables.map((t, i) => <EstTable key={i} t={t} />)}</div>
       <div className="est-kv">
@@ -207,6 +221,7 @@ function View({ k, est, run, onRevise }) {
         {est.can.send && <button className="btn sm" onClick={() => copyTable(v)}><Icon name="file" />Copy table for email</button>}
         {est.can.send && <button className="btn sm ghost" onClick={() => setDlg('preview')}><Icon name="eye" />Preview email</button>}
         {est.can.revise && <button className="btn sm soft" onClick={onRevise}><Icon name="gear" />Revise estimate</button>}
+        {canFee && <button className="btn sm soft" onClick={() => setFee(true)}><Icon name="gear" />Change fee</button>}
       </div>
       {est.sent.length > 0
         ? <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>{est.sent.slice().reverse().slice(0, 3).map((x, i) => <div key={i}>v{x.v} sent to client by {x.by} · {x.ch} · {ago(x.t)}</div>)}</div>
