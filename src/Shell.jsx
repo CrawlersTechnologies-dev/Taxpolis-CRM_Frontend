@@ -92,6 +92,7 @@ const TicketLeads = lazy(() => import('./support/TicketLeads.jsx').then(m => ({ 
 const PreviousYears = lazy(() => import('./portal/PreviousYears.jsx'))
 const DocLinks = lazy(() => import('./admin/DocLinks.jsx'))
 const MobileNumbers = lazy(() => import('./admin/MobileNumbers.jsx'))
+const WhatsAppNumbers = lazy(() => import('./admin/WhatsAppNumbers.jsx'))
 const PortalControl = lazy(() => import('./admin/PortalControl.jsx'))
 const CaseRules = lazy(() => import('./admin/CaseRules.jsx'))
 const SheetImport = lazy(() => import('./admin/SheetImport.jsx'))
@@ -512,6 +513,7 @@ const BUILT = {
   loginalerts: LoginAlerts,
   doclinks: DocLinks,
   phvis: MobileNumbers,
+  wanum: WhatsAppNumbers,
   pcontrol: PortalControl,
   caserules: CaseRules,
   sheetimp: SheetImport,
