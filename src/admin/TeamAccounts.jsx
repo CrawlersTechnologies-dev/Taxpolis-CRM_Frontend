@@ -87,7 +87,7 @@ export default function TeamAccounts({ head, me }) {
                       <Avatar name={p.full_name} small />
                       <span style={{ minWidth: 0 }}>
                         <span className="nm" style={{ display: 'block' }}>{p.full_name}</span>
-                        <span className="muted" style={{ fontSize: 12 }}>{p.email}</span>
+                        <span className="muted nocopy" style={{ fontSize: 12 }}>{p.email}</span>
                       </span>
                     </span></td>
                     <td>{p.role_label}{p.team_lead && <> <Pill tone="blue">Team lead</Pill></>}</td>

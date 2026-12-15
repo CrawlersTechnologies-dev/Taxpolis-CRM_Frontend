@@ -179,7 +179,7 @@ export default function Shell({ me, onSignOut }) {
     if (me.role === 'client' || me.phone_copy) return undefined
     let lastNotice = 0
     return installCopyGuard(() => {
-      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers can’t be copied', 'alert') }
+      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers and emails can’t be copied', 'alert') }
     })
   }, [me.role, me.phone_copy])
 

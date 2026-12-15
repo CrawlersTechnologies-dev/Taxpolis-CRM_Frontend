@@ -119,7 +119,7 @@ export default function ClientLogins({ head }) {
                   <td><input type="checkbox" className="chk" aria-label={'Select ' + r.name} disabled={!r.email} checked={picked.includes(r.lead_id)} onChange={() => toggle(r.lead_id)} /></td>
                   <td><b>{r.name}</b><div className="muted lid" style={{ fontSize: 12 }}>{r.lead_id}</div></td>
                   <td><span className="mono b fno">{r.file_no}</span>{r.old_file_nos.length > 0 && <div className="muted" style={{ fontSize: 12 }}>old: {r.old_file_nos.join(', ')}</div>}</td>
-                  <td>{r.email || <span className="muted">none</span>}</td><td>{r.phone}</td>
+                  <td className="nocopy">{r.email || <span className="muted">none</span>}</td><td className="nocopy">{r.phone}</td>
                   <td><Pill tone={STATE[r.state][1]}>{STATE[r.state][0]}</Pill>
                     <div className="muted" style={{ fontSize: 12 }}>{r.signed_in_at ? 'Last sign-in ' + ago(new Date(r.signed_in_at).getTime()) : r.invited_at ? 'Invited ' + ago(new Date(r.invited_at).getTime()) : ''}</div></td>
                   <td>{r.email && <button className="btn xs soft" disabled={busy} onClick={() => invite({ lead_ids: [r.lead_id] })}>{r.invited_at ? 'Resend' : 'Send login'}</button>}</td>
