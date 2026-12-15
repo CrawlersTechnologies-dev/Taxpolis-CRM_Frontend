@@ -46,7 +46,7 @@ export default function MobileNumbers({ head }) {
               The number is hidden on the server, so it never reaches that person’s browser. It applies on lead lists and pages, case pages, the Billing call list, Conversations and the WhatsApp inbox.<br /><br />
               <b>Last 4 digits</b> is enough to confirm the client on a call. <b>Hidden</b> shows no digits at all.<br /><br />
               People who can’t see numbers also can’t find a lead by typing its number into search.<br /><br />
-              <b>Can copy</b> lets that team select and copy a number it can see in full (agents can by default; other teams can’t until you allow it). A hidden or last-4 number has nothing to copy.<br /><br />
+              <b>Can copy</b> lets that team select and copy numbers and emails it can see (no team can until you allow it). A hidden or last-4 number has nothing to copy.<br /><br />
               A masked number can’t be dialled or opened in WhatsApp from the CRM until the phone system is connected.<br /><br />
               Every change is saved in the audit log.
             </div>
