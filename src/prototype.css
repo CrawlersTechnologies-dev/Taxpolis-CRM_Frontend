@@ -436,6 +436,7 @@ textarea.inp{height:auto;min-height:72px;padding:10px 12px;resize:vertical;line-
 /* copy restriction */
 .nocopy,.pii-lock .nocopy{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 a[href^="tel:"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.copy-ok .nocopy,.copy-ok a[href^="tel:"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}  /* the Owner let this team copy numbers */
 /* collapsible sidebar */
 .app{transition:grid-template-columns .25s var(--ease)}
 .side-tg{display:flex;align-items:center;gap:8px;justify-content:flex-start}

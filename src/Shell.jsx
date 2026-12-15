@@ -172,14 +172,16 @@ export default function Shell({ me, onSignOut }) {
   const isDetail = baseOf(screen) !== screen
   useEffect(() => { setDetailTitle('') }, [screen])
 
-  // Staff can't copy phone numbers out of the CRM (copying other text works as usual). Clients see their own details, so it is off for them.
+  // Staff can't copy phone numbers out of the CRM unless the Owner allowed their team to (Admin → Mobile numbers; agents may by default).
+  // Copying other text works as usual. Clients see their own details, so it is off for them.
   useEffect(() => {
-    if (me.role === 'client') return undefined
+    document.body.classList.toggle('copy-ok', !!me.phone_copy)
+    if (me.role === 'client' || me.phone_copy) return undefined
     let lastNotice = 0
     return installCopyGuard(() => {
       if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers can’t be copied', 'alert') }
     })
-  }, [me.role])
+  }, [me.role, me.phone_copy])
 
   useEffect(() => {
     const onHash = () => setScreen(fromHash())
