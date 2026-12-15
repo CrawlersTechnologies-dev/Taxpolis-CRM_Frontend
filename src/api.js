@@ -87,13 +87,20 @@ export function qs(params) {
 // A file from the API (not JSON), e.g. the sample CSV.
 export async function apiBlob(path) {
   const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${await currentToken()}` } })
-  if (!res.ok) throw new ApiError(res.status, 'The download didn’t work. Please try again.')
+  if (!res.ok) {
+    let said = ''
+    try { said = (await res.json()).detail || '' } catch { /* not JSON */ }
+    throw new ApiError(res.status, said && res.status < 500 ? said : 'The download didn’t work. Please try again.')
+  }
   return res.blob()
 }
 
+// Saves a file from the API. The link is put on the page and cleaned up a little later: some browsers (Chrome on Chromebooks
+// especially) cancel the download if the link is removed or revoked in the same instant it is clicked.
 export async function apiDownload(path, filename) {
   const url = URL.createObjectURL(await apiBlob(path))
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename, style: 'display:none' })
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url) }, 60000)
 }

@@ -66,8 +66,9 @@ export default function ImportScreen({ head, onGo }) {
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
       a.download = 'taxpolis_leads_template.xlsx'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      a.style.display = 'none'
+      document.body.appendChild(a); a.click()
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href) }, 60000)
     } catch {
       toast('Couldn’t download the demo Excel', 'alert')
     }

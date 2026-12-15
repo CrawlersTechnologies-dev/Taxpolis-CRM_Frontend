@@ -53,8 +53,8 @@ export default function ClientLogins({ head }) {
   const sample = async () => {
     try {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await apiBlob('/api/admin/existing-clients/sample')), download: 'taxpolis_existing_clients_sample.xlsx' })
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      document.body.appendChild(a); a.click()
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href) }, 60000)
     } catch { toast('Couldn’t download the sample sheet', 'alert') }
   }
 
