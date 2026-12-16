@@ -112,9 +112,10 @@ function Main({ d, onSent }) {
     e.preventDefault()
     setBusy(true)
     try {
-      await apiPost(`/api/conversations/${d.lead.lead_id}/send`, { channel: ch, subject, body, template_id: tid || null, to })
+      const sent = await apiPost(`/api/conversations/${d.lead.lead_id}/send`, { channel: ch, subject, body, template_id: tid || null, to })
       setBody(''); setSubject(''); setTid('')
-      toast(CH[ch][0] + ' sent to ' + d.lead.name.split(' ')[0])
+      if (sent.delivery === 'retrying') toast(sent.error, 'alert')
+      else toast(CH[ch][0] + ' sent to ' + d.lead.name.split(' ')[0])
     } catch (err) {
       toast(err.message, 'alert')
     } finally {
@@ -135,7 +136,7 @@ function Main({ d, onSent }) {
               <div key={m.id}>
                 {sep}
                 <div className={'bub ' + (m.direction === 'out' ? 'me' : 'them')}>{m.subject && <span className="subj">{m.subject}</span>}{m.body}
-                  <div className="meta"><span className="cm-chip">{CH[m.channel][0]}</span>{m.direction === 'out' ? m.by || 'Taxpolis' : d.lead.name.split(' ')[0]}{m.template ? ` · template “${m.template}”` : ''} · {ftime(m.at)}{m.delivery === 'failed' && <b className="bad"> · not delivered</b>}</div></div>
+                  <div className="meta"><span className="cm-chip">{CH[m.channel][0]}</span>{m.direction === 'out' ? m.by || 'Taxpolis' : d.lead.name.split(' ')[0]}{m.template ? ` · template “${m.template}”` : ''} · {ftime(m.at)}{m.delivery === 'retrying' && <b className="bad"> · trying again…</b>}{m.delivery === 'failed' && <b className="bad"> · not delivered{m.error ? ': ' + m.error : ''}</b>}</div></div>
               </div>
             )
           }) : <div className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 30 }}>No messages yet.{d.can_send ? ' Say hello below.' : ''}</div>}
