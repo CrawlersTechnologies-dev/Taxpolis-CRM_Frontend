@@ -5,6 +5,7 @@ import { taxYear } from './util'
 import { installCopyGuard } from './copyGuard.js'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import Security from './Security.jsx'
+import MyEmail from './MyEmail.jsx'
 import DevViewAs from './DevViewAs.jsx'
 import { ClockMenu, useSignOut } from './hr/clock.jsx'
 
@@ -296,6 +297,7 @@ export default function Shell({ me, onSignOut }) {
 
 function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
   const [security, setSecurity] = useState(false)
+  const [myEmail, setMyEmail] = useState(false)
   const signOut = useSignOut(onSignOut)
   const toggleTheme = () => {
     const rt = document.documentElement
@@ -333,12 +335,14 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
               <small className="muted">{me.email} · {me.role_label}</small></div>
             <div className="sep" />
             {me.is_staff_member && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}
+            {me.is_staff_member && <button onClick={() => setMyEmail(true)}><Icon name="mail" />My email</button>}
             <DevViewAs />
             <button onClick={signOut.request}><Icon name="x" />Sign out</button>
           </div>
         </Dropdown>
       </div>
       {security && <Security onClose={() => setSecurity(false)} />}
+      {myEmail && <MyEmail onClose={() => setMyEmail(false)} />}
       {signOut.modal}
     </header>
   )
