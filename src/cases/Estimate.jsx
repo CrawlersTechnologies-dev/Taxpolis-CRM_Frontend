@@ -256,12 +256,13 @@ function Editor({ k, est, revising, onDone, onCancel }) {
   const [busy, setBusy] = useState(false)
   const setT = (i, p) => setTables(ts => ts.map((t, n) => (n === i ? { ...t, ...p } : t)))
   const setR = (i, j, p) => setTables(ts => ts.map((t, n) => (n === i ? { ...t, rows: t.rows.map((r, m) => (m === j ? { ...r, ...p } : r)) } : t)))
-  const g = key => ({ value: f[key], onChange: e => setF({ ...f, [key]: e.target.value }) })
+  const feeLocked = revising && est.can.revise_fee === false // Billing changes the amounts; the fee goes through Change fee
+  const g = key => ({ value: f[key], onChange: e => setF({ ...f, [key]: e.target.value }), ...(feeLocked && key !== 'note' ? { readOnly: true, title: 'Set by the CPA. Use Change fee for the fee.' } : {}) })
   const [custom, setCustom] = useState({}) // which tables are typing their own heading
 
   async function send() {
     if (!(+f.fee > 0)) return toast('Enter the estimation fee', 'alert')
-    if (revising && !f.note.trim()) return toast('Say what changed so Billing can explain it to the client', 'alert')
+    if (revising && !f.note.trim()) return toast(feeLocked ? 'Say what changed so the CPA knows' : 'Say what changed so Billing can explain it to the client', 'alert')
     const n = v => (v === '' || v == null ? null : +v)
     setBusy(true)
     try {
@@ -271,7 +272,7 @@ function Editor({ k, est, revising, onDone, onCancel }) {
 
   return (
     <Panel title={revising ? 'Revise estimate' : 'Tax planning estimate'} right={<Pill tone="blue">{revising ? 'Draft v' + (prev.v + 1) : 'Draft'}</Pill>}
-      sub={revising ? 'Billing sees the previous and the new figures side by side.' : `Add up to ${MAX} estimates for this client. Pick a heading for each and name it, e.g. TP or SP. Totals are calculated automatically.`}>
+      sub={feeLocked ? 'Change the refund or amount due figures. The CPA is told, and every version is kept. To change the fee, use Change fee.' : revising ? 'Billing sees the previous and the new figures side by side.' : `Add up to ${MAX} estimates for this client. Pick a heading for each and name it, e.g. TP or SP. Totals are calculated automatically.`}>
       {tables.map((t, i) => {
         const T = total(t)
         const known = HEADS.includes(headOf(t)) && !custom[i]
@@ -313,11 +314,11 @@ function Editor({ k, est, revising, onDone, onCancel }) {
         <div className="field"><label>Maximum fee ($)</label><input className="inp num" type="number" min="0" step="1" placeholder="Start the pitch here" {...g('feeMax')} /></div>
         <div className="field full"><label>Last year fee remarks</label><input className="inp" maxLength={300} placeholder="e.g. Filed with another preparer, paid $300" {...g('lastRemarks')} /></div>
         <div className="field full"><label>Details needed from the client</label><textarea className="inp" style={{ minHeight: 60 }} placeholder="Anything missing before filing, e.g. 1099-INT from Chase" {...g('details')} /></div>
-        <div className="field full"><label>{revising ? 'What changed (shown to Billing) *' : 'Note for billing'}</label>
+        <div className="field full"><label>{feeLocked ? 'What changed (shown to the CPA) *' : revising ? 'What changed (shown to Billing) *' : 'Note for billing'}</label>
           <textarea className="inp" style={{ minHeight: 60 }} placeholder={revising ? 'e.g. Client sent a corrected W-2' : 'Anything Billing should know when discussing with the client'} {...g('note')} /></div>
       </div>
       <div className="btns" style={{ marginTop: 14 }}>
-        <button type="button" className="btn pri" disabled={busy} onClick={send}><Icon name="send" />{revising ? `Save revision v${prev.v + 1} & notify Billing` : 'Send estimate to Billing'}</button>
+        <button type="button" className="btn pri" disabled={busy} onClick={send}><Icon name="send" />{revising ? `Save revision v${prev.v + 1} & notify ${feeLocked ? 'the CPA' : 'Billing'}` : 'Send estimate to Billing'}</button>
         {revising && <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>}
       </div>
     </Panel>

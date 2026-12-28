@@ -118,8 +118,9 @@ export default function ClientCase({ head, onGo }) {
                 {!k.invoice.settled && <tr><td><b>Balance due</b></td><td className="r"><b className="num">{usd(k.invoice.balance)}</b></td></tr>}
               </tbody></table></div>
               {k.invoice.note && <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{k.invoice.note}</div>}
-              {k.invoice.can_pay && <button className="btn pri" style={{ marginTop: 10 }} onClick={() => pay(k.id)}><Icon name="receipt" />Pay {usd(k.invoice.balance)} by card</button>}
-              {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{k.invoice.can_pay ? 'You pay on a secure Stripe page. ' : 'Our billing team will share the ways to pay. '}Your CPA starts your return once the payment is confirmed.</div>}
+              {k.invoice.pay_link && <a className="btn pri" style={{ marginTop: 10 }} href={k.invoice.pay_link} target="_blank" rel="noopener noreferrer"><Icon name="receipt" />Pay {usd(k.invoice.balance)}</a>}
+              {!k.invoice.pay_link && k.invoice.can_pay && <button className="btn pri" style={{ marginTop: 10 }} onClick={() => pay(k.id)}><Icon name="receipt" />Pay {usd(k.invoice.balance)} by card</button>}
+              {!k.invoice.settled && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>{k.invoice.pay_link ? 'The payment page opens in a new tab. ' : k.invoice.can_pay ? 'You pay on a secure Stripe page. ' : 'Our billing team will share the ways to pay. '}Your CPA starts your return once the payment is confirmed.</div>}
             </Panel>
           )}
           {k.estimate && (
@@ -134,7 +135,7 @@ export default function ClientCase({ head, onGo }) {
               <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>You can also check on the <a href="https://www.irs.gov/wheres-my-refund" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)' }} onClick={() => apiPost('/api/portal/activity', { event: 'refund', detail: 'IRS' }).catch(() => {})}>IRS “Where’s My Refund?”</a> page.</div>
             </Panel>
           )}
-          {!k.invoice?.can_pay && k.invoice && !k.invoice.settled && <Note>Paying by card online is not switched on yet. Our billing team will contact you with the ways to pay.</Note>}
+          {!k.invoice?.can_pay && !k.invoice?.pay_link && k.invoice && !k.invoice.settled && <Note>Paying by card online is not switched on yet. Our billing team will contact you with the ways to pay.</Note>}
         </div>
         <div className="stack">
           {d.sections.emails && <Panel title="Emails from Taxpolis">

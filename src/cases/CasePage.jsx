@@ -175,6 +175,7 @@ export default function CasePage({ head, me, onGo, id }) {
                   <tr><td><b>Total</b></td><td className="r"><b className="num">{money(k.invoice ? invTotal(k) : quoteTotal(k), 1)}</b></td></tr>
                 </tbody>
               </table></div>
+              {k.invoice && <PayLinkRow k={k} canEdit={billingActs} run={run} />}
               {k.invoice?.payments.length > 0 && (
                 <div style={{ padding: '10px 16px 4px' }}>
                   {k.invoice.payments.map((p, i) => <div className="row sb" key={i} style={{ fontSize: 12.5 }}><span className="ok b">Paid {money(p.amt, 1)}</span><span className="muted">{p.method} · {fdt(p.t)}</span></div>)}
@@ -507,6 +508,7 @@ function Billing({ k, run, by, onGo }) {
   const [editing, setEditing] = useState(false)
   const [discount, setDiscount] = useState(0)
   const [ch, setCh] = useState('Email + portal')
+  const [payLink, setPayLink] = useState('')
   const fee = quoteTotal(k)
   const d = Math.min(fee, Math.max(0, discount))
   const friend = k.friendOff ? Math.max(0, Math.min(k.friendOff, fee - d - 1)) : 0 // a referred friend's automatic discount, on top of Billing's
@@ -543,13 +545,40 @@ function Billing({ k, run, by, onGo }) {
         </div>
       )}
       {k.quote.note && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>CPA note: {k.quote.note}</div>}
+      <Field label="Payment link (optional)"><input className="inp" type="url" value={payLink} onChange={e => setPayLink(e.target.value)} placeholder="https://… your Stripe, PayPal or QuickBooks link. Empty = the Owner’s default link" /></Field>
       <Field label="Send by"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Email + portal', 'WhatsApp + portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
         if (!(discount >= 0 && discount < fee)) return toast('Discount must be less than the fee', 'alert')
         if (floorMsg) return toast(floorMsg, 'alert')
-        run({ api: () => apiPost(`/api/cases/${k.id}/invoice`, { discount, channel: ch }), fn: x => flow.shareInvoice(x, discount, ch, by) }, 'Invoice shared with ' + k.clientName)
+        if (payLink.trim() && !/^https:\/\/\S+\.\S+/.test(payLink.trim())) return toast('Paste the full payment link, starting with https://', 'alert')
+        run({ api: () => apiPost(`/api/cases/${k.id}/invoice`, { discount, channel: ch, pay_link: payLink.trim() }), fn: x => flow.shareInvoice(x, discount, ch, by) }, 'Invoice shared with ' + k.clientName)
       }}>Send payment link</button>
     </Panel>
+  )
+}
+
+// The payment link on a sent invoice: shown to staff, and Billing or the Owner can change it while payment is awaited.
+function PayLinkRow({ k, canEdit, run }) {
+  const [edit, setEdit] = useState(false)
+  const link = k.invoice.payLink || ''
+  return (
+    <div style={{ padding: '10px 16px 4px', fontSize: 12.5 }}>
+      <div className="row sb" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <span className="muted">Payment link</span>
+        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{link}</a> : <span className="muted">None · Billing shares the ways to pay</span>}</span>
+        {canEdit && <button className="btn xs ghost" onClick={() => setEdit(true)}>{link ? 'Change' : 'Add link'}</button>}
+      </div>
+      {edit && (
+        <Modal title="Payment link" submit="Save" onClose={() => setEdit(false)} onSubmit={async v => {
+          const value = (v.pay_link || '').trim()
+          if (value && !/^https:\/\/\S+\.\S+/.test(value)) return 'Paste the full payment link, starting with https://'
+          await run({ api: () => apiPost(`/api/cases/${k.id}/pay-link`, { pay_link: value }) }, value ? 'Payment link saved' : 'Payment link removed')
+        }}>
+          <Field label="Link the client pays on"><input className="inp" name="pay_link" type="url" defaultValue={link} placeholder="https://…" /></Field>
+          <div className="muted" style={{ fontSize: 12 }}>The client sees it in their portal straight away. Leave it empty to remove it.</div>
+        </Modal>
+      )}
+    </div>
   )
 }
 
