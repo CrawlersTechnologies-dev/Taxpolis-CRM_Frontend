@@ -65,10 +65,10 @@ export default function LeadFilters({ initial, q, meta, onApply, onClose }) {
           </div>
           {meta.scope === 'all' && select('agent', 'Agent', [['none', 'Unassigned'], ...meta.agents.map(a => [String(a.id), a.name])])}
           <div className="fx-2">
-            {meta.sources.length > 0 && select('source', 'Source', meta.sources.map(s => [s.prefix, s.name]))}
-            {select('visa', 'Visa', meta.visas.map(v => [v, v]))}
+            {meta.sources.length > 0 && select('source', 'Source (lead ID prefix)', meta.sources.map(s => [s.prefix, s.prefix + ' · ' + s.name]))}
+            {select('fileno', 'File number', [['with', 'Has a file number'], ['without', 'No file number']])}
           </div>
-          {select('state', 'State', meta.states.map(s => [s, s]))}
+          <div className="muted" style={{ fontSize: 12, margin: '-2px 0 10px' }}>To find one client, type their lead ID or file number (MT-1024, TP-0359) in the search box. Several can be pasted at once.</div>
           <div className="fx-sec"><div className="fx-l">Date added</div>
             <div className="seg fx-seg">
               {[['', 'Any time'], ['today', '24 hours'], ['7', '7 days'], ['30', '30 days']].map(([v, l]) => (

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
-import { Panel, Pill, toast } from '../ui'
+import { useEffect, useRef, useState } from 'react'
+import { apiBlob, apiGet, apiPost } from '../api'
+import { Icon, Panel, Pill, toast } from '../ui'
 
 const KEYS = ['lead', 'old', 'file', 'staff', 'date', 'name', 'phone', 'email', 'filing', 'ftype', 'ref', 'refund', 'efile']
 
@@ -12,6 +12,23 @@ export default function SheetImport({ head }) {
   const [sample, setSample] = useState('')
   const [makeLeads, setMakeLeads] = useState(true)
   const [busy, setBusy] = useState(false)
+  const fileInput = useRef(null)
+  const sampleExcel = async () => {
+    try {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await apiBlob('/api/admin/sheet-import/sample')), download: 'taxpolis_sheet_import_sample.xlsx' })
+      a.click(); URL.revokeObjectURL(a.href)
+    } catch (e) { toast(e.message, 'alert') }
+  }
+  const fromExcel = async f => {
+    if (!f) return
+    setBusy(true)
+    const body = new FormData()
+    body.append('file', f)
+    try {
+      const { text: t } = await apiPost('/api/admin/sheet-import/excel', body)
+      setText(t); setData(await apiPost('/api/admin/sheet-import/check', { text: t }))
+    } catch (e) { toast(e.message, 'alert') } finally { setBusy(false) }
+  }
   useEffect(() => { apiGet('/api/admin/sheet-import/check').then(r => setSample(r.sample), () => {}) }, [])
 
   const check = async () => {
@@ -38,8 +55,12 @@ export default function SheetImport({ head }) {
               placeholder={'LEAD ID\tOLD FILE NO\tFILE NO\tSTAFF\tDATE\tNAME\tCONTACT\tMAIL\tREMARKS\tREFERRED BY\tREFUND STATUS\tEFILE STATUS'} />
             <div className="btns" style={{ marginTop: 10 }}>
               <button className="btn pri" disabled={busy || !text.trim()} onClick={check}>Check rows</button>
+              <button className="btn" disabled={busy} onClick={() => fileInput.current.click()}><Icon name="upload" />Upload Excel or CSV</button>
+              <button className="btn ghost" onClick={sampleExcel}><Icon name="file" />Download sample Excel</button>
               <button className="btn ghost" disabled={!sample} onClick={() => { setText(sample); setData(null) }}>Use sample</button>
+              <input ref={fileInput} type="file" accept=".xlsx,.csv" hidden onChange={e => { fromExcel(e.target.files[0]); e.target.value = '' }} />
             </div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>The first row must be the headings (a title row above them is fine). Bringing in existing clients so they get portal logins? Use Admin → Client logins.</div>
           </Panel>
           {data && (
             <Panel title={`${data.rows.length} rows · ${ready.length} ready`}>

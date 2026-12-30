@@ -28,22 +28,40 @@ export function LogResponse({ k, initial = 'estsent', onClose, onSaved }) {
   )
 }
 
-// Case page (Billing and the Owner, while the file is with Billing, invoiced or paid): the last five responses and Log response.
+// Case page (Billing and the Owner, while the file is with Billing, invoiced or paid): at the top of the right side, the disposition and
+// remarks to save in one go (no trip back to the Leads list), then the last five responses. What is saved here is the same disposition
+// the Billing leads list shows, so both stay in step.
 export function BillingResponses({ k, me, onSaved }) {
-  const [open, setOpen] = useState(false)
+  const [st, setSt] = useState(k.billDisposition || 'estsent')
+  const [note, setNote] = useState('')
+  const [nx, setNx] = useState('')
+  const [busy, setBusy] = useState(false)
   if (!['billing', 'owner'].includes(me.role) || !['billing', 'invoiced', 'paid'].includes(k.status)) return null
   const log = (k.billLog || []).slice(0, 5)
+  const save = async () => {
+    if (st === 'willpay' && !nx) return toast('Pick the date they said they will pay.', 'alert')
+    setBusy(true)
+    try {
+      const r = await apiPost(`/api/cases/${k.id}/billing-note`, { response: true, disposition: st, note: note.trim(), next_at: nx ? new Date(nx).toISOString() : '' })
+      toast(nx ? 'Saved · follow-up task added' : 'Disposition saved', 'check')
+      setNote(''); setNx(''); onSaved?.(r)
+    } catch (e) { toast(e.message, 'alert') }
+    setBusy(false)
+  }
   return (
-    <Panel title="Billing responses">
-      {log.length ? log.map((r, i) => (
+    <Panel title="Disposition & remarks" right={k.billDisposition ? <Pill tone={respTone(k.billDisposition)}>{RESPONSES.find(r => r[0] === k.billDisposition)?.[1] || k.billDisposition}</Pill> : null}>
+      <Field label="Response"><select className="inp" value={st} onChange={e => setSt(e.target.value)}>{RESPONSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+      <Field label="Remarks"><input className="inp" value={note} maxLength={300} onChange={e => setNote(e.target.value)} placeholder="e.g. Agreed $650, will pay after the 22nd evening" /></Field>
+      <Field label={st === 'willpay' ? 'Date they will pay *' : 'Next follow-up (optional)'}><input className="inp" type="datetime-local" value={nx} min={localInput(new Date())} onChange={e => setNx(e.target.value)} /></Field>
+      <button className="btn pri sm" disabled={busy} onClick={save}><Icon name="check" />Save response</button>
+      <div className="muted" style={{ fontSize: 11.5, marginTop: 6 }}>Shows on the Billing leads list too. Never write an SSN or account number here.</div>
+      {log.length > 0 && <div style={{ marginTop: 12 }}><div className="fx-l" style={{ marginBottom: 4 }}>Logged responses</div>{log.map((r, i) => (
         <div key={i} style={{ padding: '7px 0', borderBottom: '1px solid var(--line)', fontSize: 12.5 }}>
           <div className="row sb"><Pill tone={respTone(r.st)}>{r.label}</Pill><span className="muted">{ago(r.at)} · {r.by}</span></div>
           {r.note && <div className="fg2" style={{ marginTop: 3 }}>{r.note}</div>}
           {r.next && <div className="muted" style={{ fontSize: 11.5 }}>Follow up {followText(r.next)}</div>}
         </div>
-      )) : <div className="muted" style={{ fontSize: 13 }}>No responses logged yet.</div>}
-      <div style={{ marginTop: 10 }}><button className="btn sm" onClick={() => setOpen(true)}><Icon name="plus" />Log response</button></div>
-      {open && <LogResponse k={k} onClose={() => setOpen(false)} onSaved={r => { setOpen(false); onSaved?.(r) }} />}
+      ))}</div>}
     </Panel>
   )
 }

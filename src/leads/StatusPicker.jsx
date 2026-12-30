@@ -20,7 +20,8 @@ export default function StatusPicker({ lead, statuses, onChanged }) {
     if (status === 'callback' || status === 'dnc') return setAsking(status)
     try {
       await save(status)
-      toast(`${lead.name.split(' ')[0]} → ${statuses.find(s => s.key === status).label}`)
+      const lost = ['wrong', 'not_interested'].includes(status)
+      toast(`${lead.name.split(' ')[0]} → ${statuses.find(s => s.key === status).label}` + (lost ? ' · moved to Lost leads (button next to the lead count)' : ''))
     } catch (err) {
       toast(err.message, 'alert')
     }

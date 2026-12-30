@@ -29,7 +29,7 @@ export default function CpaDesk({ head, me, onGo }) {
         { l: 'Ready to close', v: by('verified').length }, { l: 'Closed', v: byStatus.closed || 0 }]} />
       <div className="filt" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="search-in" style={{ flex: 1, minWidth: 220 }}><Icon name="search" /><input placeholder="Search client, file no, old file no or lead ID" aria-label="Search" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></div>
-        {sel('Kind of return', 'rk', <><option value="">All filings ({All.length})</option><option value="REG">Regular (REG) ({All.filter(k => k.returnKind !== 'AMD').length})</option><option value="AMD">Amendment (AMD) ({All.filter(k => k.returnKind === 'AMD').length})</option></>)}
+        {sel('Kind of return', 'rk', <><option value="">All filings ({All.length})</option><option value="REG">Regular (REG) ({All.filter(k => !k.returnKind || k.returnKind === 'REG').length})</option><option value="AMD">Amendment (AMD) ({All.filter(k => k.returnKind === 'AMD').length})</option></>)}
         {sel('Extension', 'ex', <><option value="">Extension: any</option><option value="yes">Extension filed ({All.filter(k => k.extensionFiled).length})</option><option value="no">No extension ({All.filter(k => !k.extensionFiled).length})</option></>)}
         {sel('File type', 'ft', <><option value="">All file types</option>{types.map(t => <option key={t}>{t}</option>)}<option value="__none">File type not set</option></>)}
         {sel('Filed by', 'by', <><option value="">Filed: any</option><option value="efile">E-filed</option><option value="paper">Paper filed</option><option value="not">Not filed yet</option></>)}

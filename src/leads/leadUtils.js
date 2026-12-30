@@ -13,13 +13,13 @@ export const FILTER_STATUSES = [
 
 export const ADDED = { today: 'Last 24 hours', 7: 'Last 7 days', 30: 'Last 30 days' }
 
-export const emptyFilters = () => ({ st: [], agent: '', source: '', visa: '', state: '', added: '', stale: false })
+export const emptyFilters = () => ({ st: [], agent: '', source: '', fileno: '', visa: '', state: '', added: '', stale: false })
 
-export const filterCount = f => (f.st.length ? 1 : 0) + ['agent', 'source', 'visa', 'state', 'added', 'stale'].filter(k => f[k]).length
+export const filterCount = f => (f.st.length ? 1 : 0) + ['agent', 'source', 'fileno', 'visa', 'state', 'added', 'stale'].filter(k => f[k]).length
 
 // Filters as API parameters for /api/leads.
 export const filterParams = (f, q) => ({
-  q, status: f.st.join(','), agent: f.agent, source: f.source, visa: f.visa, state: f.state,
+  q, status: f.st.join(','), agent: f.agent, source: f.source, fileno: f.fileno, visa: f.visa, state: f.state,
   added: f.added, stale: f.stale,
 })
 
@@ -29,6 +29,7 @@ export function filterTags(f, meta) {
   if (f.st.length) tags.push(['st', 'Status: ' + FILTER_STATUSES.filter(s => f.st.includes(s[0])).map(s => s[1]).join(', ')])
   if (f.agent) tags.push(['agent', 'Agent: ' + (f.agent === 'none' ? 'Unassigned' : meta.agents.find(a => String(a.id) === f.agent)?.name)])
   if (f.source) tags.push(['source', 'Source: ' + (meta.sources.find(s => s.prefix === f.source)?.name || f.source)])
+  if (f.fileno) tags.push(['fileno', f.fileno === 'with' ? 'Has a file number' : 'No file number'])
   if (f.visa) tags.push(['visa', 'Visa: ' + f.visa])
   if (f.state) tags.push(['state', 'State: ' + f.state])
   if (f.added) tags.push(['added', 'Added: ' + ADDED[f.added]])

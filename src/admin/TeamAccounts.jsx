@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost, apiPut } from '../api'
+import MyEmail from '../MyEmail.jsx'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
@@ -45,6 +46,7 @@ export default function TeamAccounts({ head, me }) {
   const [adding, setAdding] = useState(false)
   const [policy, setPolicy] = useState(null)
   const [resetting, setResetting] = useState(null)
+  const [mailFor, setMailFor] = useState(null) // whose email account the Owner is setting up
   const [lead, setLead] = useState(null) // the person we are making (or un-making) a team lead
   const [editing, setEditing] = useState(null) // the person whose name or role is being changed
   const [roleSel, setRoleSel] = useState('') // the role picked in the Edit window (a hand-over is asked only when the team changes)
@@ -130,8 +132,9 @@ export default function TeamAccounts({ head, me }) {
                       {self ? <span className="muted" style={{ fontSize: 12 }}>You</span> : (
                         <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                           {p.can_lead && p.status !== 'deactivated' && <button className="btn xs" onClick={() => setLead(p)}>{p.team_lead ? 'Remove team lead' : 'Make team lead'}</button>}
+                          {p.status !== 'deactivated' && <button className="btn xs" onClick={() => setMailFor(p)}><Icon name="mail" />Email</button>}
                           {p.authenticator && <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>}
-                          <button className="btn xs" onClick={() => { setEditing(p); setRoleSel(p.role) }}>Edit</button>
+                          {p.role !== 'owner' && <button className="btn xs" onClick={() => { setEditing(p); setRoleSel(p.role) }}>Edit</button>}
                           {p.status !== 'deactivated'
                             ? <button className="btn xs ghost" onClick={() => setDeactivating(p)}>Deactivate</button>
                             : <button className="btn xs" onClick={async () => { try { await apiPost(`/api/staff/${p.id}/reactivate`, {}); toast(p.full_name + ' can sign in again', 'check'); load() } catch (e) { toast(e.message, 'alert') } }}>Reactivate</button>}
@@ -191,6 +194,7 @@ export default function TeamAccounts({ head, me }) {
           <Field label="Reason (optional)"><input className="inp" name="why" maxLength={200} placeholder="e.g. Left the company" /></Field>
         </Modal>
       )}
+      {mailFor && <MyEmail staff={mailFor} onClose={() => setMailFor(null)} />}
       {resetting && (
         <Modal title={'Reset authenticator · ' + resetting.full_name} submit="Reset" danger onClose={() => setResetting(null)} onSubmit={async () => {
           await apiPost(`/api/staff/${resetting.id}/reset-totp`, {})
@@ -221,8 +225,10 @@ function AddStaff({ roles, onClose, onAdded }) {
       <Field label="Role *">
         <select className="inp" name="role" defaultValue="caller">
           {roles.map(r => <option key={r.key} value={r.key}>{r.label}{r.custom ? ` (custom · ${r.base_label})` : ''}</option>)}
+          <option value="owner">Owner (Admin) · full access, a backup admin</option>
         </select>
       </Field>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Add a second Owner so you never lose access if one email account is lost. An Owner can do everything you can.</div>
       <Note icon="shield">
         They sign in with <b>Google</b> using this email, then enter the 6-digit code we email them.
         There’s no password to share. Their account shows <b>Invite sent</b> until their first sign-in.

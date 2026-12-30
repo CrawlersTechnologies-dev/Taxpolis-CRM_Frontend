@@ -42,6 +42,10 @@ export default function ReferralLeads({ head, onGo }) {
       <div className="filt"><span className="muted" style={{ fontSize: 13 }}>Assign selected to</span>
         <select className="inp" style={{ width: 'auto' }} aria-label="Assign to" value={to} onChange={e => setTo(e.target.value)}><option value="rr">Share across agents</option>{d.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
         <button className="btn sm pri" onClick={assign}>Assign selected{picked.size ? ` (${picked.size})` : ''}</button>
+        <button className="btn sm" onClick={async () => {
+          if (!picked.size) return toast('Tick at least one friend', 'alert')
+          try { const r = await apiPost('/api/referral-leads/approve', { lead_ids: [...picked] }); toast(`${r.approved} approved · their agents can call them now`, 'check'); setPicked(new Set()); load() } catch (e) { toast(e.message, 'alert') }
+        }}>Approve selected</button>
       </div>
       <div className="grid g31" style={{ alignItems: 'start' }}>
         <div className="stack">
@@ -59,7 +63,7 @@ export default function ReferralLeads({ head, onGo }) {
                       <td>{r.added_by}<div className="muted" style={{ fontSize: 11.5 }}>{r.added_role}</div></td>
                       <td>{r.via}<div className="muted" style={{ fontSize: 11.5 }}>{ago(r.at)}</div></td>
                       <td>{r.agent || <span className="warn b">Unassigned</span>}</td>
-                      <td><Pill tone={r.stage === 'case' ? 'green' : ''}>{r.status}</Pill></td>
+                      <td><Pill tone={r.stage === 'case' ? 'green' : ''}>{r.status}</Pill>{!r.approved && <div><Pill tone="amber">Waiting for approval</Pill></div>}</td>
                     </tr>
                   ))}
                 </tbody>

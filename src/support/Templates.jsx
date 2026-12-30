@@ -3,7 +3,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from '../api'
 import { DataTable, FilterBar } from '../parts'
 import { Empty, Field, Icon, Modal, Note, Pill, ago, toast } from '../ui'
 
-const SAMPLE = { first_name: 'Sneha', full_name: 'Sneha Iyer', agent_name: 'Anita K.', sender_name: 'Anita K.', doc_link: 'https://taxpolis.com/upload/…', invoice_amount: '$310.00', tax_year: '2025', company: 'Taxpolis' }
+const SAMPLE = { first_name: 'Sneha', full_name: 'Sneha Iyer', agent_name: 'Anita K.', sender_name: 'Anita K.', doc_link: 'https://taxpolis.com/upload/…', invoice_amount: '$310.00', tax_year: '2025', company: 'Taxpolis', estimate: 'TAX PLANNING ESTIMATION\nFederal: $7,604\nState (VA): $3,667\nTotal Refund: $11,271' }
 const fill = text => String(text || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => SAMPLE[k] || m)
 const CH = { email: ['Email', 'mail', 'blue'], whatsapp: ['WhatsApp', 'wa', 'green'], sms: ['SMS', 'sms', 'amber'] }
 const ChPill = ({ c }) => <Pill tone={CH[c][2]}>{CH[c][0]}</Pill>

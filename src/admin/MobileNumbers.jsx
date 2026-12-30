@@ -24,6 +24,13 @@ export default function MobileNumbers({ head }) {
     } catch (e) { toast(e.message, 'alert') }
   }
 
+  const setEmailCopy = async (team, email_copy) => {
+    try {
+      setD(await apiPut('/api/admin/phone-visibility', { role: team.role, email_copy }))
+      toast(`Saved · ${team.label} ${email_copy ? 'can copy emails' : 'can’t copy emails'}`, 'lock')
+    } catch (e) { toast(e.message, 'alert') }
+  }
+
   return (
     <>
       {head()}
@@ -34,7 +41,8 @@ export default function MobileNumbers({ head }) {
               <div className="pc-row" key={t.role}>
                 <div className="t"><b>{t.label}</b><span>Shows as: <span className="mono">{t.example}</span>{t.default ? '' : ' · changed from the default'}</span></div>
                 <select className="inp" aria-label={t.label} style={{ height: 34, width: 'auto' }} value={t.mode} onChange={e => set(t, e.target.value)}>{d.modes.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}</select>
-                <label className="row" style={{ gap: 6, fontSize: 12.5, whiteSpace: 'nowrap' }} title="Select, copy and drag the number out of the CRM"><input type="checkbox" checked={t.copy} aria-label={t.label + ' can copy numbers'} onChange={e => setCopy(t, e.target.checked)} />Can copy</label>
+                <label className="row" style={{ gap: 6, fontSize: 12.5, whiteSpace: 'nowrap' }} title="Select, copy and drag the number out of the CRM"><input type="checkbox" checked={t.copy} aria-label={t.label + ' can copy numbers'} onChange={e => setCopy(t, e.target.checked)} />Can copy numbers</label>
+                <label className="row" style={{ gap: 6, fontSize: 12.5, whiteSpace: 'nowrap' }} title="Select and copy client email addresses"><input type="checkbox" checked={!!t.email_copy} aria-label={t.label + ' can copy emails'} onChange={e => setEmailCopy(t, e.target.checked)} />Can copy emails</label>
               </div>
             ))}
             <div className="pc-row"><div className="t"><b>Owner / Admin</b><span>Always sees the full number</span></div><Pill tone="green">Full number</Pill></div>
@@ -46,7 +54,7 @@ export default function MobileNumbers({ head }) {
               The number is hidden on the server, so it never reaches that person’s browser. It applies on lead lists and pages, case pages, the Billing call list, Conversations and the WhatsApp inbox.<br /><br />
               <b>Last 4 digits</b> is enough to confirm the client on a call. <b>Hidden</b> shows no digits at all.<br /><br />
               People who can’t see numbers also can’t find a lead by typing its number into search.<br /><br />
-              <b>Can copy</b> lets that team select and copy numbers and emails it can see (no team can until you allow it). A hidden or last-4 number has nothing to copy.<br /><br />
+              <b>Can copy numbers</b> and <b>Can copy emails</b> are separate: you can let a team copy emails while numbers stay locked (no team can until you allow it). A hidden or last-4 number has nothing to copy.<br /><br />
               A masked number can’t be dialled or opened in WhatsApp from the CRM until the phone system is connected.<br /><br />
               Every change is saved in the audit log.
             </div>

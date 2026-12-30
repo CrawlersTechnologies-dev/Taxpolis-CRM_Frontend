@@ -124,7 +124,7 @@ export default function ClientCase({ head, onGo }) {
             </Panel>
           )}
           {k.estimate && (
-            <Panel title="Your tax estimate" right={k.estimate.updated ? <Pill tone="amber">Updated</Pill> : null}>
+            <Panel title="Your tax estimate">
               <div className="est-grid">{k.estimate.tables.map((t, i) => <EstTable key={i} t={t} />)}</div>
               <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>Amounts in brackets are payable. Estimates are based on the documents you shared.</div>
             </Panel>

@@ -36,6 +36,7 @@ export default function LeadsScreen({ head, me, onGo }) {
   const [adding, setAdding] = useState(false)
   const [referring, setReferring] = useState(false)
   const [messaging, setMessaging] = useState(false)
+  const [bulk, setBulk] = useState(false) // Bulk assign: a number of matching leads to one agent
   const topRef = useRef(null)
 
   useEffect(() => { apiGet('/api/leads/meta').then(setMeta, setError) }, [])
@@ -103,7 +104,8 @@ export default function LeadsScreen({ head, me, onGo }) {
   const goPage = p => { setPage(p); topRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
   const from = data.total ? (data.page - 1) * data.page_size + 1 : 0
 
-  const actions = (can.add || can.ref_add) && <>
+  const actions = (can.add || can.ref_add || can.assign) && <>
+    {can.assign && meta.agents.length > 0 && <button className="btn" onClick={() => setBulk(true)}><Icon name="user" />Bulk assign</button>}
     {can.ref_add && <button className="btn" onClick={() => setReferring(true)}><Icon name="plus" />Add referred lead</button>}
     {can.add && <>
     {me.role === 'owner' && <button className="btn" onClick={() => apiDownload('/api/admin/filed-archive/export?type=xlsx', `taxpolis_filed_closed_leads_${new Date().toISOString().slice(0, 10)}.xlsx`).catch(e => toast(e.message, 'alert'))}>
@@ -131,12 +133,18 @@ export default function LeadsScreen({ head, me, onGo }) {
       )}
       <div className="filt fx-bar" ref={topRef}>
         <div className="search-in"><Icon name="search" />
-          <input placeholder="Search name, phone, email or lead IDs (MT-1024, WEB-355)" value={q} onChange={e => setQ(e.target.value)} aria-label="Search leads" />
+          <input placeholder="Search name, phone, email, lead IDs or file numbers (MT-1024, TP-0359)" value={q} onChange={e => setQ(e.target.value)} aria-label="Search leads" />
         </div>
         <button className={'btn fx-btn' + (nFx ? ' on' : '')} aria-haspopup="dialog" onClick={() => setShowFx(true)}>
           <Icon name="filter" />Filters{nFx > 0 && <span className="fx-n">{nFx}</span>}
         </button>
         <span className="muted fcount">{data.total.toLocaleString()} lead{data.total === 1 ? '' : 's'}{data.pages > 1 ? ` · page ${data.page} of ${data.pages}` : ''}</span>
+        {data.by_status?.lost > 0 && (
+          <button className={'btn sm' + (fx.st.length === 1 && fx.st[0] === 'lost' ? ' on' : '')} title="Wrong number, not interested and do-not-call leads"
+            onClick={() => setFx(f => ({ ...f, st: f.st.length === 1 && f.st[0] === 'lost' ? [] : ['lost'] }))}>
+            {fx.st.length === 1 && fx.st[0] === 'lost' ? 'Back to active leads' : `Lost leads (${data.by_status.lost})`}
+          </button>
+        )}
       </div>
       {tags.length > 0 && (
         <div className="fx-tags">
@@ -169,7 +177,7 @@ export default function LeadsScreen({ head, me, onGo }) {
             <thead><tr>
               {can.assign && <th><input type="checkbox" className="chk chk-all" aria-label="Select all on this page" checked={allOnPage}
                 onChange={() => { setAllIds(null); setPicked(allOnPage ? new Set() : new Set(pageIds)) }} /></th>}
-              <th>Lead ID</th><th>Name</th><th>Visa</th><th>State</th><th>Phone</th><th>Status</th><th>Agent</th><th>{meta.sources.length ? 'Source' : 'Remarks'}</th><th>Last touch</th><th className="r" />
+              <th>Lead ID · File no</th><th>Name</th><th>Visa</th><th>State</th><th>Phone</th><th>Status</th><th>Agent</th><th>{meta.sources.length ? 'Source' : 'Remarks'}</th><th>Last touch</th><th className="r" />
             </tr></thead>
             <tbody>
               {rows.map(l => (
@@ -177,7 +185,7 @@ export default function LeadsScreen({ head, me, onGo }) {
                   onClick={e => { if (!e.target.closest('button,select,input,a,label')) onGo('lead/' + l.lead_id) }}>
                   {can.assign && <td><input type="checkbox" className="chk" aria-label={`Select ${l.name}`}
                     checked={!!allIds || picked.has(l.lead_id)} onChange={() => { setAllIds(null); togglePick(l.lead_id) }} /></td>}
-                  <td><span className="lid nolab" style={{ fontSize: 12 }}>{l.lead_id}</span></td>
+                  <td><span className="lid nolab" style={{ fontSize: 12 }}>{l.lead_id}</span>{l.old_file_nos && <div className="mono muted" style={{ fontSize: 11 }} title="File number">{l.old_file_nos}</div>}{l.waiting_approval && <div><Pill tone="amber" title="A referred friend: the Owner or Compliance must approve before anyone calls">Waiting for approval</Pill></div>}</td>
                   <td><span className="nm">{l.name}</span> {l.untouched && <Pill tone="red">untouched 24h</Pill>}</td>
                   <td>{l.visa}</td>
                   <td>{l.state}</td>
@@ -217,6 +225,26 @@ export default function LeadsScreen({ head, me, onGo }) {
       {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
       {showFx && <LeadFilters initial={fx} q={query} meta={meta} onApply={setFx} onClose={() => setShowFx(false)} />}
       {messaging && <MessageAll ids={allIds || [...picked]} onClose={() => setMessaging(false)} />}
+      {bulk && (
+        <Modal title="Bulk assign leads" submit="Assign" onClose={() => setBulk(false)} onSubmit={async v => {
+          const n = Math.floor(+v.count)
+          if (!(n >= 1 && n <= 10000)) return 'Enter how many, from 1 to 10,000.'
+          const agent = meta.agents.find(a => String(a.id) === v.agent)
+          const { lead_ids } = await apiGet('/api/leads' + qs({ ...filterParams(fx, query), ids_only: 1 }))
+          const ids = lead_ids.slice(0, n)
+          if (!ids.length) return 'No leads match the current filters.'
+          const r = await apiPost('/api/leads/assign', { lead_ids: ids, agent: +v.agent })
+          toast(`${r.assigned.toLocaleString()} lead${r.assigned === 1 ? '' : 's'} assigned to ${agent.name}`, 'check')
+          setPicked(new Set()); setAllIds(null); load()
+        }}>
+          <div className="fg2" style={{ fontSize: 13, marginBottom: 10 }}>
+            Takes leads from the list as it is filtered now ({data.total.toLocaleString()} matching{nFx || query ? '' : ' · tip: filter Agent → Unassigned first'}), oldest first in the list order, up to 10,000 at a time.
+          </div>
+          <Field label="Assign to"><select className="inp" name="agent" defaultValue={String(meta.agents[0]?.id || '')}>{meta.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+          <Field label="How many leads"><input className="inp" name="count" type="number" min="1" max="10000" defaultValue={Math.min(data.total, 1000)} /></Field>
+          <Note icon="info">The agent gets one notification and one task for the whole batch.</Note>
+        </Modal>
+      )}
       {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => { setReferring(false); load() }} />}
       {adding && <AddLeadModal meta={meta} onClose={() => setAdding(false)} onAdded={lead => {
         toast(`Lead added · ${lead.lead_id}`)

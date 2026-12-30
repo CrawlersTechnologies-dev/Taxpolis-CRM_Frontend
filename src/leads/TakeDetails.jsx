@@ -84,7 +84,7 @@ export default function TakeDetails({ lead, onClose, onChanged }) {
       {problems && (
         <Note icon="alert" tone="warn"><b>{problems.message}</b>{problems.list.length > 0 && <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>{problems.list.map((p, i) => <li key={i}>{p}</li>)}</ul>}</Note>
       )}
-      <UploadQuestionnaire key={version} call={call} token="agent" locked={locked} lockedLabel="Locked · return filed"
+      <UploadQuestionnaire key={version} call={call} token="agent" searchable locked={locked} lockedLabel="Locked · return filed"
         title="Client details" intro={`You are filling this in for ${lead.name} while you talk. Answers are saved as you go and stored encrypted; SSN and ITIN numbers show masked once saved. Never read a number out on a message or write it in remarks. Not compulsory: you can skip it with a reason, or upload a filled questionnaire Excel.`}
         onData={onData} onComplete={() => onChanged?.()} />
     </Modal>

@@ -131,14 +131,16 @@ export default function ImportScreen({ head, onGo }) {
       <div className="grid g21">
         <Panel title="Preview" flush>
           <div className="tw"><table className="t">
-            <thead><tr><th>Lead ID</th><th>Source</th><th>Name</th><th>Phone</th><th>Visa</th><th>State</th><th>Result</th></tr></thead>
+            <thead><tr><th>Lead ID</th><th>File no</th><th>Source</th><th>Name</th><th>Phone</th><th>Email</th><th>Visa</th><th>State</th><th>Result</th></tr></thead>
             <tbody>
-              {rows.map(r => (
+              {rows.slice(0, 500).map(r => (
                 <tr key={r.row}>
                   <td>{r.lead_id ? <span className="mono">{r.lead_id}</span> : <span className="muted">auto · {r.prefix}</span>}</td>
+                  <td className="mono">{r.file_nos || <span className="muted">—</span>}</td>
                   <td>{r.source || <span className="muted">—</span>}</td>
                   <td><span className="nm">{r.name || <span className="muted">(no name)</span>}</span></td>
                   <td><span className="mono">{r.phone}</span></td>
+                  <td>{r.email || <span className="muted">—</span>}</td>
                   <td>{r.visa || r.visa_raw}</td>
                   <td>{r.state}</td>
                   <td><Pill tone={tone[r.result]}>{r.result === 'new' ? 'New' : r.detail}</Pill></td>
@@ -146,6 +148,7 @@ export default function ImportScreen({ head, onGo }) {
               ))}
             </tbody>
           </table></div>
+          {rows.length > 500 && <div className="muted" style={{ fontSize: 12, padding: '8px 16px' }}>Showing the first 500 of {rows.length.toLocaleString()} rows. All of them are checked and imported.</div>}
         </Panel>
         <Panel title="Assign & import">
           <Field label="Assign new leads to">

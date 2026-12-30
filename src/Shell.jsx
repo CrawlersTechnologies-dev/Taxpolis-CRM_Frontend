@@ -180,12 +180,15 @@ export default function Shell({ me, onSignOut }) {
   // Copying other text works as usual. Clients see their own details, so it is off for them.
   useEffect(() => {
     document.body.classList.toggle('copy-ok', !!me.phone_copy)
-    if (me.role === 'client' || me.phone_copy) return undefined
+    const emails = me.email_copy === undefined ? !me.phone_copy : !me.email_copy // what stays in the CRM
+    const phones = !me.phone_copy
+    if (me.role === 'client' || (!phones && !emails)) return undefined
     let lastNotice = 0
+    const what = phones && emails ? 'Phone numbers and emails' : phones ? 'Phone numbers' : 'Emails'
     return installCopyGuard(() => {
-      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast('Phone numbers and emails can’t be copied', 'alert') }
-    })
-  }, [me.role, me.phone_copy])
+      if (Date.now() - lastNotice > 4000) { lastNotice = Date.now(); toast(what + ' can’t be copied', 'alert') }
+    }, { phones, emails })
+  }, [me.role, me.phone_copy, me.email_copy])
 
   useEffect(() => {
     const onHash = () => setScreen(fromHash())
@@ -335,7 +338,7 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
               <small className="muted">{me.email} · {me.role_label}</small></div>
             <div className="sep" />
             {me.is_staff_member && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}
-            {me.is_staff_member && <button onClick={() => setMyEmail(true)}><Icon name="mail" />My email</button>}
+            {me.role === 'owner' && <button onClick={() => setMyEmail(true)}><Icon name="mail" />My email</button>}{/* staff emails are set by the Owner in Team accounts */}
             <DevViewAs />
             <button onClick={signOut.request}><Icon name="x" />Sign out</button>
           </div>

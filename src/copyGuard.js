@@ -29,8 +29,18 @@ export function hasContact(text) {
   return maskContacts(text) !== String(text ?? '')
 }
 
+// Only what the Owner hasn't allowed is hidden: phones, emails or both (Admin → Mobile numbers).
+export function maskWhat(text, { phones = true, emails = true } = {}) {
+  let out = String(text ?? '')
+  if (phones) out = maskPhones(out)
+  if (emails) out = out.replace(EMAIL, HIDDEN_EMAIL)
+  return out
+}
+
 // Starts the guard; returns a function that stops it. `onBlock` is told each time a copy was changed (the screen shows a short notice).
-export function installCopyGuard(onBlock) {
+// `what` says what to keep in: { phones, emails } (both by default).
+export function installCopyGuard(onBlock, what = { phones: true, emails: true }) {
+  const has = text => maskWhat(text, what) !== String(text ?? '')
   const selected = e => {
     const t = e.target
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && typeof t.selectionStart === 'number') {
@@ -38,18 +48,18 @@ export function installCopyGuard(onBlock) {
     }
     return String(window.getSelection?.() ?? '')
   }
-  const locked = e => e.target?.closest?.('a[href^="tel:"], .nocopy')
+  const locked = e => what.phones && e.target?.closest?.('a[href^="tel:"], .nocopy')
 
   const onCopy = e => {
     const text = selected(e)
-    if (!hasContact(text)) return
-    e.clipboardData?.setData('text/plain', maskContacts(text))
+    if (!has(text)) return
+    e.clipboardData?.setData('text/plain', maskWhat(text, what))
     e.preventDefault()
     onBlock?.()
   }
-  const onCut = e => { if (hasContact(selected(e))) { e.preventDefault(); onBlock?.() } }
+  const onCut = e => { if (has(selected(e))) { e.preventDefault(); onBlock?.() } }
   const onMenu = e => { if (locked(e)) e.preventDefault() }
-  const onDrag = e => { if (locked(e) || hasContact(selected(e))) e.preventDefault() }
+  const onDrag = e => { if (locked(e) || has(selected(e))) e.preventDefault() }
 
   document.addEventListener('copy', onCopy, true)
   document.addEventListener('cut', onCut, true)

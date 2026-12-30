@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { apiGet, apiPost } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import { apiDelete, apiDownload, apiGet, apiPost } from '../api'
 import { money } from '../caseutil'
 import { Field, Icon, Modal, Panel, Pill, ago, toast } from '../ui'
 
@@ -28,13 +28,15 @@ export function EstTable({ t }) {
 
 // What the client is sent: the tables only (never the fee), in plain words.
 const firstName = k => (k.clientName || '').split(' ')[0]
-const plain = (k, v) => `Hi ${firstName(k)},\n\nHere is your tax planning estimate for tax year ${k.taxYear}${v.v > 1 ? ' (updated)' : ''}:\n\n`
-  + v.tables.map(t => { const T = total(t); return fullHead(t).toUpperCase() + '\n' + t.rows.map(r => r.p + ': ' + fa(r.a)).join('\n') + '\n' + totLbl(T) + ': ' + fa(T) }).join('\n\n')
+const tablesText = v => v.tables.map(t => { const T = total(t); return fullHead(t).toUpperCase() + '\n' + t.rows.map(r => r.p + ': ' + fa(r.a)).join('\n') + '\n' + totLbl(T) + ': ' + fa(T) }).join('\n\n')
+const plain = (k, v) => `Hi ${firstName(k)},\n\nHere is your tax planning estimate for tax year ${k.taxYear}:\n\n`
+  + tablesText(v)
   + '\n\nAmounts in brackets are payable; the rest is your expected refund. These are estimates based on the documents you shared.\n\nReply here or call us with any questions.\nTaxpolis Billing'
 const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-const htmlTables = v => v.tables.map(t => {
-  const T = total(t), cell = 'padding:7px 12px;border-bottom:1px solid #e4e7ec;'
-  return `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin:0 0 14px;min-width:300px"><tr><td colspan="2" style="background:#068EF1;color:#fff;font-weight:700;padding:8px 12px">${esc(fullHead(t))}</td></tr>`
+const htmlTables = v => v.tables.map(t => { // the same bordered table the client gets by email (backend cases/estimate_email.py)
+  const T = total(t), edge = 'border:1px solid #98a2b3;', cell = edge + 'padding:7px 12px;'
+  return `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin:0 0 14px;min-width:300px"><tr><td colspan="2" style="${edge}background:#068EF1;color:#fff;font-weight:700;padding:8px 12px;text-align:center;text-transform:uppercase">${esc(fullHead(t))}</td></tr>`
+    + `<tr><td style="${cell}font-weight:700;background:#f2f4f7">Particulars</td><td style="${cell}font-weight:700;background:#f2f4f7;text-align:right">Amount</td></tr>`
     + t.rows.map(r => `<tr><td style="${cell}">${esc(r.p)}</td><td style="${cell}text-align:right;${r.a < 0 ? 'color:#d92d20' : ''}">${esc(fa(r.a))}</td></tr>`).join('')
     + `<tr><td style="${cell}font-weight:700">${totLbl(T)}</td><td style="${cell}text-align:right;font-weight:700;color:${T < 0 ? '#d92d20' : '#067647'}">${esc(fa(T))}</td></tr></table>`
 }).join('')
@@ -72,8 +74,22 @@ function SendModal({ k, run, onClose }) {
   const v = latest(k.est)
   const [chans, setChans] = useState(null)
   const [ch, setCh] = useState('')
-  const [subject, setSubject] = useState(`Your ${k.taxYear} tax planning estimate${v.v > 1 ? ' (updated)' : ''}`)
+  const [subject, setSubject] = useState(`Your ${k.taxYear} tax planning estimate`)
   const [body, setBody] = useState(plain(k, v))
+  const [templates, setTemplates] = useState([])
+  const files = k.est?.files?.files || []
+  const [attach, setAttach] = useState(files.length > 0)
+  useEffect(() => { apiGet('/api/templates').then(d => setTemplates((d.templates || []).filter(t => t.status === 'active')), () => {}) }, [])
+  // A template's words with the client's details filled in; {{estimate}} becomes the estimate tables (added at the end if the template has none).
+  const applyTemplate = code => {
+    const t = templates.find(x => x.id === code)
+    if (!t) return
+    const fill = text => String(text || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, key) => ({ first_name: firstName(k), full_name: k.clientName, tax_year: String(k.taxYear), company: 'Taxpolis', estimate: tablesText(v) })[key] ?? m)
+    const filled = fill(t.body)
+    setBody(/\{\{\s*estimate\s*\}\}/.test(t.body) ? filled : filled + '\n\n' + tablesText(v))
+    if (t.subject) setSubject(fill(t.subject))
+    if (['email', 'whatsapp', 'sms'].includes(t.channel) && chans && !chans[t.channel]?.reason) setCh(t.channel)
+  }
   useEffect(() => {
     apiGet(`/api/conversations/${k.leadId}`).then(d => {
       setChans(d.channels)
@@ -84,7 +100,7 @@ function SendModal({ k, run, onClose }) {
     <Modal title={'Send estimate message to ' + k.clientName} wide submit="Send estimate" onClose={onClose} onSubmit={async () => {
       if (!ch) return 'Choose how to send it.'
       if (!body.trim()) return 'The message is empty.'
-      const res = await apiPost(`/api/cases/${k.id}/estimate/send`, { channel: ch, subject, body })
+      const res = await apiPost(`/api/cases/${k.id}/estimate/send`, { channel: ch, subject, body, attach_files: ch === 'email' && attach && files.length > 0 })
       await run({ api: () => Promise.resolve(res) }, `Estimate v${v.v} sent to ${firstName(k)} · ${CH.find(c => c[0] === ch)[1]}`)
     }}>
       <div className="field"><label>Send by</label>
@@ -92,8 +108,13 @@ function SendModal({ k, run, onClose }) {
           const why = chans ? (chans[c]?.reason || '') : 'checking…'
           return <label key={c} className={why ? 'off' : ''} title={why}><input type="radio" name="ch" value={c} checked={ch === c} disabled={!!why} onChange={() => setCh(c)} />{label}{why && <small className="muted"> · {why.toLowerCase()}</small>}</label>
         })}</div></div>
+      {templates.length > 0 && <div className="field"><label>Start from a template (optional)</label>
+        <select className="inp" defaultValue="" onChange={e => applyTemplate(e.target.value)}><option value="">The standard estimate message</option>
+          {templates.map(t => <option key={t.id} value={t.id}>{t.name} · {t.channel}</option>)}</select>
+        <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>Put {'{{estimate}}'} in a template where the tables should go. Lines starting with • become bullet points in the email.</div></div>}
       {ch === 'email' && <div className="field"><label>Subject</label><input className="inp" value={subject} onChange={e => setSubject(e.target.value)} /></div>}
       <div className="field"><label>Message</label><textarea className="inp mono" style={{ minHeight: 240, fontSize: 12.5 }} value={body} onChange={e => setBody(e.target.value)} /></div>
+      {files.length > 0 && <label className="row" style={{ gap: 6, fontSize: 13, margin: '0 0 8px', opacity: ch === 'email' ? 1 : 0.5 }}><input type="checkbox" checked={attach} disabled={ch !== 'email'} onChange={e => setAttach(e.target.checked)} />Attach the CPA’s {files.length} file{files.length === 1 ? '' : 's'} ({files.map(f => f.name).join(', ')}){ch !== 'email' ? ' · email only' : ''}</label>}
       <p className="muted" style={{ fontSize: 12, margin: '0 0 10px' }}>This sends the estimate as a client message. It does not create or send an invoice.</p>
       <div className="row sb"><span className="muted" style={{ fontSize: 12 }}>Sending estimate v{v.v}. The fee is not in this message.</span>
         <button type="button" className="btn xs ghost" onClick={() => copyText(body, 'Estimate copied')}><Icon name="file" />Copy text</button></div>
@@ -107,7 +128,7 @@ function PreviewModal({ k, onClose }) {
   return (
     <Modal title={'Estimate email · ' + k.clientName} wide submit="Close" onClose={onClose} onSubmit={async () => {}}>
       <div style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 12, padding: 18, color: '#101828' }}>
-        <div style={{ fontWeight: 700, marginBottom: 10 }}>Your {k.taxYear} tax planning estimate{v.v > 1 ? ' (updated)' : ''}</div>
+        <div style={{ fontWeight: 700, marginBottom: 10 }}>Your {k.taxYear} tax planning estimate</div>
         <p style={{ margin: '0 0 12px' }}>Hi {firstName(k)}, here is your estimate:</p>
         <div dangerouslySetInnerHTML={{ __html: htmlTables(v) }} />
         <p style={{ fontSize: 12.5, color: '#475467' }}>Amounts in brackets are payable; the rest is your expected refund. These are estimates based on the documents you shared.</p>
@@ -188,7 +209,7 @@ function View({ k, est, run, onRevise }) {
   const sv = sentV(est)
   const [fee, setFee] = useState(false)
   // Billing (and the Owner) change the fee after talking to the client, while the case is with Billing or waiting for payment.
-  const canFee = est.can.send && ['billing', 'invoiced'].includes(k.status) && v.fee != null
+  const canFee = est.can.send && ['billing', 'invoiced'].includes(k.status) && v.fee != null && k.billingRules?.feeEdit !== false // the Owner can turn this off
   return (
     <Panel title="Tax planning estimate" right={V.length > 1 ? <Pill tone="amber">Revised · v{v.v}</Pill> : <Pill tone="blue">v1</Pill>}
       sub={'Prepared by ' + v.by + ' (CPA) · ' + fdt(v.t)}>
@@ -256,8 +277,10 @@ function Editor({ k, est, revising, onDone, onCancel }) {
   const [busy, setBusy] = useState(false)
   const setT = (i, p) => setTables(ts => ts.map((t, n) => (n === i ? { ...t, ...p } : t)))
   const setR = (i, j, p) => setTables(ts => ts.map((t, n) => (n === i ? { ...t, rows: t.rows.map((r, m) => (m === j ? { ...r, ...p } : r)) } : t)))
-  const feeLocked = revising && est.can.revise_fee === false // Billing changes the amounts; the fee goes through Change fee
-  const g = key => ({ value: f[key], onChange: e => setF({ ...f, [key]: e.target.value }), ...(feeLocked && key !== 'note' ? { readOnly: true, title: 'Set by the CPA. Use Change fee for the fee.' } : {}) })
+  const billingRevise = revising && est.can.billing_revise // Billing's revision: the range and CPA notes stay
+  const feeLocked = revising && est.can.revise_fee === false // Billing changes the amounts; the Owner decides if Billing may change the fee
+  const locked = key => key !== 'note' && (feeLocked || (billingRevise && key !== 'fee')) // range and CPA notes stay as the CPA set them
+  const g = key => ({ value: f[key], onChange: e => setF({ ...f, [key]: e.target.value }), ...(locked(key) ? { readOnly: true, title: 'Set by the CPA.' } : {}) })
   const [custom, setCustom] = useState({}) // which tables are typing their own heading
 
   async function send() {
@@ -326,10 +349,49 @@ function Editor({ k, est, revising, onDone, onCancel }) {
 }
 
 // Above the Documents panel: the CPA prepares the estimate here, and everyone who may see it reads it here.
+// Files the CPA attaches to the estimate (PDF, JPG or PNG) for Billing to send with it. The CPA on the file or the Owner adds and removes them.
+function EstimateFiles({ k, est, run }) {
+  const input = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const f = est.files
+  if (!f || (!f.files.length && !f.can_add)) return null
+  const add = async file => {
+    if (!file) return
+    setBusy(true)
+    const body = new FormData()
+    body.append('file', file)
+    try { await apiPost(`/api/cases/${k.id}/estimate/files`, body); await run({ api: () => apiGet(`/api/cases/${k.id}`) }, 'File added to the estimate') } catch (e) { toast(e.message, 'alert') }
+    setBusy(false)
+  }
+  return (
+    <Panel title="Files with the estimate" sub={f.can_add ? 'Add a PDF, JPG or PNG (up to 5, 10 MB each). Billing can send them to the client with the estimate email.' : 'From the CPA. Tick “Attach” when sending the estimate by email.'}>
+      {f.files.map(x => (
+        <div key={x.id} className="row sb" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><Icon name="file" /> {x.name} <span className="muted" style={{ fontSize: 11.5 }}>· {Math.max(1, Math.round(x.size / 1024))} KB · {x.by}</span></span>
+          <span className="btns">
+            <button className="btn xs ghost" onClick={() => apiDownload(`/api/cases/${k.id}/estimate/files/${x.id}`, x.name).catch(e => toast(e.message, 'alert'))}>Open</button>
+            {f.can_add && <button className="btn xs ghost" disabled={busy} onClick={async () => { try { await apiDelete(`/api/cases/${k.id}/estimate/files/${x.id}`); await run({ api: () => apiGet(`/api/cases/${k.id}`) }, 'File removed') } catch (e) { toast(e.message, 'alert') } }}>Remove</button>}
+          </span>
+        </div>
+      ))}
+      {!f.files.length && <div className="muted" style={{ fontSize: 13 }}>No files yet.</div>}
+      {f.can_add && f.files.length < 5 && <>
+        <button className="btn sm" style={{ marginTop: 10 }} disabled={busy} onClick={() => input.current.click()}><Icon name="upload" />Add file</button>
+        <input ref={input} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={e => { add(e.target.files[0]); e.target.value = '' }} />
+      </>}
+    </Panel>
+  )
+}
+
 export default function EstimatePanel({ k, run }) {
   const est = k.est
   const [revising, setRevising] = useState(false)
   if (!est) return null
+  return <><EstimateMain k={k} run={run} revising={revising} setRevising={setRevising} /><EstimateFiles k={k} est={est} run={run} /></>
+}
+
+function EstimateMain({ k, run, revising, setRevising }) {
+  const est = k.est
   // True when saved. A refusal (for example "above the maximum fee") is shown and the form stays as typed.
   const save = async (body, msg) => {
     let res

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet, apiPatch, apiPost } from '../api'
+import { apiDelete, apiGet, apiPatch, apiPost } from '../api'
 import { Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 import { taxYear } from '../util'
 import { AltContactModal } from './AltContact.jsx'
@@ -97,6 +97,10 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
 
   const actions = <>
     {can.edit_id && <button className="btn" onClick={() => setDialog('lead_id')}>Edit lead ID</button>}
+    {me?.role === 'owner' && !lead.case && <button className="btn ghost" onClick={() => setDialog('delete')}>Delete lead</button>}
+    {lead.waiting_approval && ['owner', 'compliance'].includes(me?.role) && <button className="btn pri" onClick={async () => {
+      try { await apiPost('/api/referral-leads/approve', { lead_ids: [lead.lead_id] }); toast('Approved · the agent can call ' + lead.name.split(' ')[0] + ' now', 'check'); load() } catch (e) { toast(e.message, 'alert') }
+    }}>Approve referred friend</button>}
     {can.assign && <button className="btn" onClick={() => setDialog('second')}>
       {lead.second_agent ? `Second agent: ${lead.second_agent.name}` : 'Add second agent'}</button>}
     {!['compliance', 'hr'].includes(me?.role) && <button className="btn" onClick={raiseTicket}><Icon name="alert" />Raise ticket</button>}
@@ -235,6 +239,15 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
         </Modal>
       )}
       {dialog === 'details' && lead.case && <TakeDetails lead={lead} onClose={() => setDialog(null)} onChanged={load} />}
+      {dialog === 'delete' && (
+        <Modal title={'Delete ' + lead.name + '?'} submit="Delete for good" danger onClose={() => setDialog(null)} onSubmit={async v => {
+          await apiDelete(`/api/leads/${lead.lead_id}`, { confirm: v.confirm })
+          toast(lead.name + ' was deleted', 'check'); onGo('leads')
+        }}>
+          <Note icon="alert" tone="warn">This removes the lead, its call history and remarks from the CRM for good. It can’t be undone. The audit log keeps a line saying you deleted it.</Note>
+          <Field label={'Type the name to confirm: ' + lead.name}><input className="inp" name="confirm" autoComplete="off" autoFocus /></Field>
+        </Modal>
+      )}
       {dialog === 'alt' && <AltContactModal lead={lead} onClose={() => setDialog(null)} onSaved={r => setLead(l => ({ ...l, alt_phone: r.alt_phone, alt_email: r.alt_email }))} />}
       {dialog === 'edit' && (
         <Modal title="Edit lead" onClose={() => setDialog(null)} onSubmit={async v => {

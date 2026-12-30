@@ -75,8 +75,9 @@ function Field({ f, value, onChange, error, vals, setVals, disabled, marked }) {
 }
 
 // "A few questions": the tax questionnaire. Saves a draft on its own a moment after each change, so the client can leave and come back.
-export default function UploadQuestionnaire({ call, token, locked, onComplete, onData, title = 'A few questions', intro = 'These help your CPA prepare the return. Your answers are saved as you go and stored encrypted.', lockedLabel = 'Submitted' }) {
+export default function UploadQuestionnaire({ call, token, locked, onComplete, onData, title = 'A few questions', intro = 'These help your CPA prepare the return. Your answers are saved as you go and stored encrypted.', lockedLabel = 'Submitted', searchable = false }) {
   const [q, setQ] = useState(null)
+  const [find, setFind] = useState('') // staff: jump straight to a question (Take details) instead of opening every section
   const [vals, setVals] = useState({})
   const [errors, setErrors] = useState({})
   const [open, setOpen] = useState('personal')
@@ -121,6 +122,8 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete, o
   const set = key => v => { dirty.current = true; setState(''); setVals(x => ({ ...x, [key]: v })) }
   const setAll = fn => { dirty.current = true; setState(''); setVals(fn) }
   const left = required(q.sections, vals).filter(f => empty(vals[f.key])).length
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const hit = (f, s) => { const text = `${f.label} ${f.help || ''} ${s.title}`.toLowerCase(); return words.every(w => text.includes(w)) }
 
   return (
     <section style={{ marginTop: 22 }}>
@@ -129,8 +132,10 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete, o
         {locked ? <Pill tone="green">{lockedLabel}</Pill> : left ? <Pill tone="amber">{left} required left</Pill> : <Pill tone="green" dot>All answered</Pill>}
       </div>
       <p className="muted" style={{ fontSize: 13, margin: '4px 0 10px' }}>{intro}</p>
-      {q.sections.filter(s => applies(s, vals)).map(s => {
-        const isOpen = open === s.id
+      {searchable && <div className="search-in" style={{ marginBottom: 10 }}><Icon name="search" />
+        <input placeholder="Search a question, e.g. spouse, W-2, address, dependents" value={find} onChange={e => setFind(e.target.value)} aria-label="Search the questions" /></div>}
+      {q.sections.filter(s => applies(s, vals)).filter(s => !find.trim() || s.fields.some(f => applies(f, vals) && hit(f, s))).map(s => {
+        const isOpen = open === s.id || !!find.trim()
         const todo = s.fields.filter(f => f.required && applies(f, vals) && empty(vals[f.key])).length
         return (
           <div key={s.id} style={{ border: '1px solid var(--line)', borderRadius: 12, marginBottom: 8 }}>
@@ -141,7 +146,7 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete, o
             </button>
             {isOpen && (
               <div style={{ padding: '0 14px 12px' }}>
-                {s.fields.filter(f => applies(f, vals)).map(f => (
+                {s.fields.filter(f => applies(f, vals) && (!find.trim() || hit(f, s))).map(f => (
                   <Field key={f.key} f={f} value={vals[f.key]} onChange={set(f.key)} error={errors[f.key]} vals={vals} setVals={setAll} disabled={locked} marked={marked} />
                 ))}
               </div>

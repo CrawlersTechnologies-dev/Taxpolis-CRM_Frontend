@@ -10,6 +10,7 @@ import { EstimateCell } from './Estimate.jsx'
 // The prototype's CPA dashboard: where each client is, from estimate to filing. `fl` is what the server adds (bank missing, paper cheque, Support ticket).
 const hasEst = k => !!k.est?.versions.length
 const SETS = [
+  ['all', 'All', k => k.status !== 'closed'], // every open file; the other chips narrow it down
   ['est', 'Estimates pending', k => k.status === 'cpa_review'],
   ['bill', 'With Billing', k => k.status === 'billing'],
   ['dues', 'Pending dues', k => k.status === 'invoiced'],
@@ -26,7 +27,7 @@ const take = k => apiPost(`/api/cases/${k.id}/take`).then(() => toast('This file
 // CPA → My leads: clients assigned after Process verified their documents; prepare the estimate for each.
 export default function CpaLeads({ head, me, onGo }) {
   const { mine: K, byStatus } = useCases(me, { exclude: 'closed', counts: true }) // open files only
-  const [set, setSet] = useState('est')
+  const [set, setSet] = useState('all')
   const [flags, setFlags] = useState({})
   const [assigning, setAssigning] = useState(null) // the files being handed to Support
   const loadFlags = () => apiGet('/api/cases/cpa-flags').then(setFlags, () => {})

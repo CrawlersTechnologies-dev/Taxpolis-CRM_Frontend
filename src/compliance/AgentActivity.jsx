@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet, qs } from '../api'
+import { apiDownload, apiGet, qs } from '../api'
 import { Kpis } from '../parts'
-import { Avatar, Empty, Icon, Panel } from '../ui'
+import { Avatar, Empty, Icon, Panel, toast } from '../ui'
 import IssueWarning, { duration } from './IssueWarning.jsx'
 
 const TYPES = [['all', 'All'], ['login', 'Sign-ins'], ['call', 'Call notes'], ['msg', 'Messages'], ['case', 'Cases'], ['audit', 'System'], ['warn', 'Warnings']]
@@ -30,9 +30,17 @@ export default function AgentActivity({ head, onGo }) {
   const shown = events.filter(e => type === 'all' || e.kind === type)
   let day = ''
 
+  const download = async (user, label) => {
+    try { await apiDownload('/api/audit/export' + qs({ type: 'xlsx', user }), `taxpolis_activity_${label}.xlsx`) } catch (e) { toast(e.message, 'alert') }
+  }
+  const actions = <>
+    <button className="btn" onClick={() => download(s.id, s.name.replace(/\s+/g, '_').toLowerCase())}><Icon name="down" />Download {s.name.split(' ')[0]}’s activity</button>
+    <button className="btn" onClick={() => download(undefined, 'everyone')}><Icon name="down" />Download all activity</button>
+  </>
+
   return (
     <>
-      {head()}
+      {head(actions)}
       <div className="cm-actg">
         <div className="stack">
           <Panel title="Team" flush>

@@ -175,7 +175,7 @@ export default function CasePage({ head, me, onGo, id }) {
                   <tr><td><b>Total</b></td><td className="r"><b className="num">{money(k.invoice ? invTotal(k) : quoteTotal(k), 1)}</b></td></tr>
                 </tbody>
               </table></div>
-              {k.invoice && <PayLinkRow k={k} canEdit={billingActs} run={run} />}
+              {k.invoice && <PayLinkRow k={k} canEdit={billingActs && !k.billingRules?.payLinkLocked} run={run} />}
               {k.invoice?.payments.length > 0 && (
                 <div style={{ padding: '10px 16px 4px' }}>
                   {k.invoice.payments.map((p, i) => <div className="row sb" key={i} style={{ fontSize: 12.5 }}><span className="ok b">Paid {money(p.amt, 1)}</span><span className="muted">{p.method} · {fdt(p.t)}</span></div>)}
@@ -185,9 +185,9 @@ export default function CasePage({ head, me, onGo, id }) {
           )}
         </div>
         <div className="stack">
+          <BillingResponses k={k} me={me} onSaved={r => r && update(k.id, () => r)} />{/* Billing: disposition and remarks first, then the estimate and payment link */}
           <FamilyNote k={k} me={me} />
           <ActionPanel k={k} me={me} by={by} acts={acts} extOk={extOk} billingActs={billingActs} run={run} setDialog={setDialog} onGo={onGo} />
-          <BillingResponses k={k} me={me} onSaved={r => r && update(k.id, () => r)} />
           <ReturnCopy k={k} />
           {['paid', 'in_progress', 'esign', 'verified', 'filed', 'closed'].includes(k.status) && <DuesPanel k={k} askNow={askDues} onAsked={() => setAskDues(false)} reload={() => update(k.id, x => ({ ...x }))} />}
           <Panel title="Client">
@@ -509,10 +509,13 @@ function Billing({ k, run, by, onGo }) {
   const [discount, setDiscount] = useState(0)
   const [ch, setCh] = useState('Email + portal')
   const [payLink, setPayLink] = useState('')
+  const [useFriend, setUseFriend] = useState(true) // the referral discount can be kept for next year (the client's choice)
+  const rules = k.billingRules || {}
   const fee = quoteTotal(k)
   const d = Math.min(fee, Math.max(0, discount))
-  const friend = k.friendOff ? Math.max(0, Math.min(k.friendOff, fee - d - 1)) : 0 // a referred friend's automatic discount, on top of Billing's
-  const min = k.quote.feeMin, max = k.quote.feeMax
+  const friendAvail = k.friendOff ? Math.max(0, Math.min(k.friendOff, fee - d - 1)) : 0 // a referred friend's automatic discount, on top of Billing's
+  const friend = useFriend ? friendAvail : 0
+  const min = rules.minFeeOn === false ? null : k.quote.feeMin, max = k.quote.feeMax
   const floorMsg = min != null && fee - d < min - 0.005 ? `Discount too big: the client would pay ${money(fee - d, 1)}, below the minimum fee ${money(min)}. The most you can take off is ${money(Math.max(0, fee - min), 1)}.` : ''
   return (
     <Panel title="Estimate, fee and payment link">
@@ -525,7 +528,7 @@ function Billing({ k, run, by, onGo }) {
           <input className="inp num" type="number" min="0" step="1" value={discount} onChange={e => setDiscount(+e.target.value || 0)} style={{ width: 100, height: 32, textAlign: 'right' }} /></div>
         {(min != null || max != null) && <div className={'fr-hint ' + (floorMsg ? 'bad' : 'muted')} style={{ fontSize: 12 }}>{floorMsg || `Fee range ${rangeText(min, max)}${min != null ? ' · most you can take off ' + money(Math.max(0, fee - min), 1) : ''}`}</div>}
         <div className="row sb"><span className="fg2">Discount</span><b className="num">{d ? '−' + money(d, 1) : money(0, 1)}</b></div>
-        {friend > 0 && <div className="row sb"><span className="fg2">Referral discount <span className="muted" style={{ fontWeight: 400 }}>· added automatically</span></span><b className="num ok">−{money(friend, 1)}</b></div>}
+        {friendAvail > 0 && <div className="row sb"><label className="fg2 row" style={{ gap: 6 }}><input type="checkbox" checked={useFriend} onChange={e => setUseFriend(e.target.checked)} />Referral discount <span className="muted" style={{ fontWeight: 400 }}>· {useFriend ? 'applied' : 'kept for later'}</span></label><b className={'num' + (useFriend ? ' ok' : ' muted')}>{useFriend ? '−' : ''}{money(friendAvail, 1)}</b></div>}
         <div className="row sb" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}><b>Client pays</b><b className="num" style={{ fontSize: 20 }}>{money(fee - d - friend, 1)}</b></div>
       </div>
       {editing && <ClientCopy k={k} run={run} onClose={() => setEditing(false)} />}
@@ -545,13 +548,15 @@ function Billing({ k, run, by, onGo }) {
         </div>
       )}
       {k.quote.note && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>CPA note: {k.quote.note}</div>}
-      <Field label="Payment link (optional)"><input className="inp" type="url" value={payLink} onChange={e => setPayLink(e.target.value)} placeholder="https://… your Stripe, PayPal or QuickBooks link. Empty = the Owner’s default link" /></Field>
+      {rules.payLinkLocked
+        ? <div className="kv" style={{ marginTop: 10, fontSize: 12.5 }}><div className="row sb"><span className="fg2">Payment link</span><span style={{ overflowWrap: 'anywhere' }}>{rules.defaultPayLink || <span className="muted">none set</span>}</span></div><div className="muted">Set by the Owner (Admin → Case rules).</div></div>
+        : <Field label="Payment link (optional)"><input className="inp" type="url" value={payLink} onChange={e => setPayLink(e.target.value)} placeholder={rules.defaultPayLink ? 'Empty = the default link: ' + rules.defaultPayLink : 'https://… your Stripe, PayPal or QuickBooks link'} /></Field>}
       <Field label="Send by"><select className="inp" value={ch} onChange={e => setCh(e.target.value)}>{['Email + portal', 'WhatsApp + portal'].map(o => <option key={o}>{o}</option>)}</select></Field>
       <button className="btn pri" style={{ marginTop: 10 }} onClick={() => {
         if (!(discount >= 0 && discount < fee)) return toast('Discount must be less than the fee', 'alert')
         if (floorMsg) return toast(floorMsg, 'alert')
         if (payLink.trim() && !/^https:\/\/\S+\.\S+/.test(payLink.trim())) return toast('Paste the full payment link, starting with https://', 'alert')
-        run({ api: () => apiPost(`/api/cases/${k.id}/invoice`, { discount, channel: ch, pay_link: payLink.trim() }), fn: x => flow.shareInvoice(x, discount, ch, by) }, 'Invoice shared with ' + k.clientName)
+        run({ api: () => apiPost(`/api/cases/${k.id}/invoice`, { discount, channel: ch, pay_link: rules.payLinkLocked ? '' : payLink.trim(), referral_discount: useFriend }), fn: x => flow.shareInvoice(x, discount, ch, by) }, 'Invoice shared with ' + k.clientName)
       }}>Send payment link</button>
     </Panel>
   )
