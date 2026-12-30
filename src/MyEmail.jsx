@@ -19,12 +19,32 @@ export default function MyEmail({ onClose, staff = null }) {
   const box = d.mailbox
   const preset = d.providers.find(p => p.key === provider) || d.providers[0]
 
-  if (!d.can_change) {  // staff see their address, but only the Owner changes it
+  if (!d.can_change) {  // staff: the Owner fixed the address; they add only their own app password
+    const help = (d.providers.find(p => p.host === box?.host) || d.providers.find(p => p.key === 'other'))?.help
+    const test = async () => {
+      setBusy(true)
+      try { const r = await apiPost(url + '/test', {}); toast(r.detail, 'check') } catch (e) { toast(e.message, 'alert') }
+      setBusy(false)
+    }
+    if (!box) return (
+      <Modal title="My email" submit={null} onClose={onClose}>
+        <Note icon="info">Your emails to clients go from the company account for now.</Note>
+        <div className="fg2" style={{ fontSize: 13 }}>The Owner (Admin) sets up your email address. Once they have, come back here to add your app password.</div>
+      </Modal>
+    )
     return (
-      <Modal title={title} submit={null} onClose={onClose}>
-        {box ? <Note icon="check"><b>{box.email}</b> <Pill tone="green">Connected</Pill><br />Emails you send to clients from the CRM go out from this address.</Note>
-          : <Note icon="info">Your emails to clients go from the company account.</Note>}
-        <div className="fg2" style={{ fontSize: 13 }}>Your email is set up by the Owner (Admin). Ask them if it needs to change.</div>
+      <Modal title="My email" submit="Check and save" onClose={onClose} onSubmit={async v => {
+        const r = await apiPut(url, { password: v.password })
+        setD(r); toast('Saved · your client emails now come from ' + r.mailbox.email, 'check')
+        return false
+      }}>
+        <Field label="Your email address (set by Admin)"><input className="inp" value={box.email} readOnly disabled style={{ background: "var(--line)", cursor: "not-allowed" }} title="Only the Owner (Admin) can change this" /></Field>
+        {box.connected ? <Note icon="check"><Pill tone="green">Connected</Pill> Emails you send to clients go out from this address and their replies come to this inbox.</Note>
+          : <Note icon="alert" tone="warn">Add your app password to start sending from this address.</Note>}
+        {box.last_error && <Note icon="alert" tone="warn"><b>Last send failed:</b> {box.last_error} Enter a fresh app password.</Note>}
+        {help && <Note icon="info">{help}</Note>}
+        <Field label={box.connected ? 'New app password (only to renew it)' : 'App password'}><input className="inp mono" name="password" type="password" autoComplete="new-password" /></Field>
+        {box.connected && <button type="button" className="btn sm" disabled={busy} onClick={test}>Send me a test email</button>}
       </Modal>
     )
   }
@@ -42,12 +62,15 @@ export default function MyEmail({ onClose, staff = null }) {
     }
     return (
       <Modal title={title} submit={null} onClose={onClose}>
-        <Note icon="check"><b>{box.email}</b> <Pill tone="green">Connected</Pill><br />
-          Emails you send to clients from the CRM go out from this address{box.name ? <> as “{box.name}”</> : null}. Clients’ replies come to this inbox.</Note>
+        {box.connected
+          ? <Note icon="check"><b>{box.email}</b> <Pill tone="green">Connected</Pill><br />
+            Emails sent to clients from the CRM go out from this address{box.name ? <> as “{box.name}”</> : null}. Clients’ replies come to this inbox.</Note>
+          : <Note icon="clock"><b>{box.email}</b> <Pill tone="amber">Waiting for the app password</Pill><br />
+            {staff ? staff.full_name.split(' ')[0] + ' adds it from My email' : 'Add it with Change'}. Until then, emails go from the company account.</Note>}
         {box.last_error && <Note icon="alert" tone="warn"><b>Last send failed:</b> {box.last_error} Connect it again with a fresh app password.</Note>}
         <div className="fg2" style={{ fontSize: 12.5, margin: '8px 0 12px' }}>Server {box.host}:{box.port} · {box.security === 'ssl' ? 'SSL' : 'STARTTLS'} · sign-in {box.username}</div>
         <div className="btns">
-          <button type="button" className="btn" disabled={busy} onClick={test}>Send me a test email</button>
+          {box.connected && <button type="button" className="btn" disabled={busy} onClick={test}>Send a test email</button>}
           <button type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>Change</button>
           <button type="button" className="btn ghost" disabled={busy} onClick={disconnect}>Disconnect</button>
         </div>
@@ -58,12 +81,12 @@ export default function MyEmail({ onClose, staff = null }) {
   return (
     <Modal title={box ? `Change ${whose} email` : `Connect ${whose} email`} submit="Check and connect" onClose={onClose} onSubmit={async v => {
       const r = await apiPut(url, { ...v, provider })
-      setD(r); setEditing(false); toast('Email connected · client emails now come from ' + r.mailbox.email, 'check')
+      setD(r); setEditing(false); toast(r.mailbox.connected ? 'Email connected · client emails now come from ' + r.mailbox.email : 'Address saved · ' + (staff ? staff.full_name.split(' ')[0] : 'they') + ' adds the app password from My email', 'check')
       return false
     }}>
       <div className="fg2" style={{ fontSize: 13, marginBottom: 10 }}>
-        {staff ? `Connect ${whose} email so the emails they send to clients from the CRM come from that address.` : 'Connect your own email so the emails you send to clients from the CRM come from your address.'} We check the sign-in before saving.
-        The app password is stored encrypted and is never shown again. Staff can’t change this themselves.
+        {staff ? `Set ${whose} email address. They can’t change it; they only add their own app password from My email (or you can enter it here).` : 'Connect your own email so the emails you send to clients from the CRM come from your address.'} We check the sign-in before saving.
+        The app password is stored encrypted and is never shown again.
       </div>
       <Field label="Email provider">
         <select className="inp" value={provider} onChange={e => setProvider(e.target.value)}>
@@ -73,7 +96,7 @@ export default function MyEmail({ onClose, staff = null }) {
       <Note icon="info">{preset.help}</Note>
       <Field label="Your email address"><input className="inp" name="email" type="email" autoComplete="off" defaultValue={box?.email || ''} placeholder="you@company.com" /></Field>
       <Field label="Name clients see (optional)"><input className="inp" name="name" maxLength={120} defaultValue={box?.name || ''} placeholder="e.g. Jay · Taxpolis" /></Field>
-      <Field label={box ? 'App password (leave empty to keep the saved one)' : 'App password'}><input className="inp mono" name="password" type="password" autoComplete="new-password" /></Field>
+      <Field label={staff ? 'App password (optional: leave empty and they add their own from My email)' : box ? 'App password (leave empty to keep the saved one)' : 'App password'}><input className="inp mono" name="password" type="password" autoComplete="new-password" /></Field>
       {provider === 'other' && <>
         <Field label="SMTP server"><input className="inp" name="host" defaultValue={box?.host || ''} placeholder="smtp.yourprovider.com" /></Field>
         <div className="row" style={{ gap: 10 }}>

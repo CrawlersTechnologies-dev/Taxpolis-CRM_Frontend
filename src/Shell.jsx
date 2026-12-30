@@ -332,13 +332,15 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
             <Icon name="down" style={chevSmall} />
           </button>
         )}>
-          <div className="menu right" style={{ width: 260 }}>
+          <div className="menu right" style={{ width: 280 }}>
             <div className="mh">Signed in</div>
-            <div className="mi"><b style={{ display: 'block', fontWeight: 600 }}>{me.full_name}</b>
-              <small className="muted">{me.email} · {me.role_label}</small></div>
+            <div className="mi" style={{ display: 'block', whiteSpace: 'normal' }}>{/* stacked, so a long email never runs out of the menu */}
+              <b style={{ display: 'block', fontWeight: 600 }}>{me.full_name}</b>
+              <small className="muted" style={{ display: 'block', overflowWrap: 'anywhere' }}>{me.email}</small>
+              <small className="muted" style={{ display: 'block' }}>{me.role_label}</small></div>
             <div className="sep" />
             {me.is_staff_member && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}
-            {me.role === 'owner' && <button onClick={() => setMyEmail(true)}><Icon name="mail" />My email</button>}{/* staff emails are set by the Owner in Team accounts */}
+            {me.is_staff_member && <button onClick={() => setMyEmail(true)}><Icon name="mail" />My email</button>}{/* the Owner sets the address in Team accounts; staff add their app password here */}
             <DevViewAs />
             <button onClick={signOut.request}><Icon name="x" />Sign out</button>
           </div>
