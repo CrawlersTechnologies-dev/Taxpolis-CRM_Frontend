@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPatch, apiPost, apiPut } from '../api'
 import MyEmail from '../MyEmail.jsx'
+import { RecoveryCodes, SetupKey } from '../TotpStep.jsx'
 import { Avatar, Empty, Field, Icon, Modal, Note, Panel, Pill, ago, toast } from '../ui'
 
 const STATUS_PILL = { active: ['Active', 'green'], invited: ['Invite sent', 'amber'], deactivated: ['Deactivated', 'red'] }
@@ -46,6 +47,7 @@ export default function TeamAccounts({ head, me }) {
   const [adding, setAdding] = useState(false)
   const [policy, setPolicy] = useState(null)
   const [resetting, setResetting] = useState(null)
+  const [totpFor, setTotpFor] = useState(null) // whose authenticator the Owner is setting up on their own phone
   const [mailFor, setMailFor] = useState(null) // whose email account the Owner is setting up
   const [lead, setLead] = useState(null) // the person we are making (or un-making) a team lead
   const [editing, setEditing] = useState(null) // the person whose name or role is being changed
@@ -100,7 +102,7 @@ export default function TeamAccounts({ head, me }) {
           <div className="row sb" style={{ gap: 12 }}>
             <div style={{ minWidth: 0 }}>
               <div className="b" style={{ fontSize: 14 }}>Require the authenticator app for all staff</div>
-              <div className="muted" style={{ fontSize: 12.5 }}>{policy.enrolled} of {policy.staff} active staff have set it up. When this is on, anyone without it sets it up at their next sign-in, after Google and the emailed code.</div>
+              <div className="muted" style={{ fontSize: 12.5 }}>{policy.enrolled} of {policy.staff} active staff have it. You set it up for each team member on your own phone with Set up authenticator, and give them the code when they sign in; they never see an authenticator option. When this is on, a team member you haven’t set it up for can’t sign in.</div>
             </div>
             <label className="sw"><input type="checkbox" aria-label="Require the authenticator app" checked={policy.require_totp} onChange={e => flip(e.target.checked)} /><span /></label>
           </div>
@@ -133,7 +135,8 @@ export default function TeamAccounts({ head, me }) {
                         <span className="btns" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                           {p.can_lead && p.status !== 'deactivated' && <button className="btn xs" onClick={() => setLead(p)}>{p.team_lead ? 'Remove team lead' : 'Make team lead'}</button>}
                           {p.status !== 'deactivated' && <button className="btn xs" onClick={() => setMailFor(p)}><Icon name="mail" />Email</button>}
-                          {p.authenticator && <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>}
+                          {p.authenticator ? <button className="btn xs" onClick={() => setResetting(p)}>Reset authenticator</button>
+                            : p.role !== 'owner' && p.status !== 'deactivated' && <button className="btn xs" onClick={() => setTotpFor(p)}><Icon name="shield" />Set up authenticator</button>}
                           {p.role !== 'owner' && <button className="btn xs" onClick={() => { setEditing(p); setRoleSel(p.role) }}>Edit</button>}
                           {p.status !== 'deactivated'
                             ? <button className="btn xs ghost" onClick={() => setDeactivating(p)}>Deactivate</button>
@@ -198,15 +201,16 @@ export default function TeamAccounts({ head, me }) {
       {resetting && (
         <Modal title={'Reset authenticator · ' + resetting.full_name} submit="Reset" danger onClose={() => setResetting(null)} onSubmit={async () => {
           await apiPost(`/api/staff/${resetting.id}/reset-totp`, {})
-          toast(resetting.full_name + ' can set up a new authenticator at their next sign-in', 'shield')
+          toast(resetting.role === 'owner' ? resetting.full_name + ' can set up a new authenticator at their next sign-in' : 'Removed. Set up a new one with Set up authenticator', 'shield')
           load()
         }}>
-          <div className="fg2" style={{ fontSize: 13 }}>Use this when {resetting.full_name} has lost their phone. Their authenticator app and recovery codes are removed. {policy?.require_totp ? 'They will be asked to set it up again at their next sign-in.' : 'They can set it up again from the Security menu.'} This is recorded in the audit log.</div>
+          <div className="fg2" style={{ fontSize: 13 }}>Use this when the phone holding {resetting.full_name}’s authenticator is lost or changed. The authenticator and its recovery codes are removed. {resetting.role === 'owner' ? (policy?.require_totp ? 'They will be asked to set it up again at their next sign-in.' : 'They can set it up again from the Security menu.') : (policy?.require_totp ? 'They can’t sign in until you set up a new one here.' : 'You can set up a new one here.')} This is recorded in the audit log.</div>
         </Modal>
       )}
+      {totpFor && <StaffAuthenticator person={totpFor} onClose={() => { setTotpFor(null); load() }} />}
       {adding && <AddStaff roles={data.roles} onClose={() => setAdding(false)} onAdded={p => {
-        toast(`${p.full_name} added · they can sign in with Google now`)
         load()
+        if (p.role !== 'owner') { toast(`${p.full_name} added · now set up their authenticator`, 'shield'); setTotpFor(p) } else toast(`${p.full_name} added · they can sign in with Google now`)
       }} />}
     </>
   )
@@ -233,6 +237,33 @@ function AddStaff({ roles, onClose, onAdded }) {
         They sign in with <b>Google</b> using this email, then enter the 6-digit code we email them.
         There’s no password to share. Their account shows <b>Invite sent</b> until their first sign-in.
       </Note>
+    </Modal>
+  )
+}
+
+// The Owner adds a team member's account to the Owner's own authenticator app (staff have no phones at the office, client 30 Dec 2026).
+function StaffAuthenticator({ person, onClose }) {
+  const [key, setKey] = useState(null)
+  const [codes, setCodes] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => { apiPost(`/api/staff/${person.id}/totp/setup`, {}).then(setKey, e => setError(e.message)) }, [person.id])
+  if (codes) {
+    return (
+      <Modal title={'Authenticator is on · ' + person.full_name} submit="I’ve saved them" onClose={onClose} onSubmit={() => { toast(person.full_name + ' now signs in with the code from your app', 'shield') }}>
+        <div className="fg2" style={{ fontSize: 13, marginBottom: 6 }}>Keep these with you, not with {person.full_name}. If your phone is lost, each one lets them sign in once.</div>
+        <RecoveryCodes codes={codes} />
+      </Modal>
+    )
+  }
+  return (
+    <Modal title={'Set up authenticator · ' + person.full_name} submit="Turn on" onClose={onClose} onSubmit={async v => {
+      const r = await apiPost(`/api/staff/${person.id}/totp/confirm`, { code: (v.code || '').trim() })
+      setCodes(r.recovery_codes)
+      return false
+    }}>
+      <div className="fg2" style={{ fontSize: 13 }}>Do this on <b>your</b> phone. {person.full_name} never sees it: each time they sign in on the office computer, you give them the 6-digit code from your app.</div>
+      {error ? <Note icon="alert">{error}</Note> : key ? <SetupKey setup={key} label={'Taxpolis · ' + person.full_name} /> : <div className="skel" style={{ height: 120 }} />}
+      {!error && <Field label="Then enter the 6-digit code your app shows for them"><input className="inp mono" name="code" inputMode="numeric" maxLength={7} autoComplete="off" placeholder="123456" /></Field>}
     </Modal>
   )
 }

@@ -339,7 +339,7 @@ function TopBar({ me, current, title, onGo, onMenu, onSearch, onSignOut }) {
               <small className="muted" style={{ display: 'block', overflowWrap: 'anywhere' }}>{me.email}</small>
               <small className="muted" style={{ display: 'block' }}>{me.role_label}</small></div>
             <div className="sep" />
-            {me.is_staff_member && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}
+            {me.role === 'owner' && <button onClick={() => setSecurity(true)}><Icon name="shield" />Security</button>}{/* staff: the Owner sets up their authenticator (Team accounts) */}
             {me.is_staff_member && <button onClick={() => setMyEmail(true)}><Icon name="mail" />My email</button>}{/* the Owner sets the address in Team accounts; staff add their app password here */}
             <DevViewAs />
             <button onClick={signOut.request}><Icon name="x" />Sign out</button>

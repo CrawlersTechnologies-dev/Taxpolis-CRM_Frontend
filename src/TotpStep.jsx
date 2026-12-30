@@ -27,13 +27,13 @@ export function RecoveryCodes({ codes }) {
 }
 
 // The secret to type into an authenticator app, with the one-tap link for a phone.
-export function SetupKey({ setup }) {
+export function SetupKey({ setup, label = 'Taxpolis' }) {
   return (
     <>
       <ol style={{ paddingLeft: 18, fontSize: 13.5, lineHeight: 1.7, margin: '10px 0' }}>
         <li>Open your authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).</li>
         <li>Choose <b>Add account</b> then <b>Enter a setup key</b>.</li>
-        <li>Type this key, with the account name Taxpolis:</li>
+        <li>Type this key, with the account name <b>{label}</b>:</li>
       </ol>
       <div className="mono" style={{ fontSize: 17, letterSpacing: 2, padding: '10px 12px', background: 'var(--surface)', borderRadius: 10, textAlign: 'center', userSelect: 'all' }}>{setup.secret}</div>
       <p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>On the phone with the app? <a className="au-link" href={setup.uri}>Open it directly</a>. Keep the key private: anyone who has it can make your codes.</p>
@@ -94,7 +94,7 @@ export default function TotpStep({ step, onBack }) {
     <AuthLayout>
       <button type="button" className="btn ghost sm" style={{ margin: '-6px 0 14px -10px' }} onClick={onBack}>← Back</button>
       <h1>{setup ? 'Set up your authenticator app' : 'Enter your authenticator code'}</h1>
-      <p className="lede">{setup ? 'Your Owner requires a second check with an app on your phone. It takes a minute.' : 'Open your authenticator app and enter the 6-digit code for Taxpolis.'}</p>
+      <p className="lede">{setup ? 'Your Owner requires a second check with an app on your phone. It takes a minute.' : step.managed ? 'Ask the Admin for the 6-digit code for your account, from their authenticator app.' : 'Open your authenticator app and enter the 6-digit code for Taxpolis.'}</p>
       {setup && (key ? <SetupKey setup={key} /> : !error && <div className="skel" style={{ height: 120 }} />)}
       <form className="au-fields" onSubmit={e => { e.preventDefault(); submit(code) }}>
         {recovery
@@ -106,6 +106,7 @@ export default function TotpStep({ step, onBack }) {
       {!setup && (
         <p className="muted" style={{ fontSize: 13, marginTop: 18, textAlign: 'center' }}>
           {recovery ? <>Have the app? <a className="au-link" onClick={() => { setRecovery(false); setError('') }}>Use the 6-digit code</a></>
+            : step.managed ? <>Admin not here? Ask them for a <a className="au-link" onClick={() => { setRecovery(true); setError('') }}>recovery code</a>.</>
             : <>Lost your phone? <a className="au-link" onClick={() => { setRecovery(true); setError('') }}>Use a recovery code</a>. Or ask your Owner to reset it.</>}
         </p>
       )}
