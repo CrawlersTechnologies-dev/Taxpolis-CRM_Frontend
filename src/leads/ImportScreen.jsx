@@ -81,7 +81,7 @@ export default function ImportScreen({ head, onGo }) {
     body.append('assign', assign)
     try {
       const r = await apiPost('/api/leads/import', body)
-      toast(`${r.imported} lead${r.imported === 1 ? '' : 's'} imported${assign ? ' and assigned' : ''}`)
+      toast(`${r.imported} lead${r.imported === 1 ? '' : 's'} imported${assign ? ' and assigned' : ''}${r.updated ? ` · ${r.updated} existing client${r.updated === 1 ? '' : 's'} got file numbers or details added` : ''}`)
       onGo('leads')
     } catch (err) {
       toast(err.message, 'alert')
@@ -125,9 +125,10 @@ export default function ImportScreen({ head, onGo }) {
       <div className="kpis">
         <div className="kpi"><div className="l">Rows</div><div className="v">{counts.rows}</div><div className="d n">{preview.file_name}</div></div>
         <div className="kpi"><div className="l">New</div><div className="v">{counts.new}</div></div>
-        <div className="kpi"><div className="l">Duplicates</div><div className="v">{counts.duplicate}</div><div className="d n">will be skipped</div></div>
+        <div className="kpi"><div className="l">Duplicates</div><div className="v">{counts.duplicate}</div><div className="d n">{preview.adds_to_existing ? `not added again · ${preview.adds_to_existing} get file numbers or details added` : 'will be skipped'}</div></div>
         {counts.invalid > 0 && <div className="kpi"><div className="l">Problems</div><div className="v">{counts.invalid}</div><div className="d n">will be skipped</div></div>}
       </div>
+      {preview.columns && <ColumnsNote c={preview.columns} />}
       <div className="grid g21">
         <Panel title="Preview" flush>
           <div className="tw"><table className="t">
@@ -167,5 +168,16 @@ export default function ImportScreen({ head, onGo }) {
         </Panel>
       </div>
     </>
+  )
+}
+
+// Which columns of the sheet go where: file numbers, other details kept on each lead, and private ones left out.
+function ColumnsNote({ c }) {
+  return (
+    <div className="muted" style={{ fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.7 }}>
+      <div><b>File numbers from:</b> {c.file_numbers.length ? c.file_numbers.join(', ') : 'no file number column found (name it “File no”)'}</div>
+      {c.kept.length > 0 && <div><b>Also kept on each lead:</b> {c.kept.join(', ')}</div>}
+      {c.not_imported.length > 0 && <div style={{ color: 'var(--red)' }}><b>Not imported (private, add it in the lead’s protected details):</b> {c.not_imported.join(', ')}</div>}
+    </div>
   )
 }

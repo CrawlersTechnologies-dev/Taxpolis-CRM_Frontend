@@ -63,7 +63,8 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
 
   const can = lead.can
   const first = lead.name.split(' ')[0]
-  const title = <>{lead.name} <span className="lead-id">Lead ID {lead.lead_id}</span>{lead.case?.file_no && <span className="fno fno-tag"><small>File no</small>{lead.case.file_no}</span>}{lead.case?.old_file_nos?.length > 0 && <span className="fno fno-tag"><small>Old file no</small>{lead.case.old_file_nos.join(', ')}</span>}</>
+  const oldNos = lead.case?.old_file_nos?.length ? lead.case.old_file_nos : (lead.old_file_nos || '').split(',').map(x => x.trim()).filter(Boolean) // from the upload, before a case exists
+  const title = <>{lead.name} <span className="lead-id">Lead ID {lead.lead_id}</span>{lead.case?.file_no && <span className="fno fno-tag"><small>File no</small>{lead.case.file_no}</span>}{oldNos.length > 0 && <span className="fno fno-tag"><small>Old file no</small>{oldNos.join(', ')}</span>}</>
   const contacted = lead.status !== 'new'
   const step = contacted ? 1 : 0
 
@@ -180,7 +181,7 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
           <div className="kv">
             <div><div className="k">Lead ID</div><div className="v"><span className="lid nolab">{lead.lead_id}</span></div></div>
             {lead.case?.file_no && <div><div className="k">File no</div><div className="v"><span className="mono b fno">{lead.case.file_no}</span></div></div>}
-            {lead.case?.old_file_nos?.length > 0 && <div><div className="k">Old file no</div><div className="v"><span className="mono fno">{lead.case.old_file_nos.join(', ')}</span></div></div>}
+            {oldNos.length > 0 && <div><div className="k">Old file no</div><div className="v"><span className="mono fno">{oldNos.join(', ')}</span></div></div>}
             <div><div className="k">Phone</div><div className="v"><span className="mono nocopy">{lead.phone}</span></div></div>
             <div><div className="k">Email</div><div className="v"><span className="nocopy">{lead.email || '—'}</span></div></div>
             <div><div className="k">Alt mobile</div><div className="v"><span className="mono nocopy">{lead.alt_phone || '—'}</span>{can.alt_edit && <> <a className="lnk" style={{ fontSize: 12 }} onClick={() => setDialog('alt')}>{lead.alt_phone || lead.alt_email ? 'Edit' : 'Add'}</a></>}</div></div>
@@ -209,6 +210,12 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
             <ReferredBy lead={lead} />
             <div><div className="k">Notes</div><div className="v" style={{ fontWeight: 500 }}>{lead.notes || '—'}</div></div>
           </div>
+          {lead.import_details?.length > 0 && <>
+            <div className="sec-t" style={{ margin: '16px 0 8px', fontSize: 12.5, fontWeight: 600, color: 'var(--fg2)' }}>From the uploaded sheet</div>
+            <div className="kv">
+              {lead.import_details.map(([k, v]) => <div key={k}><div className="k">{k}</div><div className="v nocopy" style={{ whiteSpace: 'pre-wrap' }}>{v}</div></div>)}
+            </div>
+          </>}
         </Panel>
         <div className="stack">
           <RemarksPanel lead={lead} remarks={remarks} onSaved={setLead} />
