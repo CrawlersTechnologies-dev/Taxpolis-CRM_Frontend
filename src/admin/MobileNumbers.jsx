@@ -31,6 +31,13 @@ export default function MobileNumbers({ head }) {
     } catch (e) { toast(e.message, 'alert') }
   }
 
+  const setAnswers = async (team, signup_answers) => {
+    try {
+      setD(await apiPut('/api/admin/phone-visibility', { role: team.role, signup_answers }))
+      toast(`Saved · ${team.label} ${signup_answers ? 'see the sign-up answers too' : 'see only the regular details'}`, 'eye')
+    } catch (e) { toast(e.message, 'alert') }
+  }
+
   return (
     <>
       {head()}
@@ -46,6 +53,19 @@ export default function MobileNumbers({ head }) {
               </div>
             ))}
             <div className="pc-row"><div className="t"><b>Owner / Admin</b><span>Always sees the full number</span></div><Pill tone="green">Full number</Pill></div>
+          </Panel>
+          <Panel title="What each team sees of a client’s sign-up">
+            <div className="fg2" style={{ fontSize: 12.5, marginBottom: 6 }}>When a client signs up themselves they answer questions: marital status, visa, state, spouse, kinds of income and expenses. Choose who sees those answers on the lead page. Regular details (name, phone, email, visa, state) are always shown as set above.</div>
+            {d.teams.map(t => (
+              <div className="pc-row" key={'a' + t.role}>
+                <div className="t"><b>{t.label}</b><span>{t.signup_answers ? 'Sees the regular details and the sign-up answers' : 'Sees only the regular details, like before'}</span></div>
+                <select className="inp" aria-label={t.label + ' sign-up answers'} style={{ height: 34, width: 'auto' }} value={t.signup_answers ? 'all' : 'regular'} onChange={e => setAnswers(t, e.target.value === 'all')}>
+                  <option value="regular">Regular details only</option>
+                  <option value="all">Regular details + sign-up answers</option>
+                </select>
+              </div>
+            ))}
+            <div className="pc-row"><div className="t"><b>Owner / Admin</b><span>Always sees everything</span></div><Pill tone="green">All details</Pill></div>
           </Panel>
         </div>
         <div className="stack">

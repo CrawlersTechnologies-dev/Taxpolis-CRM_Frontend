@@ -79,7 +79,7 @@ export default function ClientSignIn({ initialError = '', onStaff }) {
   if (signup) return <ClientSignUp onBack={() => setSignup(false)} />
   if (step === 'code') {
     return (
-      <AuthLayout>
+      <AuthLayout certified>
         <button type="button" className="btn ghost sm" style={{ margin: '-6px 0 14px -10px' }} onClick={() => { setStep('email'); setError('') }}>← Back</button>
         <h1>Check your email</h1>
         <p className="lede">If <b className="fg2">{email.trim()}</b> belongs to a Taxpolis client, we have emailed a 6-digit code and a sign-in link. They work once and expire in 15 minutes.</p>
@@ -96,7 +96,7 @@ export default function ClientSignIn({ initialError = '', onStaff }) {
     )
   }
   return (
-    <AuthLayout>
+    <AuthLayout certified>
       <h1>Client sign-in</h1>
       <p className="lede">Use the email address you gave Taxpolis. We will email you a code, no password needed.</p>
       <form className="au-fields" style={{ marginTop: 18 }} onSubmit={ask}>

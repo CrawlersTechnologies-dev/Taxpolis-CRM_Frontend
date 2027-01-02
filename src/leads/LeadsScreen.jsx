@@ -145,6 +145,14 @@ export default function LeadsScreen({ head, me, onGo }) {
             {fx.st.length === 1 && fx.st[0] === 'lost' ? 'Back to active leads' : `Lost leads (${data.by_status.lost})`}
           </button>
         )}
+        {can.assign && data.total > 0 && (
+          <button className="btn sm" title="Download the leads shown by these filters (up to 10,000) as an Excel file"
+            onClick={() => apiDownload('/api/leads' + qs({ ...filterParams(fx, query), export: 'xlsx' }),
+              `taxpolis_${fx.st.length ? fx.st.join('_') : 'active'}_leads_${new Date().toISOString().slice(0, 10)}.xlsx`)
+              .then(() => toast(`Downloaded ${Math.min(data.total, 10000).toLocaleString()} leads`, 'down')).catch(e => toast(e.message, 'alert'))}>
+            <Icon name="down" />Download this list (Excel)
+          </button>
+        )}
       </div>
       {tags.length > 0 && (
         <div className="fx-tags">
@@ -225,26 +233,9 @@ export default function LeadsScreen({ head, me, onGo }) {
       {linkFlow?.reshare && <ReshareLink caseId={linkFlow.reshare} onClose={() => { setLinkFlow(null); load() }} />}
       {showFx && <LeadFilters initial={fx} q={query} meta={meta} onApply={setFx} onClose={() => setShowFx(false)} />}
       {messaging && <MessageAll ids={allIds || [...picked]} onClose={() => setMessaging(false)} />}
-      {bulk && (
-        <Modal title="Bulk assign leads" submit="Assign" onClose={() => setBulk(false)} onSubmit={async v => {
-          const n = Math.floor(+v.count)
-          if (!(n >= 1 && n <= 10000)) return 'Enter how many, from 1 to 10,000.'
-          const agent = meta.agents.find(a => String(a.id) === v.agent)
-          const { lead_ids } = await apiGet('/api/leads' + qs({ ...filterParams(fx, query), ids_only: 1 }))
-          const ids = lead_ids.slice(0, n)
-          if (!ids.length) return 'No leads match the current filters.'
-          const r = await apiPost('/api/leads/assign', { lead_ids: ids, agent: +v.agent })
-          toast(`${r.assigned.toLocaleString()} lead${r.assigned === 1 ? '' : 's'} assigned to ${agent.name}`, 'check')
-          setPicked(new Set()); setAllIds(null); load()
-        }}>
-          <div className="fg2" style={{ fontSize: 13, marginBottom: 10 }}>
-            Takes leads from the list as it is filtered now ({data.total.toLocaleString()} matching{nFx || query ? '' : ' · tip: filter Agent → Unassigned first'}), oldest first in the list order, up to 10,000 at a time.
-          </div>
-          <Field label="Assign to"><select className="inp" name="agent" defaultValue={String(meta.agents[0]?.id || '')}>{meta.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
-          <Field label="How many leads"><input className="inp" name="count" type="number" min="1" max="10000" defaultValue={Math.min(data.total, 1000)} /></Field>
-          <Note icon="info">The agent gets one notification and one task for the whole batch.</Note>
-        </Modal>
-      )}
+      {bulk && <BulkAssign agents={meta.agents} total={data.total} filtered={!!(nFx || query)}
+        loadIds={async () => (await apiGet('/api/leads' + qs({ ...filterParams(fx, query), ids_only: 1 }))).lead_ids}
+        onClose={() => setBulk(false)} onDone={() => { setPicked(new Set()); setAllIds(null); load() }} />}
       {referring && <ReferredLead onClose={() => setReferring(false)} onAdded={() => { setReferring(false); load() }} />}
       {adding && <AddLeadModal meta={meta} onClose={() => setAdding(false)} onAdded={lead => {
         toast(`Lead added · ${lead.lead_id}`)
@@ -323,6 +314,83 @@ function AddLeadModal({ meta, onClose, onAdded }) {
           {meta.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </Field>
+    </Modal>
+  )
+}
+
+// Bulk assign with the exact Lead IDs in view (client, 31 Dec 2026): the first N of the filtered list (newest or oldest first),
+// a Lead ID range (IMP-1000 to IMP-1200), or pasted Lead IDs.
+const num = id => { const m = /^([A-Z]+)-(\d+)$/i.exec(id.trim()); return m ? [m[1].toUpperCase(), +m[2]] : null }
+export function BulkAssign({ agents, total, filtered, loadIds, onClose, onDone }) {
+  const [ids, setIds] = useState(null)
+  const [mode, setMode] = useState('first')
+  const [order, setOrder] = useState('oldest')
+  const [count, setCount] = useState(Math.min(total, 100))
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [paste, setPaste] = useState('')
+  const [agent, setAgent] = useState(String(agents[0]?.id || ''))
+  const [show, setShow] = useState(false)
+  useEffect(() => { loadIds().then(setIds, e => toast(e.message, 'alert')) }, [])
+  const list = ids ? (order === 'oldest' ? [...ids].reverse() : ids) : []
+  let chosen = [], problem = ''
+  if (mode === 'first') {
+    const n = Math.floor(+count)
+    if (!(n >= 1 && n <= 10000)) problem = 'Enter how many, from 1 to 10,000.'
+    else chosen = list.slice(0, n)
+  } else if (mode === 'range') {
+    const a = num(from), b = num(to)
+    if (!from.trim() || !to.trim()) problem = 'Enter the first and last Lead ID, e.g. IMP-1000 and IMP-1200.'
+    else if (!a || !b) problem = 'Lead IDs look like IMP-1000.'
+    else if (a[0] !== b[0]) problem = `Both Lead IDs need the same start (${a[0]}- or ${b[0]}-).`
+    else {
+      const [lo, hi] = a[1] <= b[1] ? [a[1], b[1]] : [b[1], a[1]]
+      chosen = list.filter(id => { const x = num(id); return x && x[0] === a[0] && x[1] >= lo && x[1] <= hi }).sort((p, q) => num(p)[1] - num(q)[1])
+      if (!chosen.length) problem = 'No leads in this filtered list have Lead IDs in that range.'
+    }
+  } else {
+    chosen = [...new Set(paste.split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean))]
+    if (!chosen.length) problem = 'Paste one or more Lead IDs.'
+    else if (chosen.length > 10000) problem = 'Up to 10,000 at a time.'
+  }
+  const name = agents.find(a => String(a.id) === agent)?.name
+  const preview = chosen.length <= 12 ? chosen.join(', ') : `${chosen.slice(0, 5).join(', ')} … ${chosen.slice(-3).join(', ')}`
+  return (
+    <Modal title="Bulk assign leads" submit={chosen.length && !problem ? `Assign ${chosen.length.toLocaleString()} lead${chosen.length === 1 ? '' : 's'}` : 'Assign'} onClose={onClose} onSubmit={async () => {
+      if (problem) return problem
+      if (!agent) return 'Choose an agent.'
+      const r = await apiPost('/api/leads/assign', { lead_ids: chosen, agent: +agent })
+      toast(`${r.assigned.toLocaleString()} lead${r.assigned === 1 ? '' : 's'} assigned to ${name}${chosen.length > 1 ? ` · ${chosen[0]} to ${chosen[chosen.length - 1]}` : ''}`, 'check')
+      onDone()
+    }}>
+      <Field label="Assign to"><select className="inp" value={agent} onChange={e => setAgent(e.target.value)}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+      <Field label="Which leads">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="radiogroup" aria-label="Which leads">
+          {[['first', 'First leads in this list'], ['range', 'Lead ID range'], ['paste', 'Paste Lead IDs']].map(([v, t]) =>
+            <button type="button" key={v} role="radio" aria-checked={mode === v} className={'btn sm' + (mode === v ? ' pri' : '')} onClick={() => setMode(v)}>{t}</button>)}
+        </div>
+      </Field>
+      {mode === 'first' && <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+        <Field label="How many"><input className="inp" type="number" min="1" max="10000" value={count} onChange={e => setCount(e.target.value)} aria-label="How many leads" /></Field>
+        <Field label="Start from"><select className="inp" value={order} onChange={e => setOrder(e.target.value)}><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></Field>
+      </div>}
+      {mode === 'range' && <div className="row" style={{ gap: 10 }}>
+        <Field label="From Lead ID"><input className="inp mono" value={from} onChange={e => setFrom(e.target.value.toUpperCase())} placeholder="IMP-1000" aria-label="From Lead ID" /></Field>
+        <Field label="To Lead ID"><input className="inp mono" value={to} onChange={e => setTo(e.target.value.toUpperCase())} placeholder="IMP-1200" aria-label="To Lead ID" /></Field>
+      </div>}
+      {mode === 'paste' && <Field label="Lead IDs (one per line, or separated by commas)">
+        <textarea className="inp mono" rows={4} value={paste} onChange={e => setPaste(e.target.value)} placeholder={'IMP-1001\nIMP-1007\nMT-1450'} aria-label="Lead IDs" /></Field>}
+      <div className="fg2" style={{ fontSize: 12.5, margin: '2px 0 8px' }}>
+        {mode === 'paste' ? 'Any Lead ID you can see, filtered or not.' : <>From the list as filtered now: {ids ? ids.length.toLocaleString() : '…'} lead{ids?.length === 1 ? '' : 's'}{filtered ? '' : ' · tip: filter Agent → Unassigned first'}.</>}
+      </div>
+      {ids === null && mode !== 'paste' ? <div className="skel" style={{ height: 40 }} />
+        : problem ? <div className="muted" role="status" style={{ fontSize: 13 }}>{problem}</div>
+        : <div style={{ padding: '10px 12px', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10 }} role="status">
+          <div><b>{chosen.length.toLocaleString()} lead{chosen.length === 1 ? '' : 's'}</b>{chosen.length > 1 && <> · <span className="mono">{chosen[0]}</span> to <span className="mono">{chosen[chosen.length - 1]}</span></>}</div>
+          <div className="mono muted" style={{ fontSize: 12, marginTop: 4, wordBreak: 'break-word' }}>{show ? chosen.join(', ') : preview}</div>
+          {chosen.length > 12 && <a className="au-link" style={{ fontSize: 12 }} onClick={() => setShow(x => !x)}>{show ? 'Show less' : `Show all ${chosen.length.toLocaleString()} Lead IDs`}</a>}
+        </div>}
+      <Note icon="info">{name || 'The agent'} gets one notification and one task for the whole batch.</Note>
     </Modal>
   )
 }

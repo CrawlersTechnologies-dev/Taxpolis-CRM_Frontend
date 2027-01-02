@@ -1,0 +1,85 @@
+/* Client onboarding (step-by-step sign-up). Uses the app's own colours and type from prototype.css. */
+.ob { min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); color: var(--fg); font-family: var(--font-ui); }
+.ob-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.ob-top .au-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--fg); }
+.ob-top .au-logo .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.ob-offer { font-size: 12.5px; font-weight: 600; color: var(--brand-ink); background: var(--brand-soft); border: 1px solid var(--brand-line); padding: 5px 12px; border-radius: 999px; }
+.ob-body { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 26px 20px 120px; }
+.ob-body.wide { max-width: 920px; }
+.ob-prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 26px; }
+.ob-prog div { font-size: 11.5px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+.ob-prog i { display: block; height: 4px; border-radius: 4px; background: var(--line-strong); margin-bottom: 7px; overflow: hidden; }
+.ob-prog i b { display: block; height: 100%; background: var(--brand); border-radius: 4px; transition: width .35s var(--ease); }
+.ob-prog .on { color: var(--brand-ink); }
+.ob-prog .done { color: var(--fg-2); }
+.ob-step { animation: obIn .28s var(--ease); }
+@keyframes obIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ob h1 { font-size: 27px; line-height: 1.22; letter-spacing: -.02em; margin: 0 0 8px; text-align: center; }
+.ob h1 em { font-style: normal; color: var(--brand); }
+.ob .ob-sub { text-align: center; color: var(--muted); font-size: 14px; margin: 0 auto 22px; max-width: 500px; line-height: 1.55; }
+.ob-cards { display: flex; flex-direction: column; gap: 10px; }
+.ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.ob-card { letter-spacing: normal; position: relative; display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; padding: 15px 16px; background: var(--bg);
+  border: 1.5px solid var(--line); border-radius: var(--r); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s, background .15s; }
+.ob-card:hover { border-color: var(--brand-line); box-shadow: var(--shadow-sm); }
+.ob-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ob-card.sel { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px var(--brand-soft); }
+.ob-card.big { padding: 18px; }
+.ob-ic { flex: 0 0 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--brand-ink); }
+.ob-card.sel .ob-ic { background: var(--brand); color: #fff; }
+.ob-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ob-card b { display: block; font-size: 14.5px; margin-bottom: 3px; }
+.ob-card small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.ob-grid .ob-card { flex-direction: column; gap: 10px; padding: 14px; min-height: 132px; }
+.ob-tick { position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; background: var(--bg); }
+.ob-card.sel .ob-tick { background: var(--brand); border-color: var(--brand); }
+.ob-tick svg { width: 12px; height: 12px; stroke: #fff; stroke-width: 3; fill: none; }
+.ob-more { margin-top: 10px; padding: 14px 16px; border: 1.5px solid var(--brand-line); border-radius: var(--r); background: var(--bg); }
+.ob-lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-2); margin: 0 0 6px; }
+.ob-field { margin-bottom: 14px; }
+.ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ob-chip { padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--bg); font: inherit; font-size: 13.5px; font-weight: 600; color: var(--fg-2); cursor: pointer; }
+.ob-chip.sel { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+.ob-note { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--fg-2); background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: var(--r-sm); padding: 10px 12px; margin-top: 14px; }
+.ob-note svg { flex: 0 0 16px; width: 16px; height: 16px; color: var(--brand-ink); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-top: 1px; }
+.ob-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(17,45,79,.06); z-index: 5; }
+.ob-bar > div { max-width: 920px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+.ob-bar .hint { flex: 1; text-align: right; font-size: 12.5px; color: var(--muted); }
+.ob-bar .btn.pri { min-width: 150px; justify-content: center; }
+.ob-sum { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.ob-sum > div { display: flex; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line); font-size: 13.5px; align-items: baseline; }
+.ob-sum > div:first-child { border-top: 0; }
+.ob-sum span { flex: 0 0 150px; color: var(--muted); }
+.ob-sum p { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ob-sum a { font-size: 12.5px; color: var(--brand-ink); cursor: pointer; font-weight: 600; }
+.ob-panel { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; box-shadow: var(--shadow-sm); }
+.ob-rate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ob-rate button { padding: 16px 8px; border-radius: var(--r); border: 1.5px solid var(--line); background: var(--bg); font: inherit; font-weight: 600; font-size: 13.5px; color: var(--fg-2); cursor: pointer; }
+.ob-rate button span { display: block; font-size: 30px; margin-bottom: 6px; }
+.ob-rate button:hover, .ob-rate button.sel { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+.ob-steps { list-style: none; margin: 0; padding: 0; }
+.ob-steps li { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.ob-steps li:first-child { border-top: 0; padding-top: 0; }
+.ob-steps li > i { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-style: normal; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+.ob-steps b { display: block; font-size: 14px; }
+.ob-steps small { color: var(--muted); font-size: 12.5px; }
+.ob-done-ic { width: 54px; height: 54px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; margin: 0 auto 14px; }
+.ob-done-ic svg { width: 26px; height: 26px; stroke: currentColor; stroke-width: 2.4; fill: none; }
+.ob-ref { margin-top: 14px; background: linear-gradient(135deg, var(--brand-soft), var(--bg)); border: 1px solid var(--brand-line); border-radius: var(--r); padding: 18px 20px; }
+.ob-ref h3 { margin: 0 0 4px; font-size: 18px; }
+.ob-ref h3 em { font-style: normal; color: var(--brand); }
+.ob-skip { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
+@media (max-width: 640px) {
+  .ob-top { padding: 12px 16px; }
+  .ob-offer { display: none; }
+  .ob h1 { font-size: 22px; }
+  .ob-body { padding: 18px 14px 120px; }
+  .ob-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ob-grid .ob-card { min-height: 0; }
+  .ob-grid .ob-card small { display: none; }
+  .ob-sum span { flex-basis: 110px; }
+  .ob-bar .hint { display: none; }
+  .ob-bar .btn.pri { flex: 1; }
+  .ob-prog div { font-size: 0; }
+}
+.ob-cert { margin-top: 28px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); }

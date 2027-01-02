@@ -29,8 +29,11 @@ export default function Billing({ head, me, onGo }) {
   return (
     <>
       {head()}
-      <Kpis items={[{ l: 'Collected this month', v: sum ? kmoney(sum.collected_month) : '…' }, { l: 'Outstanding', v: sum ? kmoney(sum.outstanding) : '…', d: sum ? `${sum.outstanding_count} invoices` : '' },
-        { l: 'Discounts given', v: sum ? kmoney(sum.discounts) : '…', d: 'all invoices' }, { l: 'Payments to confirm', v: sum ? sum.to_confirm : by('paid').length }]} />
+      {/* The revenue cards show only to roles the Owner allows (Admin → Roles & permissions → Billing → See revenue totals). */}
+      {sum && !sum.money
+        ? <Kpis items={[{ l: 'Payments to confirm', v: sum.to_confirm }]} />
+        : <Kpis items={[{ l: 'Collected this month', v: sum ? kmoney(sum.collected_month) : '…' }, { l: 'Outstanding', v: sum ? kmoney(sum.outstanding) : '…', d: sum ? `${sum.outstanding_count} invoices` : '' },
+          { l: 'Discounts given', v: sum ? kmoney(sum.discounts) : '…', d: 'all invoices' }, { l: 'Payments to confirm', v: sum ? sum.to_confirm : by('paid').length }]} />}
       <div className="stack">
         <DataTable title="Estimates from CPA" sub={`${leads.length} client${leads.length === 1 ? '' : 's'}${leads.filter(needsSend).length ? ` · ${leads.filter(needsSend).length} new or revised, send it` : ''} · send each estimate to the client, discuss it, then send the payment link`} rows={leads} onRow={k => onGo('case/' + k.id)}
           empty="Estimates from the CPA appear here." cols={[

@@ -124,6 +124,11 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete, o
   const left = required(q.sections, vals).filter(f => empty(vals[f.key])).length
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const hit = (f, s) => { const text = `${f.label} ${f.help || ''} ${s.title}`.toLowerCase(); return words.every(w => text.includes(w)) }
+  // Nothing visible matches, but a question that shows only after an earlier answer does (spouse → filing status Married): say which answer.
+  const label = key => q.sections.flatMap(x => x.fields).find(f => f.key === key)?.label || key
+  const unlock = item => item.show_if && (item.show_if.length === 3 ? `${label(item.show_if[0])} is not “${item.show_if[2]}”` : `${label(item.show_if[0])} is “${item.show_if[1]}”`)
+  const shown = words.length ? q.sections.filter(s => applies(s, vals)).some(s => s.fields.some(f => applies(f, vals) && hit(f, s))) : true
+  const hidden = shown ? [] : [...new Set(q.sections.flatMap(s => s.fields.filter(f => hit(f, s)).map(f => unlock(!applies(s, vals) ? s : f)).filter(Boolean)))]
 
   return (
     <section style={{ marginTop: 22 }}>
@@ -134,6 +139,9 @@ export default function UploadQuestionnaire({ call, token, locked, onComplete, o
       <p className="muted" style={{ fontSize: 13, margin: '4px 0 10px' }}>{intro}</p>
       {searchable && <div className="search-in" style={{ marginBottom: 10 }}><Icon name="search" />
         <input placeholder="Search a question, e.g. spouse, W-2, address, dependents" value={find} onChange={e => setFind(e.target.value)} aria-label="Search the questions" /></div>}
+      {searchable && !shown && <div className="muted" role="status" style={{ fontSize: 13, margin: '0 0 10px' }}>
+        {hidden.length ? <>Questions about “{find.trim()}” appear once {hidden.slice(0, 3).join(' or ')}.</> : <>No question matches “{find.trim()}”. Try another word, e.g. address, W-2, bank, dependents.</>}
+      </div>}
       {q.sections.filter(s => applies(s, vals)).filter(s => !find.trim() || s.fields.some(f => applies(f, vals) && hit(f, s))).map(s => {
         const isOpen = open === s.id || !!find.trim()
         const todo = s.fields.filter(f => f.required && applies(f, vals) && empty(vals[f.key])).length

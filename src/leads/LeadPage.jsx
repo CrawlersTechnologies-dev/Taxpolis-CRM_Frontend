@@ -210,6 +210,12 @@ export default function LeadPage({ id, head, onGo, onTitle, me }) {
             <ReferredBy lead={lead} />
             <div><div className="k">Notes</div><div className="v" style={{ fontWeight: 500 }}>{lead.notes || '—'}</div></div>
           </div>
+          {lead.signup_answers?.length > 0 && <>
+            <div className="sec-t" style={{ margin: '16px 0 8px', fontSize: 12.5, fontWeight: 600, color: 'var(--fg2)' }}>What the client told us when signing up</div>
+            <div className="kv">
+              {lead.signup_answers.map(([k, v]) => <div key={k}><div className="k">{k}</div><div className="v" style={{ whiteSpace: 'pre-wrap' }}>{v}</div></div>)}
+            </div>
+          </>}
           {lead.import_details?.length > 0 && <>
             <div className="sec-t" style={{ margin: '16px 0 8px', fontSize: 12.5, fontWeight: 600, color: 'var(--fg2)' }}>From the uploaded sheet</div>
             <div className="kv">
